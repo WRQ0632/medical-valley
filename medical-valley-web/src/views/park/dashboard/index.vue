@@ -1,0 +1,659 @@
+<script setup lang="ts">
+import { ref, computed, inject, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
+import VChart from 'vue-echarts'
+import {
+  OfficeBuilding,
+  House,
+  TrendCharts,
+  DataAnalysis,
+  CircleCheck,
+  Clock,
+  Warning,
+  ArrowRight,
+} from '@element-plus/icons-vue'
+
+import { StatCard, ChartCard } from '@/components/common'
+import { useEcharts } from '@/composables/useEcharts'
+import { useRouter } from 'vue-router'
+import { getDashboardOverview, getDashboardChartData } from '@/services/dashboard'
+
+// ECharts 注册（只在首次调用时注册）
+const { isDark } = useEcharts()
+const router = useRouter()
+
+// 注入用户信息
+const currentUser = inject<{ name: string }>('currentUser', { name: '超级管理员' })
+
+type GradientType = 'blue' | 'cyan' | 'purple' | 'orange'
+type ReminderType = 'warning' | 'info' | 'danger'
+
+interface StatItem {
+  title: string
+  value: number
+  suffix: string
+  trend: number
+  trendLabel: string
+  gradient: GradientType
+}
+
+interface QuickAction {
+  title: string
+  icon: typeof OfficeBuilding
+  color: string
+}
+
+interface ReminderItem {
+  type: ReminderType
+  title: string
+  count: number
+  desc: string
+}
+
+const stats = ref<StatItem[]>([
+  { title: '入驻企业', value: 0, suffix: '家', trend: 0, trendLabel: '家', gradient: 'blue' },
+  { title: '场地使用率', value: 0, suffix: '%', trend: 0, trendLabel: '%', gradient: 'cyan' },
+  { title: '停车位使用', value: 0, suffix: '%', trend: 0, trendLabel: '%', gradient: 'purple' },
+  { title: '待处理报修', value: 0, suffix: '项', trend: 0, trendLabel: '项', gradient: 'orange' },
+])
+const statsLoading = ref(false)
+
+// 图表数据
+const spaceTrendData = ref<number[]>([0, 0, 0, 0, 0, 0])
+const enterpriseGrowthData = ref<number[]>([0, 0, 0, 0, 0, 0])
+const repairTypeDistribution = ref<number[]>([0, 0, 0, 0, 0])
+const parkingUsageRate = ref(0)
+
+const quickActions: QuickAction[] = [
+  { title: '新增企业', icon: OfficeBuilding, color: 'var(--accent)' },
+  { title: '场地分配', icon: House, color: 'var(--cyan)' },
+  { title: '报修处理', icon: TrendCharts, color: 'var(--orange)' },
+  { title: '数据报表', icon: DataAnalysis, color: 'var(--purple)' },
+]
+
+const reminders = ref<ReminderItem[]>([
+  { type: 'warning', title: '即将到期合同', count: 4, desc: '3天内需续签' },
+  { type: 'info', title: '待审核入驻申请', count: 6, desc: '新企业申请' },
+  { type: 'danger', title: '超时未处理报修', count: 3, desc: '超过24小时' },
+])
+
+// 品牌色常量
+const BRAND_COLORS = {
+  blue: '#3b82f6',
+  cyan: '#06b6d4',
+  purple: '#8b5cf6',
+  orange: '#f97316',
+} as const
+
+// 通用图表配置
+const baseGrid = { left: '3%', right: '4%', bottom: '3%', top: '8%', containLabel: true }
+
+const getBaseAxis = () => ({
+  axisLine: { show: false },
+  axisTick: { show: false },
+  axisLabel: { color: 'var(--text-muted)', fontSize: 11 },
+})
+
+const tooltipStyle = computed(() => ({
+  backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+  borderColor: 'var(--border)',
+  textStyle: { color: 'var(--text-primary)' },
+}))
+
+const spaceTrendOption = computed(() => ({
+  backgroundColor: 'transparent',
+  tooltip: { trigger: 'axis', ...tooltipStyle.value },
+  grid: baseGrid,
+  xAxis: {
+    ...getBaseAxis(),
+    type: 'category',
+    boundaryGap: false,
+    data: ['1月', '2月', '3月', '4月', '5月', '6月'],
+  },
+  yAxis: {
+    ...getBaseAxis(),
+    type: 'value',
+    min: 50,
+    max: 100,
+    splitNumber: 5,
+    splitLine: { lineStyle: { color: 'var(--border)' } },
+    axisLabel: { color: 'var(--text-muted)', fontSize: 11, formatter: '{value}%' },
+  },
+  series: [{
+    name: '使用率', type: 'line', smooth: true, symbol: 'circle', symbolSize: 6,
+    lineStyle: { color: BRAND_COLORS.blue, width: 2.5 },
+    itemStyle: { color: BRAND_COLORS.blue, borderWidth: 2, borderColor: 'var(--bg-card)' },
+    areaStyle: {
+      color: {
+        type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+        colorStops: [
+          { offset: 0, color: isDark.value ? 'rgba(59, 130, 246, 0.3)' : 'rgba(59, 130, 246, 0.2)' },
+          { offset: 1, color: 'rgba(59, 130, 246, 0.02)' },
+        ],
+      },
+    },
+    data: spaceTrendData.value,
+  }],
+}))
+
+const enterpriseBarOption = computed(() => ({
+  backgroundColor: 'transparent',
+  tooltip: { trigger: 'axis', ...tooltipStyle.value },
+  grid: baseGrid,
+  xAxis: {
+    ...getBaseAxis(),
+    type: 'category',
+    data: ['1月', '2月', '3月', '4月', '5月', '6月'],
+  },
+  yAxis: {
+    ...getBaseAxis(),
+    type: 'value',
+    splitLine: { lineStyle: { color: 'var(--border)' } },
+  },
+  series: [{
+    type: 'bar', barWidth: '45%',
+    itemStyle: { borderRadius: [6, 6, 0, 0], color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: BRAND_COLORS.cyan }, { offset: 1, color: '#0891b2' }] } },
+    data: enterpriseGrowthData.value,
+  }],
+}))
+
+const repairPieOption = computed(() => ({
+  backgroundColor: 'transparent',
+  tooltip: { trigger: 'item', ...tooltipStyle.value, formatter: '{b}: {c} ({d}%)' },
+  legend: { orient: 'vertical', right: '2%', top: 'center', itemWidth: 10, itemHeight: 10, itemGap: 8, textStyle: { color: 'var(--text-secondary)', fontSize: 12 } },
+  series: [{
+    type: 'pie', radius: ['40%', '65%'], center: ['28%', '50%'], avoidLabelOverlap: true,
+    itemStyle: { borderRadius: 6, borderColor: 'var(--bg-card)', borderWidth: 2 },
+    label: { show: false },
+    emphasis: { scale: true, scaleSize: 8, label: { show: false } },
+    data: [
+      { value: repairTypeDistribution.value[0] || 0, name: '水电维修', itemStyle: { color: BRAND_COLORS.blue } },
+      { value: repairTypeDistribution.value[1] || 0, name: '空调维护', itemStyle: { color: BRAND_COLORS.cyan } },
+      { value: repairTypeDistribution.value[2] || 0, name: '消防设施', itemStyle: { color: BRAND_COLORS.purple } },
+      { value: repairTypeDistribution.value[3] || 0, name: '门禁系统', itemStyle: { color: BRAND_COLORS.orange } },
+      { value: repairTypeDistribution.value[4] || 0, name: '其他', itemStyle: { color: '#94a3b8' } },
+    ],
+  }],
+}))
+
+const parkingGaugeOption = computed(() => ({
+  backgroundColor: 'transparent',
+  series: [{
+    type: 'gauge', startAngle: 200, endAngle: -20, min: 0, max: 100, splitNumber: 5, radius: '80%', center: ['50%', '55%'],
+    axisLine: { lineStyle: { width: 10, color: [[0.6, '#cbd5e1'], [0.75, BRAND_COLORS.blue], [0.85, BRAND_COLORS.cyan], [1, '#ef4444']] } },
+    pointer: { icon: 'path://M12.8,0.7l12,40.1H0.7L12.8,0.7z', length: '50%', width: 6, offsetCenter: [0, '-10%'], itemStyle: { color: BRAND_COLORS.blue } },
+    axisTick: { show: false },
+    splitLine: { show: false },
+    axisLabel: { show: false },
+    title: { offsetCenter: [0, '70%'], fontSize: 12, color: '#64748b', fontWeight: 400 },
+    detail: { valueAnimation: true, offsetCenter: [0, '30%'], fontSize: 28, fontWeight: 700, formatter: '{value}%', color: '#1e293b' },
+    data: [{ value: parkingUsageRate.value, name: '使用率' }],
+  }],
+}))
+
+// 事件处理
+const handleAction = (title: string, action: string) => {
+  const routeMap: Record<string, string> = {
+    '新增企业': '/park/enterprise',
+    '场地分配': '/park/space',
+    '报修处理': '/park/repair',
+    '数据报表': '/park/dashboard',
+    '即将到期合同': '/park/contract',
+    '待审核入驻申请': '/park/apply',
+    '待处理反馈': '/park/feedback',
+  }
+  const path = routeMap[title]
+  if (path) {
+    void router.push(path)
+  } else {
+    ElMessage({ message: `正在${action}${title}...`, type: 'info', plain: true })
+  }
+}
+
+const loadOverview = async () => {
+  statsLoading.value = true
+
+  try {
+    const [overview, chartData] = await Promise.all([
+      getDashboardOverview(),
+      getDashboardChartData(),
+    ])
+    stats.value = [
+      { title: '入驻企业', value: overview.enterpriseCount, suffix: '家', trend: 0, trendLabel: '家', gradient: 'blue' },
+      { title: '场地使用率', value: overview.spaceUsageRate, suffix: '%', trend: 0, trendLabel: '%', gradient: 'cyan' },
+      { title: '停车位使用', value: overview.parkingUsageRate, suffix: '%', trend: 0, trendLabel: '%', gradient: 'purple' },
+      { title: '待处理报修', value: overview.pendingRepairCount, suffix: '项', trend: 0, trendLabel: '项', gradient: 'orange' },
+    ]
+    reminders.value = [
+      { type: 'warning', title: '即将到期合同', count: overview.expiringContractCount, desc: '近期需关注续签' },
+      { type: 'info', title: '待审核入驻申请', count: overview.pendingApplyCount, desc: '新企业申请' },
+      { type: 'danger', title: '待处理反馈', count: overview.unreadFeedbackCount, desc: '待回复意见建议' },
+    ]
+    // 图表数据
+    spaceTrendData.value = chartData.spaceTrendData
+    enterpriseGrowthData.value = chartData.enterpriseGrowthData
+    repairTypeDistribution.value = chartData.repairTypeDistribution
+    parkingUsageRate.value = chartData.parkingUsageRate
+  } catch (error) {
+    ElMessage({
+      message: error instanceof Error ? error.message : '仪表盘数据加载失败',
+      type: 'error',
+      plain: true,
+    })
+  } finally {
+    statsLoading.value = false
+  }
+}
+
+onMounted(() => {
+  void loadOverview()
+})
+</script>
+
+<template>
+  <div class="dashboard">
+    <!-- 页面头部 -->
+    <header class="dashboard-header">
+      <div class="dashboard-header__left">
+        <h1>系统仪表盘</h1>
+        <p>欢迎回来，{{ currentUser.name }}。这里汇总了当前园区运营的核心指标与关键提醒。</p>
+      </div>
+      <div class="dashboard-header__actions">
+        <button class="btn btn--secondary">
+          <el-icon :size="14"><DataAnalysis /></el-icon>
+          导出报表
+        </button>
+        <button class="btn btn--primary">
+          <el-icon :size="14"><OfficeBuilding /></el-icon>
+          新增企业
+        </button>
+      </div>
+    </header>
+
+    <!-- 统计卡片 -->
+    <section class="stats-row">
+      <StatCard
+        v-for="stat in stats"
+        :key="stat.title"
+        :title="stat.title"
+        :value="stat.value"
+        :suffix="stat.suffix"
+        :trend="stat.trend"
+        :trend-label="stat.trendLabel"
+        :gradient="stat.gradient"
+        :loading="statsLoading"
+      />
+    </section>
+
+    <!-- 图表区域 -->
+    <section class="charts-row">
+      <ChartCard title="场地使用趋势" subtitle="近6个月场地使用率变化" class="chart-flex-1">
+        <v-chart :option="spaceTrendOption" autoresize style="height: 100%" />
+      </ChartCard>
+      <ChartCard title="企业入驻统计" subtitle="近6个月新增企业数量" class="chart-flex-1">
+        <v-chart :option="enterpriseBarOption" autoresize style="height: 100%" />
+      </ChartCard>
+    </section>
+
+    <!-- 下方区域 -->
+    <section class="bottom-row">
+      <ChartCard title="报修类型分布" subtitle="本月报修占比" class="chart-col">
+        <v-chart :option="repairPieOption" autoresize style="height: 100%" />
+      </ChartCard>
+
+      <ChartCard title="车位使用情况" subtitle="实时使用率" class="chart-col">
+        <v-chart :option="parkingGaugeOption" autoresize style="height: 100%" />
+      </ChartCard>
+
+      <div class="panel panel--reminder">
+        <div class="panel__header">
+          <h3><el-icon :size="16"><Warning /></el-icon> 运营提醒</h3>
+          <span class="badge badge--danger">待处理</span>
+        </div>
+        <div class="reminder-list">
+          <div
+            v-for="item in reminders"
+            :key="item.title"
+            class="reminder-item"
+            :class="`reminder-item--${item.type}`"
+            @click="handleAction(item.title, '跳转到')"
+          >
+            <div class="reminder-item__icon">
+              <el-icon v-if="item.type === 'warning'" :size="16"><Clock /></el-icon>
+              <el-icon v-else-if="item.type === 'info'" :size="16"><CircleCheck /></el-icon>
+              <el-icon v-else :size="16"><Warning /></el-icon>
+            </div>
+            <div class="reminder-item__content">
+              <strong>{{ item.title }}</strong>
+              <span>{{ item.desc }}</span>
+            </div>
+            <b class="reminder-item__count">{{ item.count }}</b>
+            <el-icon :size="12" class="reminder-item__arrow"><ArrowRight /></el-icon>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel panel--quick">
+        <div class="panel__header">
+          <h3>快捷操作</h3>
+        </div>
+        <div class="quick-grid">
+          <button
+            v-for="action in quickActions"
+            :key="action.title"
+            class="quick-item"
+            @click="handleAction(action.title, '打开')"
+          >
+            <span class="quick-item__icon" :style="{ background: action.color }">
+              <el-icon :size="18"><component :is="action.icon" /></el-icon>
+            </span>
+            <strong>{{ action.title }}</strong>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 8px;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+/* 页面头部 */
+.dashboard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  transition: all 0.25s var(--ease-out);
+  box-sizing: border-box;
+}
+
+.dashboard-header:hover {
+  border-color: var(--border-hover);
+}
+
+.dashboard-header__left h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.dashboard-header__left p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.dashboard-header__actions {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* 按钮 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out);
+}
+
+.btn--secondary {
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+}
+
+.btn--secondary:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.btn--primary {
+  border: none;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.3);
+}
+
+.btn--primary:hover {
+  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+}
+
+/* 统计卡片行 */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 图表行 */
+.charts-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+
+.chart-flex-1 {
+  min-height: 0;
+}
+
+/* 下方区域 - 图表占小比例，提示和操作占大比例 */
+.bottom-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr 1.2fr;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.chart-col {
+  min-height: 0;
+}
+
+/* 面板 */
+.panel {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  transition: all 0.25s var(--ease-out);
+}
+
+.panel:hover {
+  border-color: var(--border-hover);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.panel__header h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.badge {
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.badge--danger {
+  background: linear-gradient(135deg, var(--danger) 0%, #dc2626 100%);
+  color: #fff;
+  box-shadow: 0 2px 6px var(--danger-bg);
+}
+
+/* 提醒列表 */
+.reminder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.reminder-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px;
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out);
+  border: 1px solid transparent;
+}
+
+.reminder-item:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  transform: translateX(2px);
+}
+
+.reminder-item__icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.reminder-item--warning .reminder-item__icon {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.reminder-item--info .reminder-item__icon {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.reminder-item--danger .reminder-item__icon {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.reminder-item__content {
+  flex: 1;
+  min-width: 0;
+}
+
+.reminder-item__content strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.reminder-item__content span {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.reminder-item__count {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  min-width: 28px;
+  text-align: center;
+}
+
+.reminder-item__arrow {
+  color: var(--text-muted);
+  transition: all 0.2s var(--ease-out);
+}
+
+.reminder-item:hover .reminder-item__arrow {
+  transform: translateX(2px);
+  color: var(--accent);
+}
+
+/* 快捷操作 */
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  flex: 1;
+}
+
+.quick-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 10px;
+  border: none;
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out);
+}
+
+.quick-item:hover {
+  background: var(--accent-soft);
+  transform: translateY(-1px);
+}
+
+.quick-item:hover .quick-item__icon {
+  transform: scale(1.05);
+}
+
+.quick-item__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  transition: all 0.2s var(--ease-spring);
+}
+
+.quick-item strong {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+</style>

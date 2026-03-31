@@ -1,0 +1,20 @@
+# Gradle / Maven wrapper (if needed)
+*.jar
+*.war
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Local config overrides (don't commit local settings)
+*.local
+*.local.yml
+
+# Temporary files
+*.tmp
+*.bak
+*.swp

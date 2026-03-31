@@ -1,0 +1,414 @@
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
+
+DROP TABLE IF EXISTS mv_feedback;
+DROP TABLE IF EXISTS mv_admin_user;
+DROP TABLE IF EXISTS mv_notice;
+DROP TABLE IF EXISTS mv_repair_order;
+DROP TABLE IF EXISTS mv_parking_space;
+DROP TABLE IF EXISTS mv_contract;
+DROP TABLE IF EXISTS mv_apply_record;
+DROP TABLE IF EXISTS mv_space;
+DROP TABLE IF EXISTS mv_enterprise;
+
+CREATE TABLE mv_enterprise (
+    id BIGINT PRIMARY KEY,
+    name VARCHAR(128) NOT NULL,
+    industry VARCHAR(64) NOT NULL,
+    scale_label VARCHAR(32) NOT NULL,
+    scale_value INT NOT NULL,
+    contact_name VARCHAR(32) NOT NULL,
+    contact_phone VARCHAR(20) NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    entry_date DATE NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_mv_enterprise_name (name),
+    KEY idx_mv_enterprise_status (status),
+    KEY idx_mv_enterprise_industry (industry)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE mv_space (
+    id BIGINT PRIMARY KEY,
+    code VARCHAR(32) NOT NULL,
+    name VARCHAR(128) NOT NULL,
+    location VARCHAR(128) NOT NULL,
+    building VARCHAR(32) NOT NULL,
+    floor_no INT NOT NULL,
+    area INT NOT NULL,
+    capacity INT NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    enterprise_id BIGINT NULL,
+    enterprise_name VARCHAR(128) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_mv_space_code (code),
+    KEY idx_mv_space_building (building),
+    KEY idx_mv_space_status (status),
+    CONSTRAINT fk_mv_space_enterprise FOREIGN KEY (enterprise_id) REFERENCES mv_enterprise (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE mv_apply_record (
+    id BIGINT PRIMARY KEY,
+    apply_no VARCHAR(32) NOT NULL,
+    enterprise_name VARCHAR(128) NOT NULL,
+    contact_name VARCHAR(32) NOT NULL,
+    contact_phone VARCHAR(20) NOT NULL,
+    apply_date DATE NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    reason VARCHAR(255) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_mv_apply_record_no (apply_no),
+    KEY idx_mv_apply_record_status (status),
+    KEY idx_mv_apply_record_date (apply_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE mv_contract (
+    id BIGINT PRIMARY KEY,
+    contract_no VARCHAR(32) NOT NULL,
+    enterprise_id BIGINT NULL,
+    enterprise_name VARCHAR(128) NOT NULL,
+    contract_type VARCHAR(16) NOT NULL,
+    signing_date DATE NOT NULL,
+    expire_date DATE NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    amount INT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_mv_contract_no (contract_no),
+    KEY idx_mv_contract_status (status),
+    KEY idx_mv_contract_type (contract_type),
+    KEY idx_mv_contract_expire_date (expire_date),
+    CONSTRAINT fk_mv_contract_enterprise FOREIGN KEY (enterprise_id) REFERENCES mv_enterprise (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE mv_parking_space (
+    id BIGINT PRIMARY KEY,
+    space_no VARCHAR(32) NOT NULL,
+    location VARCHAR(64) NOT NULL,
+    area_code VARCHAR(8) NOT NULL,
+    plate_no VARCHAR(16) NULL,
+    enterprise_id BIGINT NULL,
+    enterprise_name VARCHAR(128) NULL,
+    owner_name VARCHAR(32) NULL,
+    status VARCHAR(16) NOT NULL,
+    entry_time DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_mv_parking_space_no (space_no),
+    KEY idx_mv_parking_space_area (area_code),
+    KEY idx_mv_parking_space_status (status),
+    CONSTRAINT fk_mv_parking_enterprise FOREIGN KEY (enterprise_id) REFERENCES mv_enterprise (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE mv_repair_order (
+    id BIGINT PRIMARY KEY,
+    repair_no VARCHAR(32) NOT NULL,
+    repair_type VARCHAR(16) NOT NULL,
+    content VARCHAR(255) NOT NULL,
+    reporter VARCHAR(32) NOT NULL,
+    phone VARCHAR(20) NOT NULL,
+    submit_time DATETIME NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    handler_name VARCHAR(32) NULL,
+    progress INT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_mv_repair_order_no (repair_no),
+    KEY idx_mv_repair_order_status (status),
+    KEY idx_mv_repair_order_type (repair_type),
+    KEY idx_mv_repair_order_submit_time (submit_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE mv_notice (
+    id BIGINT PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    notice_type VARCHAR(16) NOT NULL,
+    content TEXT NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    publish_time DATETIME NOT NULL,
+    publish_date DATE NOT NULL,
+    publisher VARCHAR(64) NOT NULL,
+    views INT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_mv_notice_type (notice_type),
+    KEY idx_mv_notice_status (status),
+    KEY idx_mv_notice_publish_date (publish_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE mv_admin_user (
+    id BIGINT PRIMARY KEY,
+    account VARCHAR(64) NOT NULL,
+    login_password VARCHAR(128) NOT NULL DEFAULT '123456',
+    name VARCHAR(32) NOT NULL,
+    role_code VARCHAR(16) NOT NULL,
+    department VARCHAR(64) NOT NULL,
+    phone VARCHAR(20) NOT NULL,
+    last_login DATETIME NULL,
+    status VARCHAR(16) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_mv_admin_user_account (account),
+    KEY idx_mv_admin_user_role (role_code),
+    KEY idx_mv_admin_user_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE mv_feedback (
+    id VARCHAR(32) PRIMARY KEY,
+    user_name VARCHAR(32) NOT NULL,
+    feedback_type VARCHAR(16) NOT NULL,
+    content VARCHAR(255) NOT NULL,
+    submit_time DATETIME NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    process_time INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_mv_feedback_type (feedback_type),
+    KEY idx_mv_feedback_status (status),
+    KEY idx_mv_feedback_submit_time (submit_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO mv_enterprise (
+    id, name, industry, scale_label, scale_value, contact_name, contact_phone, status, entry_date
+)
+WITH RECURSIVE seq AS (
+    SELECT 1 AS n
+    UNION ALL
+    SELECT n + 1 FROM seq WHERE n < 60
+)
+SELECT
+    n,
+    CONCAT(
+        ELT((n MOD 10) + 1, '华润', '康瑞', '诺华', '中科', '蓝海', '瑞康', '天佑', '恒瑞', '金域', '微医'),
+        ELT(((n * 3) MOD 10) + 1, '医药', '医疗', '生物', '健康', '智联', '检验', '器械', '信息', '研发', '科技'),
+        LPAD(n, 3, '0')
+    ),
+    ELT((n MOD 8) + 1, '生物医药', '医疗器械', '医疗信息化', '健康管理', '医学检验', '医药研发', '智慧医疗', '康养服务'),
+    ELT((n MOD 4) + 1, '50人以下', '50-200人', '200-500人', '500人以上'),
+    ELT((n MOD 4) + 1, 1, 2, 3, 4),
+    CONCAT(ELT((n MOD 12) + 1, '张', '李', '王', '刘', '陈', '赵', '周', '吴', '孙', '郑', '钱', '冯'), ELT(((n * 5) MOD 6) + 1, '经理', '总监', '总', '主任', '主管', '负责人')),
+    CONCAT('13', LPAD(100000000 + n * 3791, 9, '0')),
+    ELT((n MOD 10) + 1, 'active', 'active', 'active', 'active', 'active', 'pending', 'active', 'active', 'expired', 'pending'),
+    DATE_ADD('2023-01-01', INTERVAL (n * 11) DAY)
+FROM seq;
+
+INSERT INTO mv_space (
+    id, code, name, location, building, floor_no, area, capacity, status, enterprise_id, enterprise_name
+)
+WITH RECURSIVE seq AS (
+    SELECT 1 AS n
+    UNION ALL
+    SELECT n + 1 FROM seq WHERE n < 120
+)
+SELECT
+    base.n,
+    CONCAT('SP', LPAD(base.n, 4, '0')),
+    CASE
+        WHEN base.building = '综合楼' AND MOD(base.n, 5) = 0 THEN CONCAT('会议中心', ELT((base.n MOD 4) + 1, 'A厅', 'B厅', 'C厅', '多功能厅'))
+        WHEN base.building = '综合楼' AND MOD(base.n, 7) = 0 THEN CONCAT('活动中心', LPAD(base.n, 2, '0'))
+        ELSE CONCAT(base.building, base.floor_no, '层', LPAD((base.room_no), 3, '0'), '室')
+    END,
+    CASE
+        WHEN base.building = '综合楼' AND MOD(base.n, 5) = 0 THEN CONCAT(base.building, ' ', base.floor_no, '层 ', ELT((base.n MOD 4) + 1, 'A厅', 'B厅', 'C厅', '多功能厅'))
+        WHEN base.building = '综合楼' AND MOD(base.n, 7) = 0 THEN CONCAT(base.building, ' ', base.floor_no, '层 活动中心')
+        ELSE CONCAT(base.building, ' ', base.floor_no, '层 ', LPAD(base.room_no, 3, '0'), '室')
+    END,
+    base.building,
+    base.floor_no,
+    80 + MOD(base.n * 17, 420),
+    12 + MOD(base.n * 7, 190),
+    base.space_status,
+    CASE WHEN base.space_status IN ('reserved', 'in-use') THEN ent.id ELSE NULL END,
+    CASE WHEN base.space_status IN ('reserved', 'in-use') THEN ent.name ELSE NULL END
+FROM (
+    SELECT
+        n,
+        ELT((n MOD 3) + 1, 'A栋', 'B栋', '综合楼') AS building,
+        (n MOD 6) + 1 AS floor_no,
+        100 + MOD(n * 13, 20) AS room_no,
+        ELT((n MOD 8) + 1, 'available', 'available', 'reserved', 'in-use', 'available', 'maintenance', 'reserved', 'in-use') AS space_status,
+        ((n - 1) MOD 60) + 1 AS enterprise_ref
+    FROM seq
+) base
+LEFT JOIN mv_enterprise ent ON ent.id = base.enterprise_ref;
+
+INSERT INTO mv_apply_record (
+    id, apply_no, enterprise_name, contact_name, contact_phone, apply_date, status, reason
+)
+WITH RECURSIVE seq AS (
+    SELECT 1 AS n
+    UNION ALL
+    SELECT n + 1 FROM seq WHERE n < 80
+)
+SELECT
+    n,
+    CONCAT('SQ', DATE_FORMAT(DATE_ADD('2026-01-01', INTERVAL MOD(n, 80) DAY), '%Y%m'), LPAD(n, 4, '0')),
+    ent.name,
+    ent.contact_name,
+    ent.contact_phone,
+    DATE_ADD('2026-01-01', INTERVAL n DAY),
+    ELT((n MOD 10) + 1, 'pending', 'processing', 'approved', 'approved', 'pending', 'rejected', 'processing', 'approved', 'pending', 'approved'),
+    CASE
+        WHEN MOD(n, 10) = 5 THEN '资质材料不完整'
+        WHEN MOD(n, 12) = 0 THEN '场地需求与现有资源不匹配'
+        ELSE NULL
+    END
+FROM seq
+JOIN mv_enterprise ent ON ent.id = ((n - 1) MOD 60) + 1;
+
+INSERT INTO mv_contract (
+    id, contract_no, enterprise_id, enterprise_name, contract_type, signing_date, expire_date, status, amount
+)
+WITH RECURSIVE seq AS (
+    SELECT 1 AS n
+    UNION ALL
+    SELECT n + 1 FROM seq WHERE n < 90
+)
+SELECT
+    n,
+    CONCAT('CT-', YEAR(DATE_ADD('2024-01-01', INTERVAL n DAY)), '-', LPAD(n, 4, '0')),
+    ent.id,
+    ent.name,
+    ELT((n MOD 4) + 1, 'lease', 'service', 'management', 'other'),
+    DATE_ADD('2024-01-01', INTERVAL n * 3 DAY),
+    DATE_ADD(DATE_ADD('2024-01-01', INTERVAL n * 3 DAY), INTERVAL (240 + MOD(n * 17, 420)) DAY),
+    CASE
+        WHEN MOD(n, 9) IN (0, 1, 2, 3, 4) THEN 'active'
+        WHEN MOD(n, 9) IN (5, 6) THEN 'expiring'
+        ELSE 'expired'
+    END,
+    180000 + MOD(n * 97123, 1380000)
+FROM seq
+JOIN mv_enterprise ent ON ent.id = ((n - 1) MOD 60) + 1;
+
+INSERT INTO mv_parking_space (
+    id, space_no, location, area_code, plate_no, enterprise_id, enterprise_name, owner_name, status, entry_time
+)
+WITH RECURSIVE seq AS (
+    SELECT 1 AS n
+    UNION ALL
+    SELECT n + 1 FROM seq WHERE n < 180
+)
+SELECT
+    base.n,
+    CONCAT(base.area_code, LPAD(base.slot_no, 3, '0')),
+    CONCAT(base.area_code, '区-', base.level_no, '层-', LPAD(base.slot_no, 3, '0')),
+    base.area_code,
+    CASE WHEN base.parking_status = 'occupied' THEN CONCAT('京', CHAR(65 + MOD(base.n, 20)), '·', LPAD(10000 + MOD(base.n * 233, 90000), 5, '0')) ELSE NULL END,
+    CASE WHEN base.parking_status = 'occupied' AND MOD(base.n, 5) <> 0 THEN ent.id ELSE NULL END,
+    CASE WHEN base.parking_status = 'occupied' AND MOD(base.n, 5) <> 0 THEN ent.name ELSE NULL END,
+    CASE
+        WHEN base.parking_status = 'occupied' AND MOD(base.n, 5) <> 0 THEN ent.contact_name
+        WHEN base.parking_status = 'occupied' THEN '临时车辆'
+        ELSE NULL
+    END,
+    base.parking_status,
+    CASE WHEN base.parking_status = 'occupied' THEN DATE_ADD('2026-03-01 08:00:00', INTERVAL base.n * 5 HOUR) ELSE NULL END
+FROM (
+    SELECT
+        n,
+        ELT((n MOD 4) + 1, 'A', 'B', 'C', 'D') AS area_code,
+        (n MOD 3) + 1 AS level_no,
+        n AS slot_no,
+        ELT((n MOD 10) + 1, 'occupied', 'occupied', 'occupied', 'idle', 'reserved', 'occupied', 'idle', 'occupied', 'reserved', 'idle') AS parking_status,
+        ((n - 1) MOD 60) + 1 AS enterprise_ref
+    FROM seq
+) base
+LEFT JOIN mv_enterprise ent ON ent.id = base.enterprise_ref;
+
+INSERT INTO mv_repair_order (
+    id, repair_no, repair_type, content, reporter, phone, submit_time, status, handler_name, progress
+)
+WITH RECURSIVE seq AS (
+    SELECT 1 AS n
+    UNION ALL
+    SELECT n + 1 FROM seq WHERE n < 100
+)
+SELECT
+    n,
+    CONCAT('BX', DATE_FORMAT(DATE_ADD('2026-03-01', INTERVAL MOD(n, 28) DAY), '%Y%m%d'), LPAD(n, 4, '0')),
+    ELT((n MOD 4) + 1, 'water', 'ac', 'fire', 'access'),
+    CONCAT(
+        ELT((n MOD 6) + 1, '园区主楼', '综合楼', '地下车库', 'A栋办公区', 'B栋实验区', '公共区域'),
+        ELT(((n * 3) MOD 6) + 1, '供水异常，需要现场排查', '空调制冷效果差', '消防设备告警，需要检修', '门禁刷卡异常', '线路老化，存在安全隐患', '设备噪音过大，影响办公')
+    ),
+    CONCAT(ELT((n MOD 10) + 1, '张', '李', '王', '刘', '陈', '赵', '周', '吴', '孙', '郑'), ELT(((n * 5) MOD 5) + 1, '先生', '女士', '经理', '主管', '老师')),
+    CONCAT('13', LPAD(200000000 + n * 4517, 9, '0')),
+    DATE_ADD('2026-03-01 08:00:00', INTERVAL n * 3 HOUR),
+    ELT((n MOD 10) + 1, 'pending', 'processing', 'completed', 'pending', 'processing', 'completed', 'timeout', 'processing', 'completed', 'pending'),
+    CASE WHEN MOD(n, 10) IN (1, 4, 7) THEN NULL ELSE ELT((n MOD 6) + 1, '王师傅', '李师傅', '张师傅', '赵师傅', '陈师傅', '刘师傅') END,
+    ELT((n MOD 10) + 1, 0, 35, 100, 0, 65, 100, 0, 80, 100, 10)
+FROM seq;
+
+INSERT INTO mv_notice (
+    id, title, notice_type, content, status, publish_time, publish_date, publisher, views
+)
+WITH RECURSIVE seq AS (
+    SELECT 1 AS n
+    UNION ALL
+    SELECT n + 1 FROM seq WHERE n < 36
+)
+SELECT
+    n,
+    CONCAT(
+        ELT((n MOD 6) + 1, '园区服务公告', '安全管理通知', '系统维护公告', '企业活动邀约', '政策申报提醒', '物业服务提示'),
+        ' ',
+        DATE_FORMAT(DATE_ADD('2026-01-01', INTERVAL n * 5 DAY), '%m月%d日')
+    ),
+    ELT((n MOD 4) + 1, 'park', 'activity', 'system', 'tips'),
+    CONCAT(
+        '第', n, '期公告：',
+        ELT((n MOD 5) + 1, '请各企业及时查看并做好相关安排。', '本次活动名额有限，请尽快报名。', '请在规定时间窗口内完成系统操作。', '园区将持续优化企业服务能力。', '如有问题请联系园区运营中心。')
+    ),
+    ELT((n MOD 8) + 1, 'published', 'published', 'published', 'published', 'draft', 'published', 'offline', 'published'),
+    DATE_ADD('2026-01-01 09:00:00', INTERVAL n * 5 DAY),
+    DATE_ADD('2026-01-01', INTERVAL n * 5 DAY),
+    ELT((n MOD 4) + 1, '园区管理处', '园区运营部', '技术支持部', '物业服务部'),
+    120 + MOD(n * 137, 3500)
+FROM seq;
+
+INSERT INTO mv_admin_user (
+    id, account, login_password, name, role_code, department, phone, last_login, status
+)
+WITH RECURSIVE seq AS (
+    SELECT 1 AS n
+    UNION ALL
+    SELECT n + 1 FROM seq WHERE n < 18
+)
+SELECT
+    n,
+    CONCAT('admin', LPAD(n, 3, '0')),
+    '123456',
+    CONCAT(ELT((n MOD 12) + 1, '张', '李', '王', '刘', '陈', '赵', '周', '吴', '孙', '郑', '钱', '冯'), ELT(((n * 5) MOD 8) + 1, '明', '华', '芳', '强', '静', '伟', '敏', '涛')),
+    ELT((n MOD 6) + 1, 'super', 'park', 'park', 'property', 'property', 'park'),
+    ELT((n MOD 5) + 1, '园区运营中心', '物业管理处', '安保部', '财务部', '企业服务部'),
+    CONCAT('13', LPAD(300000000 + n * 6119, 9, '0')),
+    DATE_ADD('2026-03-01 08:00:00', INTERVAL n * 7 HOUR),
+    ELT((n MOD 8) + 1, 'enabled', 'enabled', 'enabled', 'enabled', 'disabled', 'enabled', 'enabled', 'disabled')
+FROM seq;
+
+INSERT INTO mv_feedback (
+    id, user_name, feedback_type, content, submit_time, status, process_time
+)
+WITH RECURSIVE seq AS (
+    SELECT 1 AS n
+    UNION ALL
+    SELECT n + 1 FROM seq WHERE n < 100
+)
+SELECT
+    CONCAT('FB', DATE_FORMAT(DATE_ADD('2026-03-01', INTERVAL MOD(n, 28) DAY), '%Y%m%d'), LPAD(n, 4, '0')),
+    CONCAT(ELT((n MOD 10) + 1, '张', '李', '王', '刘', '陈', '赵', '周', '吴', '孙', '郑'), ELT(((n * 7) MOD 5) + 1, '先生', '女士', '经理', '主管', '老师')),
+    ELT((n MOD 4) + 1, 'facility', 'service', 'feature', 'other'),
+    CONCAT(
+        ELT((n MOD 6) + 1, '建议增加休息区座椅。', '希望优化停车管理流程。', '建议上线更多线上服务能力。', '物业服务响应速度需要提升。', '园区活动通知希望更及时。', '公共区域导视系统建议优化。'),
+        ' 编号 ',
+        n
+    ),
+    DATE_ADD('2026-03-01 09:00:00', INTERVAL n * 4 HOUR),
+    ELT((n MOD 10) + 1, 'pending', 'processing', 'replied', 'closed', 'replied', 'processing', 'pending', 'closed', 'replied', 'processing'),
+    ELT((n MOD 10) + 1, 0, 12, 24, 48, 36, 18, 0, 72, 30, 20)
+FROM seq;
+
+SET FOREIGN_KEY_CHECKS = 1;

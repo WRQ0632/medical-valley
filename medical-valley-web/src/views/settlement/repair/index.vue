@@ -1,0 +1,426 @@
+<script setup lang="ts">
+import { ref, computed, inject, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
+import {
+  ChatDotSquare,
+  Plus,
+  View,
+  Clock,
+  CircleCheck,
+  Warning,
+} from '@element-plus/icons-vue'
+import { getSettlementRepairList, submitSettlementRepair, type SettlementRepairItem } from '@/services/settlement'
+
+const repairRecords = ref<SettlementRepairItem[]>([])
+const dialogVisible = ref(false)
+const submitting = ref(false)
+const loading = ref(false)
+
+const repairForm = ref({
+  repairType: '',
+  content: '',
+  reporter: '',
+  phone: '',
+})
+
+const currentUser = inject<{ name: string; company: string }>('currentUser', { name: '企业用户', company: '企业名称' })
+
+const statusMap: Record<string, { label: string; color: string; icon: typeof Clock }> = {
+  pending: { label: '待处理', color: 'var(--warning)', icon: Clock },
+  processing: { label: '处理中', color: 'var(--accent)', icon: Clock },
+  completed: { label: '已完成', color: 'var(--success)', icon: CircleCheck },
+  timeout: { label: '超时', color: 'var(--danger)', icon: Warning },
+}
+
+const typeOptions = [
+  { label: '水管维修', value: 'water' },
+  { label: '空调维修', value: 'ac' },
+  { label: '消防维修', value: 'fire' },
+  { label: '门禁维修', value: 'access' },
+  { label: '其他维修', value: 'other' },
+]
+
+const stats = computed(() => [
+  { label: '全部报修', value: repairRecords.value.length, color: 'var(--accent)' },
+  { label: '待处理', value: repairRecords.value.filter(r => r.status === 'pending').length, color: 'var(--warning)' },
+  { label: '处理中', value: repairRecords.value.filter(r => r.status === 'processing').length, color: 'var(--accent)' },
+  { label: '已完成', value: repairRecords.value.filter(r => r.status === 'completed').length, color: 'var(--success)' },
+])
+
+const typeMap: Record<string, string> = {
+  water: '水管维修',
+  ac: '空调维修',
+  fire: '消防维修',
+  access: '门禁维修',
+  other: '其他',
+}
+
+const loadRepairs = async () => {
+  loading.value = true
+  try {
+    repairRecords.value = await getSettlementRepairList()
+  } catch (error) {
+    console.error(error)
+    ElMessage({ message: '加载报修数据失败', type: 'error', plain: true })
+  } finally {
+    loading.value = false
+  }
+}
+
+const openRepairDialog = () => {
+  repairForm.value = {
+    repairType: '',
+    content: '',
+    reporter: currentUser?.name || '',
+    phone: '',
+  }
+  dialogVisible.value = true
+}
+
+const submitRepair = async () => {
+  if (!repairForm.value.repairType || !repairForm.value.content.trim() || !repairForm.value.reporter.trim() || !repairForm.value.phone.trim()) {
+    ElMessage({ message: '请填写必填项', type: 'warning', plain: true })
+    return
+  }
+
+  submitting.value = true
+  try {
+    await submitSettlementRepair({
+      repairType: repairForm.value.repairType,
+      content: repairForm.value.content,
+      reporter: repairForm.value.reporter,
+      phone: repairForm.value.phone,
+    })
+    ElMessage({ message: '报修提交成功', type: 'success', plain: true })
+    dialogVisible.value = false
+    await loadRepairs()
+  } catch (error) {
+    ElMessage({ message: error instanceof Error ? error.message : '报修提交失败', type: 'error', plain: true })
+  } finally {
+    submitting.value = false
+  }
+}
+
+onMounted(() => {
+  void loadRepairs()
+})
+</script>
+
+<template>
+  <div class="apply">
+    <header class="apply-header">
+      <div class="apply-header__left">
+        <h1>报修服务</h1>
+        <p>提交设施报修，查看报修进度</p>
+      </div>
+      <div class="apply-header__actions">
+        <button class="btn btn--primary" @click="openRepairDialog">
+          <el-icon :size="14"><Plus /></el-icon>
+          提交报修
+        </button>
+      </div>
+    </header>
+
+    <section class="stats-row">
+      <div
+        v-for="stat in stats"
+        :key="stat.label"
+        class="stat-card"
+        :style="{ '--stat-color': stat.color }"
+      >
+        <div class="stat-card__value">{{ stat.value }}</div>
+        <div class="stat-card__label">{{ stat.label }}</div>
+      </div>
+    </section>
+
+    <section class="apply-list">
+      <div class="list-header">
+        <h3>报修记录</h3>
+      </div>
+
+      <div class="apply-table">
+        <table>
+          <thead>
+            <tr>
+              <th>报修编号</th>
+              <th>报修类型</th>
+              <th>报修内容</th>
+              <th>报修人</th>
+              <th>联系电话</th>
+              <th>提交时间</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in repairRecords" :key="item.id">
+              <td>
+                <span class="apply-no">{{ item.repairNo }}</span>
+              </td>
+              <td>{{ typeMap[item.type] || item.type }}</td>
+              <td>{{ item.content }}</td>
+              <td>{{ item.reporter }}</td>
+              <td>{{ item.phone }}</td>
+              <td>{{ item.submitTime }}</td>
+              <td>
+                <span class="status-tag" :style="{ '--tag-color': statusMap[item.status]?.color }">
+                  <el-icon :size="12"><component :is="statusMap[item.status]?.icon" /></el-icon>
+                  {{ statusMap[item.status]?.label || item.status }}
+                </span>
+              </td>
+              <td>
+                <button class="action-btn" title="查看">
+                  <el-icon :size="14"><View /></el-icon>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div v-if="repairRecords.length === 0" class="empty-state">
+          <el-icon :size="48"><ChatDotSquare /></el-icon>
+          <p>暂无报修记录</p>
+        </div>
+      </div>
+    </section>
+
+    <el-dialog
+      v-model="dialogVisible"
+      title="提交报修"
+      width="560px"
+      destroy-on-close
+    >
+      <el-form label-width="100px">
+        <el-form-item label="报修类型" required>
+          <el-select v-model="repairForm.repairType" style="width: 100%">
+            <el-option v-for="t in typeOptions" :key="t.value" :label="t.label" :value="t.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="报修内容" required>
+          <el-input v-model="repairForm.content" type="textarea" :rows="3" placeholder="请描述报修内容" />
+        </el-form-item>
+        <el-form-item label="报修人" required>
+          <el-input v-model="repairForm.reporter" placeholder="请输入报修人姓名" />
+        </el-form-item>
+        <el-form-item label="联系电话" required>
+          <el-input v-model="repairForm.phone" placeholder="请输入联系电话" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitRepair">提交报修</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<style scoped>
+.apply {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 10px;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.apply-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.apply-header__left h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.apply-header__left p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.apply-header__actions {
+  display: flex;
+  gap: 10px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out);
+}
+
+.btn--primary {
+  border: none;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.3);
+}
+
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.stat-card {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--stat-color);
+}
+
+.stat-card__value {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-top: 6px;
+}
+
+.stat-card__label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+.apply-list {
+  flex: 1;
+  min-height: 0;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.list-header {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.list-header h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.apply-table {
+  flex: 1;
+  overflow: auto;
+}
+
+.apply-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.apply-table th,
+.apply-table td {
+  padding: 12px 14px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.apply-table th {
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-size: 12px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+}
+
+.apply-table td {
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border);
+}
+
+.apply-no {
+  font-family: monospace;
+  font-size: 12px;
+  padding: 2px 6px;
+  background: var(--bg-secondary);
+  border-radius: 4px;
+  color: var(--text-secondary);
+}
+
+.status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--tag-color) 15%, transparent);
+  color: var(--tag-color);
+}
+
+.action-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s var(--ease-out);
+}
+
+.action-btn:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 0;
+  color: var(--text-muted);
+  gap: 8px;
+}
+
+.empty-state p {
+  margin: 0;
+  font-size: 13px;
+}
+</style>

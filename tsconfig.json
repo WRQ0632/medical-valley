@@ -1,0 +1,11 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./medical-valley-web/tsconfig.app.json"
+    },
+    {
+      "path": "./medical-valley-web/tsconfig.node.json"
+    }
+  ]
+}

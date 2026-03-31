@@ -1,0 +1,928 @@
+<script setup lang="ts">
+import { ref, computed, onMounted } from 'vue'
+import type { Component } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import VChart from 'vue-echarts'
+import {
+  ChatDotSquare,
+  Plus,
+  Search,
+  Download,
+  Edit,
+  Delete,
+  View,
+  ChatRound,
+  Clock,
+  CircleCheck,
+  WarnTriangleFilled,
+  Check,
+} from '@element-plus/icons-vue'
+
+import { StatCard, ChartCard } from '@/components/common'
+import { useEcharts } from '@/composables/useEcharts'
+import { usePermission } from '@/composables/usePermission'
+import { createFeedback, deleteFeedback, getFeedbackList, updateFeedback, type FeedbackItem } from '@/services/feedback'
+import { getDictLabel, getDictOptions } from '@/services/dict'
+
+const { isDark } = useEcharts()
+const { hasPermission } = usePermission()
+
+const searchQuery = ref('')
+const statusFilter = ref<string>('all')
+const typeFilter = ref<string>('all')
+const feedbacks = ref<FeedbackItem[]>([])
+const dialogVisible = ref(false)
+const submitting = ref(false)
+const editingId = ref<string | null>(null)
+const feedbackForm = ref({
+  userName: '',
+  type: 'facility' as FeedbackItem['type'],
+  content: '',
+  submitTime: new Date().toISOString().slice(0, 16).replace('T', ' '),
+  status: 'pending' as FeedbackItem['status'],
+  processTime: 0,
+})
+
+const statusOptions = [
+  { label: '全部状态', value: 'all' },
+  ...getDictOptions('feedback_status').map(d => ({ label: d.label, value: d.code })),
+]
+
+const typeOptions = [
+  { label: '全部类型', value: 'all' },
+  ...getDictOptions('feedback_type').map(d => ({ label: d.label, value: d.code })),
+]
+
+// 统计数据
+const stats = computed(() => [
+  { title: getDictLabel('feedback_status', 'pending'), value: feedbacks.value.filter(f => f.status === 'pending').length, suffix: '条', trend: 2, trendLabel: '较上周', gradient: 'orange' as const },
+  { title: getDictLabel('feedback_status', 'processing'), value: feedbacks.value.filter(f => f.status === 'processing').length, suffix: '条', trend: -1, trendLabel: '较上周', gradient: 'blue' as const },
+  { title: getDictLabel('feedback_status', 'replied'), value: feedbacks.value.filter(f => f.status === 'replied').length, suffix: '条', trend: 5, trendLabel: '较上周', gradient: 'cyan' as const },
+  { title: getDictLabel('feedback_status', 'closed'), value: feedbacks.value.filter(f => f.status === 'closed').length, suffix: '条', trend: 3, trendLabel: '较上周', gradient: 'purple' as const },
+])
+
+// 平均处理时间
+const avgProcessTime = computed(() => {
+  const closedFeedbacks = feedbacks.value.filter(f => f.processTime && f.processTime > 0)
+  if (closedFeedbacks.length === 0) return 0
+  const total = closedFeedbacks.reduce((sum, f) => sum + (f.processTime || 0), 0)
+  return Math.round(total / closedFeedbacks.length)
+})
+
+// 品牌色常量
+const BRAND_COLORS = {
+  blue: '#3b82f6',
+  cyan: '#06b6d4',
+  purple: '#8b5cf6',
+  orange: '#f97316',
+} as const
+
+// 图表配置
+const tooltipStyle = computed(() => ({
+  backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+  borderColor: 'var(--border)',
+  textStyle: { color: 'var(--text-primary)' },
+}))
+
+// 反馈类型分布饼图
+const feedbackTypePieOption = computed(() => {
+  const typeCount = {
+    facility: feedbacks.value.filter(f => f.type === 'facility').length,
+    service: feedbacks.value.filter(f => f.type === 'service').length,
+    feature: feedbacks.value.filter(f => f.type === 'feature').length,
+    other: feedbacks.value.filter(f => f.type === 'other').length,
+  }
+
+  return {
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'item',
+      ...tooltipStyle.value,
+      formatter: '{b}: {c} ({d}%)'
+    },
+    legend: {
+      orient: 'vertical',
+      right: '5%',
+      top: 'center',
+      itemWidth: 10,
+      itemHeight: 10,
+      itemGap: 10,
+      textStyle: {
+        color: 'var(--text-secondary)',
+        fontSize: 12
+      }
+    },
+    series: [{
+      type: 'pie',
+      radius: ['45%', '70%'],
+      center: ['35%', '50%'],
+      avoidLabelOverlap: true,
+      itemStyle: {
+        borderRadius: 6,
+        borderColor: 'var(--bg-card)',
+        borderWidth: 3
+      },
+      label: { show: false },
+      emphasis: {
+        scale: true,
+        scaleSize: 8,
+        label: { show: false }
+      },
+      data: [
+        { value: typeCount.facility, name: '设施建议', itemStyle: { color: BRAND_COLORS.blue } },
+        { value: typeCount.service, name: '服务投诉', itemStyle: { color: BRAND_COLORS.orange } },
+        { value: typeCount.feature, name: '功能需求', itemStyle: { color: BRAND_COLORS.purple } },
+        { value: typeCount.other, name: '其他', itemStyle: { color: '#94a3b8' } },
+      ],
+    }],
+  }
+})
+
+// 处理时效统计（柱状图）
+const processTimeBarOption = computed(() => ({
+  backgroundColor: 'transparent',
+  tooltip: {
+    trigger: 'axis',
+    ...tooltipStyle.value,
+    axisPointer: { type: 'shadow' }
+  },
+  grid: {
+    left: '3%',
+    right: '8%',
+    bottom: '3%',
+    top: '10%',
+    containLabel: true
+  },
+  xAxis: {
+    type: 'category',
+    data: ['待处理', '处理中', '已回复', '已关闭'],
+    axisLine: { show: false },
+    axisTick: { show: false },
+    axisLabel: {
+      color: 'var(--text-muted)',
+      fontSize: 11
+    }
+  },
+  yAxis: {
+    type: 'value',
+    name: '平均处理时长（小时）',
+    nameTextStyle: {
+      color: 'var(--text-muted)',
+      fontSize: 10,
+      padding: [0, 0, 0, -20]
+    },
+    axisLine: { show: false },
+    axisTick: { show: false },
+    splitLine: {
+      lineStyle: { color: 'var(--border)' }
+    },
+    axisLabel: {
+      color: 'var(--text-muted)',
+      fontSize: 11
+    }
+  },
+  series: [{
+    type: 'bar',
+    barWidth: '40%',
+    itemStyle: {
+      borderRadius: [6, 6, 0, 0],
+      color: {
+        type: 'linear',
+        x: 0, y: 0, x2: 0, y2: 1,
+        colorStops: [
+          { offset: 0, color: BRAND_COLORS.cyan },
+          { offset: 1, color: BRAND_COLORS.blue }
+        ]
+      }
+    },
+    data: [
+      { value: 0, itemStyle: { color: 'var(--warning)' } },
+      { value: avgProcessTime.value * 0.6, itemStyle: { color: BRAND_COLORS.blue } },
+      { value: avgProcessTime.value * 0.9, itemStyle: { color: BRAND_COLORS.cyan } },
+      { value: avgProcessTime.value, itemStyle: { color: BRAND_COLORS.purple } },
+    ],
+  }],
+}))
+
+const filteredFeedbacks = computed(() => {
+  return feedbacks.value.filter((f) => {
+    const matchesSearch =
+      f.id.includes(searchQuery.value) ||
+      f.content.includes(searchQuery.value) ||
+      f.userName.includes(searchQuery.value)
+    const matchesStatus = statusFilter.value === 'all' || f.status === statusFilter.value
+    const matchesType = typeFilter.value === 'all' || f.type === typeFilter.value
+    return matchesSearch && matchesStatus && matchesType
+  })
+})
+
+const getStatusLabel = (status: FeedbackItem['status']) => {
+  return getDictLabel('feedback_status', status)
+}
+
+const getTypeLabel = (type: FeedbackItem['type']) => {
+  return getDictLabel('feedback_type', type)
+}
+
+const getTypeIcon = (type: FeedbackItem['type']): Component => {
+  const map: Record<FeedbackItem['type'], Component> = {
+    facility: CircleCheck,
+    service: WarnTriangleFilled,
+    feature: Check,
+    other: ChatRound,
+  }
+  return map[type]
+}
+
+const loadFeedbacks = async () => {
+  try {
+    const data = await getFeedbackList()
+    feedbacks.value = data.records
+  } catch (error) {
+    console.error(error)
+    ElMessage({ message: '加载反馈数据失败', type: 'error', plain: true })
+  }
+}
+
+const resetForm = () => {
+  feedbackForm.value = {
+    userName: '',
+    type: 'facility',
+    content: '',
+    submitTime: new Date().toISOString().slice(0, 16).replace('T', ' '),
+    status: 'pending',
+    processTime: 0,
+  }
+}
+
+const openCreateDialog = () => {
+  editingId.value = null
+  resetForm()
+  dialogVisible.value = true
+}
+
+const openEditDialog = (row: FeedbackItem) => {
+  editingId.value = row.id
+  feedbackForm.value = {
+    userName: row.userName,
+    type: row.type,
+    content: row.content,
+    submitTime: row.submitTime,
+    status: row.status,
+    processTime: row.processTime ?? 0,
+  }
+  dialogVisible.value = true
+}
+
+const submitFeedback = async () => {
+  if (!feedbackForm.value.userName.trim() || !feedbackForm.value.content.trim()) {
+    ElMessage({ message: '反馈人和反馈内容不能为空', type: 'warning', plain: true })
+    return
+  }
+
+  submitting.value = true
+  try {
+    const payload = {
+      userName: feedbackForm.value.userName.trim(),
+      type: feedbackForm.value.type,
+      content: feedbackForm.value.content.trim(),
+      submitTime: feedbackForm.value.submitTime,
+      status: feedbackForm.value.status,
+      processTime: feedbackForm.value.processTime,
+    }
+    if (editingId.value === null) {
+      await createFeedback(payload)
+      ElMessage({ message: '反馈创建成功', type: 'success', plain: true })
+    } else {
+      await updateFeedback(editingId.value, payload)
+      ElMessage({ message: '反馈更新成功', type: 'success', plain: true })
+    }
+    dialogVisible.value = false
+    await loadFeedbacks()
+  } catch (error) {
+    console.error(error)
+    ElMessage({ message: error instanceof Error ? error.message : '反馈保存失败', type: 'error', plain: true })
+  } finally {
+    submitting.value = false
+  }
+}
+
+const handleAction = async (action: string, row?: FeedbackItem) => {
+  if (action === '新增反馈') {
+    openCreateDialog()
+    return
+  }
+  if (!row) {
+    return
+  }
+  if (action === '查看') {
+    ElMessage({ message: `${row.id} · ${row.userName}`, type: 'info', plain: true })
+    return
+  }
+  if (action === '回复' || action === '编辑') {
+    openEditDialog(row)
+    if (action === '回复' && (row.status === 'pending' || row.status === 'processing')) {
+      feedbackForm.value.status = row.status === 'pending' ? 'processing' : 'replied'
+    }
+    return
+  }
+  if (action === '删除') {
+    try {
+      await ElMessageBox.confirm(`确认删除反馈“${row.id}”吗？`, '删除确认', {
+        type: 'warning',
+        confirmButtonText: '删除',
+        cancelButtonText: '取消',
+      })
+      await deleteFeedback(row.id)
+      ElMessage({ message: '反馈删除成功', type: 'success', plain: true })
+      await loadFeedbacks()
+    } catch (error) {
+      if (error === 'cancel' || error === 'close') {
+        return
+      }
+      console.error(error)
+      ElMessage({ message: error instanceof Error ? error.message : '反馈删除失败', type: 'error', plain: true })
+    }
+  }
+}
+
+onMounted(() => {
+  void loadFeedbacks()
+})
+</script>
+
+<template>
+  <div class="feedback">
+    <!-- 页面头部 -->
+    <header class="feedback-header">
+      <div class="feedback-header__left">
+        <h1>建议与意见</h1>
+        <p>收集和处理园区用户的反馈建议，支持查看、回复和状态跟踪。</p>
+      </div>
+      <div class="feedback-header__actions">
+        <button class="btn btn--secondary">
+          <el-icon :size="14"><Download /></el-icon>
+          导出数据
+        </button>
+        <button class="btn btn--primary" @click="handleAction('新增反馈')">
+          <el-icon :size="14"><Plus /></el-icon>
+          新增反馈
+        </button>
+      </div>
+    </header>
+
+    <!-- 统计卡片 -->
+    <section class="stats-row">
+      <StatCard
+        v-for="stat in stats"
+        :key="stat.title"
+        :title="stat.title"
+        :value="stat.value"
+        :suffix="stat.suffix"
+        :trend="stat.trend"
+        :trend-label="stat.trendLabel"
+        :gradient="stat.gradient"
+      />
+    </section>
+
+    <!-- 主体区域：图表 + 反馈列表 -->
+    <section class="main-content">
+      <!-- 左侧图表区域 -->
+      <div class="charts-section">
+        <!-- 反馈类型分布 -->
+        <ChartCard title="反馈类型分布" subtitle="本月各类型反馈占比" class="chart-item">
+          <v-chart :option="feedbackTypePieOption" autoresize style="height: 100%" />
+        </ChartCard>
+
+        <!-- 处理时效统计 -->
+        <ChartCard title="处理时效统计" subtitle="平均处理时长对比" class="chart-item">
+          <template #actions>
+            <div class="avg-time-badge">
+              <el-icon :size="12"><Clock /></el-icon>
+              平均 {{ avgProcessTime }}h
+            </div>
+          </template>
+          <v-chart :option="processTimeBarOption" autoresize style="height: 100%" />
+        </ChartCard>
+      </div>
+
+      <!-- 右侧反馈列表 -->
+      <div class="feedback-section">
+        <!-- 搜索筛选 -->
+        <div class="filter-bar">
+          <div class="search-box">
+            <el-icon :size="16"><Search /></el-icon>
+            <input
+              v-model="searchQuery"
+              type="text"
+              placeholder="搜索反馈编号、内容、用户名称..."
+            />
+          </div>
+          <div class="filter-controls">
+            <el-select v-model="typeFilter" class="filter-select">
+              <el-option
+                v-for="opt in typeOptions"
+                :key="opt.value"
+                :label="opt.label"
+                :value="opt.value"
+              />
+            </el-select>
+            <el-select v-model="statusFilter" class="filter-select">
+              <el-option
+                v-for="opt in statusOptions"
+                :key="opt.value"
+                :label="opt.label"
+                :value="opt.value"
+              />
+            </el-select>
+          </div>
+        </div>
+
+        <!-- 反馈卡片列表 -->
+        <div class="feedback-list">
+          <div
+            v-for="item in filteredFeedbacks"
+            :key="item.id"
+            class="feedback-card"
+          >
+            <div class="feedback-card__header">
+              <div class="feedback-card__meta">
+                <span class="feedback-id">{{ item.id }}</span>
+                <span class="feedback-type" :class="`feedback-type--${item.type}`">
+                  <el-icon :size="12"><component :is="getTypeIcon(item.type)" /></el-icon>
+                  {{ getTypeLabel(item.type) }}
+                </span>
+              </div>
+              <span class="status-tag" :class="`status-tag--${item.status}`">
+                {{ getStatusLabel(item.status) }}
+              </span>
+            </div>
+            <div class="feedback-card__body">
+              <p class="feedback-content">{{ item.content }}</p>
+            </div>
+            <div class="feedback-card__footer">
+              <div class="feedback-card__info">
+                <span class="feedback-user">
+                  <el-icon :size="14"><View /></el-icon>
+                  {{ item.userName }}
+                </span>
+                <span class="feedback-time">
+                  <el-icon :size="14"><Clock /></el-icon>
+                  {{ item.submitTime }}
+                </span>
+              </div>
+              <div class="action-buttons">
+                <button class="action-btn" title="查看" @click="handleAction('查看', item)">
+                  <el-icon :size="14"><View /></el-icon>
+                </button>
+                <button v-if="hasPermission('feedback:reply')" class="action-btn" title="回复" @click="handleAction('回复', item)">
+                  <el-icon :size="14"><ChatRound /></el-icon>
+                </button>
+                <button v-if="hasPermission('feedback:reply')" class="action-btn" title="编辑" @click="handleAction('编辑', item)">
+                  <el-icon :size="14"><Edit /></el-icon>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 空状态 -->
+          <div v-if="filteredFeedbacks.length === 0" class="empty-state">
+            <el-icon :size="48"><ChatDotSquare /></el-icon>
+            <p>暂无符合条件的反馈</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <el-dialog
+      v-model="dialogVisible"
+      :title="editingId === null ? '新增反馈' : '处理反馈'"
+      width="580px"
+      destroy-on-close
+    >
+      <el-form label-width="88px">
+        <el-form-item label="反馈人">
+          <el-input v-model="feedbackForm.userName" maxlength="32" />
+        </el-form-item>
+        <el-form-item label="反馈类型">
+          <el-select v-model="feedbackForm.type" class="filter-select">
+            <el-option label="设施建议" value="facility" />
+            <el-option label="服务投诉" value="service" />
+            <el-option label="功能需求" value="feature" />
+            <el-option label="其他" value="other" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="提交时间">
+          <el-date-picker v-model="feedbackForm.submitTime" type="datetime" value-format="YYYY-MM-DD HH:mm" class="filter-select" />
+        </el-form-item>
+        <el-form-item label="处理状态">
+          <el-select v-model="feedbackForm.status" class="filter-select">
+            <el-option label="待处理" value="pending" />
+            <el-option label="处理中" value="processing" />
+            <el-option label="已回复" value="replied" />
+            <el-option label="已关闭" value="closed" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="处理时长">
+          <el-input-number v-model="feedbackForm.processTime" :min="0" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="反馈内容">
+          <el-input v-model="feedbackForm.content" type="textarea" :rows="5" maxlength="300" show-word-limit />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitFeedback">保存</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<style scoped>
+.feedback {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 8px;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+/* 页面头部 */
+.feedback-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  transition: all 0.25s var(--ease-out);
+}
+
+.feedback-header:hover {
+  border-color: var(--border-hover);
+}
+
+.feedback-header__left h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.feedback-header__left p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.feedback-header__actions {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* 按钮 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out);
+}
+
+.btn--secondary {
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+}
+
+.btn--secondary:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.btn--primary {
+  border: none;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.3);
+}
+
+.btn--primary:hover {
+  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+}
+
+/* 统计卡片行 */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 主体内容区域 */
+.main-content {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* 图表区域 */
+.charts-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.chart-item {
+  flex: 1;
+  min-height: 0;
+}
+
+.avg-time-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* 反馈列表区域 */
+.feedback-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  overflow: hidden;
+}
+
+/* 筛选栏 */
+.filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  max-width: 280px;
+  padding: 0 12px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: var(--text-muted);
+}
+
+.search-box input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  color: var(--text-primary);
+  outline: none;
+}
+
+.search-box input::placeholder {
+  color: var(--text-muted);
+}
+
+.filter-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filter-select {
+  width: 110px;
+}
+
+/* 反馈列表 */
+.feedback-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 4px;
+}
+
+.feedback-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.feedback-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.feedback-list::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+
+.feedback-list::-webkit-scrollbar-thumb:hover {
+  background: var(--border-hover);
+}
+
+.feedback-card {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--bg-secondary);
+  border: 1px solid transparent;
+  transition: all 0.2s var(--ease-out);
+}
+
+.feedback-card:hover {
+  border-color: var(--accent);
+  background: var(--bg-card);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.feedback-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.feedback-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.feedback-id {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.feedback-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.feedback-type--facility {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.feedback-type--service {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.feedback-type--feature {
+  background: rgba(139, 92, 246, 0.1);
+  color: var(--purple);
+}
+
+.feedback-type--other {
+  background: var(--bg-card);
+  color: var(--text-muted);
+}
+
+.feedback-card__body {
+  margin-bottom: 10px;
+}
+
+.feedback-content {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.feedback-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.feedback-card__info {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.feedback-user,
+.feedback-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.status-tag {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.status-tag--pending {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.status-tag--processing {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.status-tag--replied {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.status-tag--closed {
+  background: var(--bg-card);
+  color: var(--text-muted);
+}
+
+.action-buttons {
+  display: flex;
+  gap: 4px;
+}
+
+.action-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s var(--ease-out);
+}
+
+.action-btn:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.action-btn--danger:hover {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* 空状态 */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 48px 24px;
+  color: var(--text-muted);
+}
+
+.empty-state p {
+  margin: 0;
+  font-size: 13px;
+}
+</style>
