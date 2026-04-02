@@ -19,30 +19,72 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+/**
+ * MyBatis数据库查询映射接口。
+ * 提供园区管理系统各业务模块的数据库CRUD操作，
+ * 包括企业管理、场地管理、合同管理、申请管理、车位管理、维修管理、公告管理、管理员管理、反馈管理等功能。
+ */
 @Mapper
 public interface ParkQueryMapper {
 
+    // ==================== ID生成相关 ====================
+
+    /**
+     * 获取下一个公告ID。
+     * @return 下一个可用的公告ID
+     */
     @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_notice")
     long nextNoticeId();
 
+    /**
+     * 获取下一个管理员用户ID。
+     * @return 下一个可用的管理员ID
+     */
     @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_admin_user")
     long nextAdminId();
 
+    /**
+     * 获取下一个反馈序列号。
+     * @return 下一个可用的反馈序列号
+     */
     @Select("SELECT COALESCE(MAX(CAST(RIGHT(id, 4) AS UNSIGNED)), 0) + 1 FROM mv_feedback")
     long nextFeedbackSequence();
 
+    /**
+     * 获取下一个申请记录ID。
+     * @return 下一个可用的申请ID
+     */
     @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_apply_record")
     long nextApplyId();
 
+    /**
+     * 获取下一个维修工单ID。
+     * @return 下一个可用的维修工单ID
+     */
     @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_repair_order")
     long nextRepairId();
 
+    /**
+     * 获取下一个场地ID。
+     * @return 下一个可用的场地ID
+     */
     @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_space")
     long nextSpaceId();
 
+    /**
+     * 获取下一个企业ID。
+     * @return 下一个可用的企业ID
+     */
     @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_enterprise")
     long nextEnterpriseId();
 
+    // ==================== 管理员认证相关 ====================
+
+    /**
+     * 根据账号查询管理员认证信息。
+     * @param account 管理员账号
+     * @return 管理员认证记录
+     */
     @Select("""
         SELECT
           id,
@@ -58,9 +100,20 @@ public interface ParkQueryMapper {
         """)
     AdminAuthRecord findAdminAuthByAccount(@Param("account") String account);
 
+    /**
+     * 更新管理员最后登录时间。
+     * @param id 管理员ID
+     * @return 更新行数
+     */
     @Update("UPDATE mv_admin_user SET last_login = NOW() WHERE id = #{id}")
     int updateAdminLastLogin(@Param("id") long id);
 
+    /**
+     * 统计指定账号的管理员数量（排除指定ID）。
+     * @param account 账号
+     * @param excludeId 排除的管理员ID
+     * @return 管理员数量
+     */
     @Select("""
         SELECT COUNT(*) FROM mv_admin_user
         WHERE account = #{account}
@@ -68,6 +121,14 @@ public interface ParkQueryMapper {
         """)
     int countAdminByAccount(@Param("account") String account, @Param("excludeId") Long excludeId);
 
+    // ==================== 企业管理相关 ====================
+
+    /**
+     * 统计指定名称的企业数量（排除指定ID）。
+     * @param name 企业名称
+     * @param excludeId 排除的企业ID
+     * @return 企业数量
+     */
     @Select("""
         SELECT COUNT(*) FROM mv_enterprise
         WHERE name = #{name}
@@ -75,6 +136,11 @@ public interface ParkQueryMapper {
         """)
     int countEnterpriseByName(@Param("name") String name, @Param("excludeId") Long excludeId);
 
+    /**
+     * 插入企业记录。
+     * @param enterpriseItem 企业信息
+     * @return 插入行数
+     */
     @Insert("""
         INSERT INTO mv_enterprise (
           id, name, industry, scale_label, scale_value, contact_name, contact_phone, status, entry_date
@@ -84,6 +150,11 @@ public interface ParkQueryMapper {
         """)
     int insertEnterprise(EnterpriseItem enterpriseItem);
 
+    /**
+     * 更新企业信息。
+     * @param enterpriseItem 企业信息
+     * @return 更新行数
+     */
     @Update("""
         UPDATE mv_enterprise
         SET name = #{name},
@@ -98,9 +169,20 @@ public interface ParkQueryMapper {
         """)
     int updateEnterprise(EnterpriseItem enterpriseItem);
 
+    /**
+     * 删除企业记录。
+     * @param id 企业ID
+     * @return 删除行数
+     */
     @Delete("DELETE FROM mv_enterprise WHERE id = #{id}")
     int deleteEnterprise(@Param("id") long id);
 
+    /**
+     * 统计指定编号的场地数量（排除指定ID）。
+     * @param code 场地编号
+     * @param excludeId 排除的场地ID
+     * @return 场地数量
+     */
     @Select("""
         SELECT COUNT(*) FROM mv_space
         WHERE code = #{code}
@@ -108,18 +190,43 @@ public interface ParkQueryMapper {
         """)
     int countSpaceByCode(@Param("code") String code, @Param("excludeId") Long excludeId);
 
+    /**
+     * 统计企业关联的合同数量。
+     * @param enterpriseId 企业ID
+     * @return 合同数量
+     */
     @Select("SELECT COUNT(*) FROM mv_contract WHERE enterprise_id = #{enterpriseId}")
     int countContractsByEnterpriseId(@Param("enterpriseId") long enterpriseId);
 
+    /**
+     * 统计企业关联的场地数量。
+     * @param enterpriseId 企业ID
+     * @return 场地数量
+     */
     @Select("SELECT COUNT(*) FROM mv_space WHERE enterprise_id = #{enterpriseId}")
     int countSpacesByEnterpriseId(@Param("enterpriseId") long enterpriseId);
 
+    /**
+     * 统计企业关联的车位数量。
+     * @param enterpriseId 企业ID
+     * @return 车位数量
+     */
     @Select("SELECT COUNT(*) FROM mv_parking_space WHERE enterprise_id = #{enterpriseId}")
     int countParkingByEnterpriseId(@Param("enterpriseId") long enterpriseId);
 
+    /**
+     * 获取下一个合同ID。
+     * @return 下一个可用的合同ID
+     */
     @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_contract")
     long nextContractId();
 
+    /**
+     * 统计指定合同编号的数量（排除指定ID）。
+     * @param contractNo 合同编号
+     * @param excludeId 排除的合同ID
+     * @return 合同数量
+     */
     @Select("""
         SELECT COUNT(*) FROM mv_contract
         WHERE contract_no = #{contractNo}
@@ -127,9 +234,20 @@ public interface ParkQueryMapper {
         """)
     int countContractByNo(@Param("contractNo") String contractNo, @Param("excludeId") Long excludeId);
 
+    /**
+     * 根据ID查询企业名称。
+     * @param id 企业ID
+     * @return 企业名称
+     */
     @Select("SELECT name FROM mv_enterprise WHERE id = #{id}")
     String findEnterpriseNameById(@Param("id") long id);
 
+    // ==================== 合同管理相关 ====================
+
+    /**
+     * 插入合同记录。
+     * @return 插入行数
+     */
     @Insert("""
         INSERT INTO mv_contract (
           id, contract_no, enterprise_id, enterprise_name, contract_type, signing_date, expire_date, status, amount
@@ -149,6 +267,10 @@ public interface ParkQueryMapper {
         @Param("amount") int amount
     );
 
+    /**
+     * 更新合同信息。
+     * @return 更新行数
+     */
     @Update("""
         UPDATE mv_contract
         SET contract_no = #{contractNo},
@@ -173,9 +295,20 @@ public interface ParkQueryMapper {
         @Param("amount") int amount
     );
 
+    /**
+     * 删除合同记录。
+     * @param id 合同ID
+     * @return 删除行数
+     */
     @Delete("DELETE FROM mv_contract WHERE id = #{id}")
     int deleteContract(@Param("id") long id);
 
+    // ==================== 申请管理相关 ====================
+
+    /**
+     * 插入申请记录。
+     * @return 插入行数
+     */
     @Insert("""
         INSERT INTO mv_apply_record (
           id, apply_no, enterprise_name, contact_name, contact_phone, apply_date, status, reason
@@ -194,6 +327,10 @@ public interface ParkQueryMapper {
         @Param("reason") String reason
     );
 
+    /**
+     * 更新申请记录。
+     * @return 更新行数
+     */
     @Update("""
         UPDATE mv_apply_record
         SET enterprise_name = #{name},
@@ -214,51 +351,124 @@ public interface ParkQueryMapper {
         @Param("reason") String reason
     );
 
+    /**
+     * 删除申请记录。
+     * @param id 申请ID
+     * @return 删除行数
+     */
     @Delete("DELETE FROM mv_apply_record WHERE id = #{id}")
     int deleteApply(@Param("id") long id);
 
+    // ==================== Dashboard统计查询相关 ====================
+
+    /**
+     * 统计企业总数。
+     * @return 企业数量
+     */
     @Select("SELECT COUNT(*) FROM mv_enterprise")
     int countEnterprises();
 
+    /**
+     * 统计已使用的场地数量。
+     * @return 已使用场地数量
+     */
     @Select("SELECT COUNT(*) FROM mv_space WHERE status IN ('reserved', 'in-use')")
     int countUsedSpaces();
 
+    /**
+     * 统计场地总数。
+     * @return 场地总数
+     */
     @Select("SELECT COUNT(*) FROM mv_space")
     int countSpaces();
 
+    /**
+     * 统计已占用的车位数量。
+     * @return 已占用车位数量
+     */
     @Select("SELECT COUNT(*) FROM mv_parking_space WHERE status = 'occupied'")
     int countOccupiedParking();
 
+    /**
+     * 统计车位总数。
+     * @return 车位总数
+     */
     @Select("SELECT COUNT(*) FROM mv_parking_space")
     int countParkingSpaces();
 
+    /**
+     * 统计待处理的维修工单数量。
+     * @return 待处理维修工单数量
+     */
     @Select("SELECT COUNT(*) FROM mv_repair_order WHERE status IN ('pending', 'processing', 'timeout')")
     int countPendingRepairs();
 
+    /**
+     * 统计水管维修类型数量。
+     * @return 水管维修数量
+     */
     @Select("SELECT COUNT(*) FROM mv_repair_order WHERE repair_type = 'water'")
     int countRepairsByTypeWater();
 
+    /**
+     * 统计空调维修类型数量。
+     * @return 空调维修数量
+     */
     @Select("SELECT COUNT(*) FROM mv_repair_order WHERE repair_type = 'ac'")
     int countRepairsByTypeAc();
 
+    /**
+     * 统计消防维修类型数量。
+     * @return 消防维修数量
+     */
     @Select("SELECT COUNT(*) FROM mv_repair_order WHERE repair_type = 'fire'")
     int countRepairsByTypeFire();
 
+    /**
+     * 统计门禁维修类型数量。
+     * @return 门禁维修数量
+     */
     @Select("SELECT COUNT(*) FROM mv_repair_order WHERE repair_type = 'access'")
     int countRepairsByTypeAccess();
 
+    /**
+     * 统计其他维修类型数量。
+     * @return 其他维修数量
+     */
     @Select("SELECT COUNT(*) FROM mv_repair_order WHERE repair_type NOT IN ('water', 'ac', 'fire', 'access')")
     int countRepairsByTypeOther();
 
+    /**
+     * 统计待处理的申请数量。
+     * @return 待处理申请数量
+     */
     @Select("SELECT COUNT(*) FROM mv_apply_record WHERE status IN ('pending', 'processing')")
     long countPendingApplies();
 
+    /**
+     * 统计即将到期的合同数量。
+     * @return 即将到期合同数量
+     */
     @Select("SELECT COUNT(*) FROM mv_contract WHERE status = 'expiring'")
     long countExpiringContracts();
 
+    /**
+     * 统计未读的反馈数量。
+     * @return 未读反馈数量
+     */
     @Select("SELECT COUNT(*) FROM mv_feedback WHERE status IN ('pending', 'processing')")
     long countUnreadFeedback();
 
+    // ==================== 企业列表查询相关 ====================
+
+    /**
+     * 分页查询企业列表。
+     * @param keyword 关键词（名称、联系人、电话）
+     * @param status 企业状态
+     * @param offset 偏移量
+     * @param pageSize 每页大小
+     * @return 企业列表
+     */
     @Select({
         "<script>",
         "SELECT",
@@ -289,6 +499,12 @@ public interface ParkQueryMapper {
     List<EnterpriseItem> listEnterprises(@Param("keyword") String keyword, @Param("status") String status,
                                           @Param("offset") int offset, @Param("pageSize") int pageSize);
 
+    /**
+     * 根据筛选条件统计企业数量。
+     * @param keyword 关键词
+     * @param status 企业状态
+     * @return 符合条件的企业数量
+     */
     @Select({
         "<script>",
         "SELECT COUNT(*) FROM mv_enterprise",
@@ -306,6 +522,11 @@ public interface ParkQueryMapper {
     })
     long countEnterprisesByFilter(@Param("keyword") String keyword, @Param("status") String status);
 
+    /**
+     * 根据ID获取企业详情。
+     * @param id 企业ID
+     * @return 企业信息
+     */
     @Select("""
         SELECT
           id,
@@ -322,6 +543,14 @@ public interface ParkQueryMapper {
         """)
     EnterpriseItem getEnterprise(@Param("id") long id);
 
+    // ==================== 场地管理相关 ====================
+
+    /**
+     * 查询场地列表。
+     * @param building 楼栋筛选
+     * @param keyword 关键词（名称、位置、编号）
+     * @return 场地列表
+     */
     @Select({
         "<script>",
         "SELECT",
@@ -351,6 +580,11 @@ public interface ParkQueryMapper {
     })
     List<SpaceItem> listSpaces(@Param("building") String building, @Param("keyword") String keyword);
 
+    /**
+     * 根据ID获取场地详情。
+     * @param id 场地ID
+     * @return 场地信息
+     */
     @Select("""
         SELECT
           id,
@@ -368,6 +602,10 @@ public interface ParkQueryMapper {
         """)
     SpaceItem getSpace(@Param("id") long id);
 
+    /**
+     * 插入场地记录。
+     * @return 插入行数
+     */
     @Insert("""
         INSERT INTO mv_space (
           id, code, name, location, building, floor_no, area, capacity, status, enterprise_id, enterprise_name
@@ -420,6 +658,11 @@ public interface ParkQueryMapper {
     @Delete("DELETE FROM mv_space WHERE id = #{id}")
     int deleteSpace(@Param("id") long id);
 
+    /**
+     * 查询申请列表。
+     * @param status 申请状态筛选
+     * @return 申请列表
+     */
     @Select({
         "<script>",
         "SELECT",
@@ -442,6 +685,11 @@ public interface ParkQueryMapper {
     })
     List<ApplyItem> listApplies(@Param("status") String status);
 
+    /**
+     * 根据ID获取申请详情。
+     * @param id 申请ID
+     * @return 申请信息
+     */
     @Select("""
         SELECT
           id,
@@ -457,6 +705,15 @@ public interface ParkQueryMapper {
         """)
     ApplyItem getApply(@Param("id") long id);
 
+    // ==================== 合同列表查询相关 ====================
+
+    /**
+     * 查询合同列表。
+     * @param keyword 关键词（合同编号、企业名称）
+     * @param status 合同状态
+     * @param type 合同类型
+     * @return 合同列表
+     */
     @Select({
         "<script>",
         "SELECT",
@@ -490,6 +747,11 @@ public interface ParkQueryMapper {
         @Param("type") String type
     );
 
+    /**
+     * 根据ID获取合同详情。
+     * @param id 合同ID
+     * @return 合同信息
+     */
     @Select("""
         SELECT
           id,
@@ -505,6 +767,14 @@ public interface ParkQueryMapper {
         """)
     ContractItem getContract(@Param("id") long id);
 
+    // ==================== 车位管理相关 ====================
+
+    /**
+     * 查询车位列表。
+     * @param area 区域筛选
+     * @param keyword 关键词（车位编号、车牌号、车主姓名）
+     * @return 车位列表
+     */
     @Select({
         "<script>",
         "SELECT",
@@ -532,6 +802,11 @@ public interface ParkQueryMapper {
     })
     List<ParkingSpaceItem> listParking(@Param("area") String area, @Param("keyword") String keyword);
 
+    /**
+     * 根据ID获取车位详情。
+     * @param id 车位ID
+     * @return 车位信息
+     */
     @Select("""
         SELECT
           id,
@@ -547,9 +822,19 @@ public interface ParkQueryMapper {
         """)
     ParkingSpaceItem getParking(@Param("id") long id);
 
+    /**
+     * 获取下一个车位ID。
+     * @return 下一个可用的车位ID
+     */
     @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_parking_space")
     long nextParkingId();
 
+    /**
+     * 统计指定车位编号的数量（排除指定ID）。
+     * @param spaceNo 车位编号
+     * @param excludeId 排除的车位ID
+     * @return 车位数量
+     */
     @Select("""
         SELECT COUNT(*) FROM mv_parking_space
         WHERE space_no = #{spaceNo}
@@ -557,6 +842,10 @@ public interface ParkQueryMapper {
         """)
     int countParkingBySpaceNo(@Param("spaceNo") String spaceNo, @Param("excludeId") Long excludeId);
 
+    /**
+     * 插入车位记录。
+     * @return 插入行数
+     */
     @Insert("""
         INSERT INTO mv_parking_space (
           id, space_no, location, area_code, plate_no, enterprise_id, enterprise_name, owner_name, status
@@ -576,6 +865,10 @@ public interface ParkQueryMapper {
         @Param("status") String status
     );
 
+    /**
+     * 更新车位信息。
+     * @return 更新行数
+     */
     @Update("""
         UPDATE mv_parking_space
         SET space_no = #{spaceNo},
@@ -600,9 +893,23 @@ public interface ParkQueryMapper {
         @Param("status") String status
     );
 
+    /**
+     * 删除车位记录。
+     * @param id 车位ID
+     * @return 删除行数
+     */
     @Delete("DELETE FROM mv_parking_space WHERE id = #{id}")
     int deleteParking(@Param("id") long id);
 
+    // ==================== 维修管理相关 ====================
+
+    /**
+     * 查询维修工单列表。
+     * @param keyword 关键词（工单编号、内容、报修人）
+     * @param status 工单状态
+     * @param type 维修类型
+     * @return 维修工单列表
+     */
     @Select({
         "<script>",
         "SELECT",
@@ -639,6 +946,11 @@ public interface ParkQueryMapper {
         @Param("type") String type
     );
 
+    /**
+     * 根据ID获取维修工单详情。
+     * @param id 工单ID
+     * @return 维修工单信息
+     */
     @Select("""
         SELECT
           id,
@@ -656,6 +968,10 @@ public interface ParkQueryMapper {
         """)
     RepairItem getRepair(@Param("id") long id);
 
+    /**
+     * 插入维修工单记录。
+     * @return 插入行数
+     */
     @Insert("""
         INSERT INTO mv_repair_order (
           id, repair_no, repair_type, content, reporter, phone, submit_time, status, handler_name, progress
@@ -676,6 +992,10 @@ public interface ParkQueryMapper {
         @Param("progress") int progress
     );
 
+    /**
+     * 更新维修工单信息。
+     * @return 更新行数
+     */
     @Update("""
         UPDATE mv_repair_order
         SET repair_type = #{type},
@@ -700,9 +1020,20 @@ public interface ParkQueryMapper {
         @Param("progress") int progress
     );
 
+    /**
+     * 删除维修工单记录。
+     * @param id 工单ID
+     * @return 删除行数
+     */
     @Delete("DELETE FROM mv_repair_order WHERE id = #{id}")
     int deleteRepair(@Param("id") long id);
 
+    // ==================== 公告管理相关 ====================
+
+    /**
+     * 插入公告记录。
+     * @return 插入行数
+     */
     @Insert("""
         INSERT INTO mv_notice (
           id, title, notice_type, content, status, publish_time, publish_date, publisher, views
@@ -722,6 +1053,10 @@ public interface ParkQueryMapper {
         @Param("views") int views
     );
 
+    /**
+     * 更新公告信息。
+     * @return 更新行数
+     */
     @Update("""
         UPDATE mv_notice
         SET title = #{title},
@@ -746,9 +1081,19 @@ public interface ParkQueryMapper {
         @Param("views") int views
     );
 
+    /**
+     * 删除公告记录。
+     * @param id 公告ID
+     * @return 删除行数
+     */
     @Delete("DELETE FROM mv_notice WHERE id = #{id}")
     int deleteNotice(@Param("id") long id);
 
+    /**
+     * 查询公告列表。
+     * @param range 时间范围筛选（week-本周、month-本月、older-更早）
+     * @return 公告列表
+     */
     @Select({
         "<script>",
         "SELECT",
@@ -777,6 +1122,11 @@ public interface ParkQueryMapper {
     })
     List<NoticeItem> listNotices(@Param("range") String range);
 
+    /**
+     * 根据ID获取公告详情。
+     * @param id 公告ID
+     * @return 公告信息
+     */
     @Select("""
         SELECT
           id,
@@ -793,6 +1143,15 @@ public interface ParkQueryMapper {
         """)
     NoticeItem getNotice(@Param("id") long id);
 
+    // ==================== 管理员管理相关 ====================
+
+    /**
+     * 查询管理员列表。
+     * @param keyword 关键词（姓名、账号、电话）
+     * @param role 角色筛选
+     * @param department 部门筛选
+     * @return 管理员列表
+     */
     @Select({
         "<script>",
         "SELECT",
@@ -827,6 +1186,11 @@ public interface ParkQueryMapper {
         @Param("department") String department
     );
 
+    /**
+     * 根据ID获取管理员详情。
+     * @param id 管理员ID
+     * @return 管理员信息
+     */
     @Select("""
         SELECT
           id,
@@ -842,6 +1206,10 @@ public interface ParkQueryMapper {
         """)
     AdminItem getAdmin(@Param("id") long id);
 
+    /**
+     * 插入管理员记录。
+     * @return 插入行数
+     */
     @Insert("""
         INSERT INTO mv_admin_user (
           id, account, login_password, name, role_code, department, phone, last_login, status
@@ -860,6 +1228,10 @@ public interface ParkQueryMapper {
         @Param("status") String status
     );
 
+    /**
+     * 更新管理员信息。
+     * @return 更新行数
+     */
     @Update("""
         UPDATE mv_admin_user
         SET account = #{account},
@@ -880,12 +1252,32 @@ public interface ParkQueryMapper {
         @Param("status") String status
     );
 
+    /**
+     * 更新管理员密码。
+     * @param id 管理员ID
+     * @param password 加密后的密码
+     * @return 更新行数
+     */
     @Update("UPDATE mv_admin_user SET login_password = #{password} WHERE id = #{id}")
     int updateAdminPassword(@Param("id") long id, @Param("password") String password);
 
+    /**
+     * 删除管理员记录。
+     * @param id 管理员ID
+     * @return 删除行数
+     */
     @Delete("DELETE FROM mv_admin_user WHERE id = #{id}")
     int deleteAdmin(@Param("id") long id);
 
+    // ==================== 反馈管理相关 ====================
+
+    /**
+     * 查询反馈列表。
+     * @param keyword 关键词（ID、用户名、内容）
+     * @param status 处理状态
+     * @param type 反馈类型
+     * @return 反馈列表
+     */
     @Select({
         "<script>",
         "SELECT",
@@ -919,6 +1311,11 @@ public interface ParkQueryMapper {
         @Param("type") String type
     );
 
+    /**
+     * 根据ID获取反馈详情。
+     * @param id 反馈ID
+     * @return 反馈信息
+     */
     @Select("""
         SELECT
           id,
@@ -933,6 +1330,10 @@ public interface ParkQueryMapper {
         """)
     FeedbackItem getFeedback(@Param("id") String id);
 
+    /**
+     * 插入反馈记录。
+     * @return 插入行数
+     */
     @Insert("""
         INSERT INTO mv_feedback (
           id, user_name, feedback_type, content, submit_time, status, process_time
@@ -950,6 +1351,10 @@ public interface ParkQueryMapper {
         @Param("processTime") Integer processTime
     );
 
+    /**
+     * 更新反馈信息。
+     * @return 更新行数
+     */
     @Update("""
         UPDATE mv_feedback
         SET user_name = #{userName},
@@ -970,17 +1375,36 @@ public interface ParkQueryMapper {
         @Param("processTime") Integer processTime
     );
 
+    /**
+     * 删除反馈记录。
+     * @param id 反馈ID
+     * @return 删除行数
+     */
     @Delete("DELETE FROM mv_feedback WHERE id = #{id}")
     int deleteFeedback(@Param("id") String id);
 
     // ==================== 企业入驻用户相关 ====================
 
+    /**
+     * 获取下一个企业用户ID。
+     * @return 下一个可用的企业用户ID
+     */
     @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_enterprise_user")
     long nextEnterpriseUserId();
 
+    /**
+     * 统计指定账号的企业用户数量。
+     * @param account 账号
+     * @return 企业用户数量
+     */
     @Select("SELECT COUNT(*) FROM mv_enterprise_user WHERE account = #{account}")
     int countEnterpriseUserByAccount(@Param("account") String account);
 
+    /**
+     * 根据账号查询企业用户信息。
+     * @param account 企业用户账号
+     * @return 企业用户信息
+     */
     @Select("""
         SELECT
           id,
@@ -998,6 +1422,11 @@ public interface ParkQueryMapper {
         """)
     EnterpriseUserItem findEnterpriseUserByAccount(@Param("account") String account);
 
+    /**
+     * 根据ID查询企业用户信息。
+     * @param id 企业用户ID
+     * @return 企业用户信息
+     */
     @Select("""
         SELECT
           id,
@@ -1014,6 +1443,10 @@ public interface ParkQueryMapper {
         """)
     EnterpriseUserItem getEnterpriseUserById(@Param("id") long id);
 
+    /**
+     * 插入企业用户记录。
+     * @return 插入行数
+     */
     @Insert("""
         INSERT INTO mv_enterprise_user (
           id, account, login_password, enterprise_name, contact_name, phone, status, apply_id
@@ -1032,12 +1465,31 @@ public interface ParkQueryMapper {
         @Param("applyId") Long applyId
     );
 
+    /**
+     * 更新企业用户最后登录时间。
+     * @param id 企业用户ID
+     * @return 更新行数
+     */
     @Update("UPDATE mv_enterprise_user SET last_login = NOW() WHERE id = #{id}")
     int updateEnterpriseUserLastLogin(@Param("id") long id);
 
+    /**
+     * 更新企业用户的申请状态和申请ID。
+     * @param id 企业用户ID
+     * @param status 状态
+     * @param applyId 申请ID
+     * @return 更新行数
+     */
     @Update("UPDATE mv_enterprise_user SET status = #{status}, apply_id = #{applyId} WHERE id = #{id}")
     int updateEnterpriseUserApply(@Param("id") long id, @Param("status") String status, @Param("applyId") Long applyId);
 
+    // ==================== 入驻平台申请相关 ====================
+
+    /**
+     * 查询指定企业用户的申请记录列表。
+     * @param userId 企业用户ID
+     * @return 申请记录列表
+     */
     @Select("""
         SELECT
           a.id,
@@ -1058,14 +1510,30 @@ public interface ParkQueryMapper {
         """)
     List<com.medicalvalley.server.modules.settlement.SettlementApplyItem> listSettlementApplies(@Param("userId") long userId);
 
+    // ==================== 字典查询相关 ====================
+
+    /**
+     * 查询所有字典项。
+     * @return 字典项列表
+     */
     @Select("SELECT type, code, label, sort_order FROM mv_dict ORDER BY type, sort_order")
     List<com.medicalvalley.server.modules.dict.DictItem> listAllDicts();
 
+    /**
+     * 根据类型查询字典项。
+     * @param type 字典类型
+     * @return 字典项列表
+     */
     @Select("SELECT type, code, label, sort_order FROM mv_dict WHERE type = #{type} ORDER BY sort_order")
     List<com.medicalvalley.server.modules.dict.DictItem> listDictsByType(@Param("type") String type);
 
     // ==================== 企业入驻平台专用查询 ====================
 
+    /**
+     * 查询入驻企业的合同列表。
+     * @param enterpriseName 企业名称
+     * @return 合同列表
+     */
     @Select("""
         SELECT
           id,
@@ -1082,6 +1550,11 @@ public interface ParkQueryMapper {
         """)
     List<com.medicalvalley.server.modules.settlement.SettlementContractItem> listSettlementContracts(@Param("enterpriseName") String enterpriseName);
 
+    /**
+     * 查询入驻企业的维修工单列表。
+     * @param enterpriseName 企业名称
+     * @return 维修工单列表
+     */
     @Select("""
         SELECT
           id,
@@ -1100,6 +1573,10 @@ public interface ParkQueryMapper {
         """)
     List<com.medicalvalley.server.modules.settlement.SettlementRepairItem> listSettlementRepairs(@Param("enterpriseName") String enterpriseName);
 
+    /**
+     * 查询已发布的公告列表（入驻平台视图）。
+     * @return 公告列表
+     */
     @Select("""
         SELECT
           id,
@@ -1119,6 +1596,10 @@ public interface ParkQueryMapper {
 
     // ==================== Dashboard 统计查询 ====================
 
+    /**
+     * 查询近6个月的企业增长趋势。
+     * @return 每月企业增长数量列表
+     */
     @Select("""
         SELECT COUNT(*) FROM mv_enterprise
         WHERE entry_date >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH)
@@ -1127,6 +1608,10 @@ public interface ParkQueryMapper {
         """)
     List<Integer> listEnterpriseGrowthByMonth();
 
+    /**
+     * 查询近6个月的合同签订趋势。
+     * @return 每月合同签订数量列表
+     */
     @Select("""
         SELECT COUNT(*) FROM mv_contract
         WHERE signing_date >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH)

@@ -8,6 +8,10 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 合同管理服务
+ * 提供企业合同的增删改查功能，支持按编号、状态、类型筛选
+ */
 @Service
 public class ContractService {
 
@@ -17,14 +21,35 @@ public class ContractService {
         this.parkQueryMapper = parkQueryMapper;
     }
 
+    /**
+     * 分页查询合同列表
+     *
+     * @param keyword 搜索关键字（匹配合同编号、企业名称）
+     * @param status 合同状态筛选
+     * @param type 合同类型筛选
+     * @return 分页后的合同列表
+     */
     public PageResponse<ContractItem> listContracts(String keyword, String status, String type) {
         return PageResponse.of(parkQueryMapper.listContracts(keyword, status, type));
     }
 
+    /**
+     * 根据ID获取合同详情
+     *
+     * @param id 合同ID
+     * @return 合同信息，不存在则返回null
+     */
     public ContractItem getContract(long id) {
         return parkQueryMapper.getContract(id);
     }
 
+    /**
+     * 创建新合同
+     *
+     * @param request 合同信息请求
+     * @return 创建后的合同信息
+     * @throws IllegalArgumentException 合同编号已存在或关联企业不存在时抛出
+     */
     @Transactional
     public ContractItem createContract(ContractUpsertRequest request) {
         validateContractNo(request.contractNo(), null);
@@ -38,6 +63,14 @@ public class ContractService {
         return parkQueryMapper.getContract(id);
     }
 
+    /**
+     * 更新合同信息
+     *
+     * @param id 合同ID
+     * @param request 新的合同信息
+     * @return 更新后的合同信息
+     * @throws IllegalArgumentException 合同不存在、编号已存在或关联企业不存在时抛出
+     */
     @Transactional
     public ContractItem updateContract(long id, ContractUpsertRequest request) {
         ContractItem current = parkQueryMapper.getContract(id);
@@ -54,6 +87,12 @@ public class ContractService {
         return parkQueryMapper.getContract(id);
     }
 
+    /**
+     * 删除合同
+     *
+     * @param id 合同ID
+     * @throws IllegalArgumentException 合同不存在时抛出
+     */
     @Transactional
     public void deleteContract(long id) {
         ContractItem current = parkQueryMapper.getContract(id);
@@ -63,12 +102,18 @@ public class ContractService {
         parkQueryMapper.deleteContract(id);
     }
 
+    /**
+     * 验证合同编号唯一性
+     */
     private void validateContractNo(String contractNo, Long excludeId) {
         if (parkQueryMapper.countContractByNo(contractNo.trim(), excludeId) > 0) {
             throw new IllegalArgumentException("合同编号已存在");
         }
     }
 
+    /**
+     * 获取企业名称
+     */
     private String requireEnterpriseName(long enterpriseId) {
         String enterpriseName = parkQueryMapper.findEnterpriseNameById(enterpriseId);
         if (enterpriseName == null || enterpriseName.isBlank()) {

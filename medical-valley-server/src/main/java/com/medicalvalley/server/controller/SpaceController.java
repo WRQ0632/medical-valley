@@ -17,6 +17,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 空间控制器
+ * 处理医疗空间信息管理相关业务，包括空间的增删改查操作
+ *
+ * @author Medical Valley
+ */
 @RestController
 @RequestMapping("/api/spaces")
 public class SpaceController {
@@ -27,6 +33,14 @@ public class SpaceController {
         this.spaceService = spaceService;
     }
 
+    /**
+     * 获取空间列表
+     * 分页查询空间信息，支持按楼宇、关键字筛选
+     *
+     * @param building 楼宇名称筛选条件，可选
+     * @param keyword 搜索关键字，用于匹配空间名称或其他字段，可选
+     * @return ApiResponse 包含空间分页列表数据
+     */
     @GetMapping
     @RequirePermission("space:view")
     public ApiResponse<PageResponse<SpaceItem>> list(
@@ -36,24 +50,53 @@ public class SpaceController {
         return ApiResponse.success(spaceService.listSpaces(building, keyword));
     }
 
+    /**
+     * 获取空间详情
+     * 根据空间ID查询空间的详细信息
+     *
+     * @param id 空间唯一标识
+     * @return ApiResponse 包含空间详细信息
+     */
     @GetMapping("/{id}")
     @RequirePermission("space:view")
     public ApiResponse<SpaceItem> detail(@PathVariable long id) {
         return ApiResponse.success(spaceService.getSpace(id));
     }
 
+    /**
+     * 创建空间
+     * 添加新的空间信息到系统
+     *
+     * @param request 空间创建请求参数，包含空间名称、位置、面积、状态等必填信息
+     * @return ApiResponse 包含创建成功的空间信息
+     */
     @PostMapping
     @RequirePermission("space:create")
     public ApiResponse<SpaceItem> create(@Valid @RequestBody SpaceUpsertRequest request) {
         return ApiResponse.success("创建成功", spaceService.createSpace(request));
     }
 
+    /**
+     * 更新空间信息
+     * 修改指定空间的信息
+     *
+     * @param id 空间唯一标识
+     * @param request 空间更新请求参数，包含需要修改的字段
+     * @return ApiResponse 包含更新后的空间信息
+     */
     @PutMapping("/{id}")
     @RequirePermission("space:update")
     public ApiResponse<SpaceItem> update(@PathVariable long id, @Valid @RequestBody SpaceUpsertRequest request) {
         return ApiResponse.success("更新成功", spaceService.updateSpace(id, request));
     }
 
+    /**
+     * 删除空间
+     * 从系统中移除指定的空间记录
+     *
+     * @param id 空间唯一标识
+     * @return ApiResponse 包含操作结果
+     */
     @DeleteMapping("/{id}")
     @RequirePermission("space:delete")
     public ApiResponse<Void> delete(@PathVariable long id) {

@@ -8,6 +8,10 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 报修管理服务
+ * 提供设施报修记录的增删改查功能，支持按类型、状态筛选
+ */
 @Service
 public class RepairService {
 
@@ -17,14 +21,35 @@ public class RepairService {
         this.parkQueryMapper = parkQueryMapper;
     }
 
+    /**
+     * 分页查询报修记录列表
+     *
+     * @param keyword 搜索关键字
+     * @param status 报修状态筛选（pending/processing/completed等）
+     * @param type 报修类型筛选（水电/空调/消防/门禁/其他）
+     * @return 分页后的报修记录列表
+     */
     public PageResponse<RepairItem> listRepairs(String keyword, String status, String type) {
         return PageResponse.of(parkQueryMapper.listRepairs(keyword, status, type));
     }
 
+    /**
+     * 根据ID获取报修详情
+     *
+     * @param id 报修ID
+     * @return 报修记录，不存在则返回null
+     */
     public RepairItem getRepair(long id) {
         return parkQueryMapper.getRepair(id);
     }
 
+    /**
+     * 创建新的报修记录
+     * 自动生成报修编号，格式为：BX + 日期时间 + 序号
+     *
+     * @param request 报修信息请求
+     * @return 创建后的报修记录
+     */
     @Transactional
     public RepairItem createRepair(RepairUpsertRequest request) {
         long id = parkQueryMapper.nextRepairId();
@@ -37,6 +62,14 @@ public class RepairService {
         return parkQueryMapper.getRepair(id);
     }
 
+    /**
+     * 更新报修记录
+     *
+     * @param id 报修ID
+     * @param request 新的报修信息
+     * @return 更新后的报修记录
+     * @throws IllegalArgumentException 报修记录不存在时抛出
+     */
     @Transactional
     public RepairItem updateRepair(long id, RepairUpsertRequest request) {
         RepairItem current = parkQueryMapper.getRepair(id);
@@ -51,6 +84,12 @@ public class RepairService {
         return parkQueryMapper.getRepair(id);
     }
 
+    /**
+     * 删除报修记录
+     *
+     * @param id 报修ID
+     * @throws IllegalArgumentException 报修记录不存在时抛出
+     */
     @Transactional
     public void deleteRepair(long id) {
         RepairItem current = parkQueryMapper.getRepair(id);
@@ -60,6 +99,9 @@ public class RepairService {
         parkQueryMapper.deleteRepair(id);
     }
 
+    /**
+     * 将空白字符串转换为null
+     */
     private String blankToNull(String value) {
         if (value == null || value.isBlank()) {
             return null;

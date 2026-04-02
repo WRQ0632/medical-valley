@@ -8,6 +8,10 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 反馈管理服务
+ * 提供用户意见反馈的增删改查功能，支持按类型、状态筛选
+ */
 @Service
 public class FeedbackService {
 
@@ -17,14 +21,35 @@ public class FeedbackService {
         this.parkQueryMapper = parkQueryMapper;
     }
 
+    /**
+     * 分页查询反馈列表
+     *
+     * @param keyword 搜索关键字
+     * @param status 反馈状态筛选（pending/processed等）
+     * @param type 反馈类型筛选
+     * @return 分页后的反馈列表
+     */
     public PageResponse<FeedbackItem> listFeedbacks(String keyword, String status, String type) {
         return PageResponse.of(parkQueryMapper.listFeedbacks(keyword, status, type));
     }
 
+    /**
+     * 根据ID获取反馈详情
+     *
+     * @param id 反馈ID
+     * @return 反馈信息，不存在则返回null
+     */
     public FeedbackItem getFeedback(String id) {
         return parkQueryMapper.getFeedback(id);
     }
 
+    /**
+     * 创建新的反馈记录
+     * 自动生成反馈编号，格式为：FB + 日期 + 序号
+     *
+     * @param request 反馈信息请求
+     * @return 创建后的反馈记录
+     */
     @Transactional
     public FeedbackItem createFeedback(FeedbackUpsertRequest request) {
         String id = nextFeedbackId(request.submitTime());
@@ -35,6 +60,14 @@ public class FeedbackService {
         return parkQueryMapper.getFeedback(id);
     }
 
+    /**
+     * 更新反馈记录
+     *
+     * @param id 反馈ID
+     * @param request 新的反馈信息
+     * @return 更新后的反馈记录
+     * @throws IllegalArgumentException 反馈记录不存在时抛出
+     */
     @Transactional
     public FeedbackItem updateFeedback(String id, FeedbackUpsertRequest request) {
         FeedbackItem current = parkQueryMapper.getFeedback(id);
@@ -48,6 +81,12 @@ public class FeedbackService {
         return parkQueryMapper.getFeedback(id);
     }
 
+    /**
+     * 删除反馈记录
+     *
+     * @param id 反馈ID
+     * @throws IllegalArgumentException 反馈记录不存在时抛出
+     */
     @Transactional
     public void deleteFeedback(String id) {
         FeedbackItem current = parkQueryMapper.getFeedback(id);
@@ -57,11 +96,19 @@ public class FeedbackService {
         parkQueryMapper.deleteFeedback(id);
     }
 
+    /**
+     * 生成反馈ID
+     * 格式为：FB + 日期时间（前8位）+ 4位序号
+     */
     private String nextFeedbackId(String submitTime) {
         String datePart = submitTime.replace("-", "").replace(":", "").replace(" ", "").substring(0, 8);
         return "FB" + datePart + String.format("%04d", parkQueryMapper.nextFeedbackSequence());
     }
 
+    /**
+     * 规范化处理时长
+     * 待处理状态时返回0
+     */
     private Integer normalizeProcessTime(Integer processTime, String status) {
         if ("pending".equalsIgnoreCase(status)) {
             return 0;

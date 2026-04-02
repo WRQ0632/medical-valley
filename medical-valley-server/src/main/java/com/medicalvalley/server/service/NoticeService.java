@@ -8,6 +8,10 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 公告管理服务
+ * 提供系统公告的增删改查功能，支持按范围筛选
+ */
 @Service
 public class NoticeService {
 
@@ -17,14 +21,32 @@ public class NoticeService {
         this.parkQueryMapper = parkQueryMapper;
     }
 
+    /**
+     * 分页查询公告列表
+     *
+     * @param range 公告范围筛选（如：全部、企业端、管理端等）
+     * @return 分页后的公告列表
+     */
     public PageResponse<NoticeItem> listNotices(String range) {
         return PageResponse.of(parkQueryMapper.listNotices(range));
     }
 
+    /**
+     * 根据ID获取公告详情
+     *
+     * @param id 公告ID
+     * @return 公告信息，不存在则返回null
+     */
     public NoticeItem getNotice(long id) {
         return parkQueryMapper.getNotice(id);
     }
 
+    /**
+     * 创建新公告
+     *
+     * @param request 公告信息请求
+     * @return 创建后的公告信息
+     */
     @Transactional
     public NoticeItem createNotice(NoticeUpsertRequest request) {
         long id = parkQueryMapper.nextNoticeId();
@@ -36,6 +58,14 @@ public class NoticeService {
         return parkQueryMapper.getNotice(id);
     }
 
+    /**
+     * 更新公告
+     *
+     * @param id 公告ID
+     * @param request 新的公告信息
+     * @return 更新后的公告信息
+     * @throws IllegalArgumentException 公告不存在时抛出
+     */
     @Transactional
     public NoticeItem updateNotice(long id, NoticeUpsertRequest request) {
         NoticeItem current = parkQueryMapper.getNotice(id);
@@ -50,6 +80,12 @@ public class NoticeService {
         return parkQueryMapper.getNotice(id);
     }
 
+    /**
+     * 删除公告
+     *
+     * @param id 公告ID
+     * @throws IllegalArgumentException 公告不存在时抛出
+     */
     @Transactional
     public void deleteNotice(long id) {
         NoticeItem current = parkQueryMapper.getNotice(id);
@@ -59,6 +95,10 @@ public class NoticeService {
         parkQueryMapper.deleteNotice(id);
     }
 
+    /**
+     * 规范化公告发布时间
+     * 将日期补全为日期 + 09:00 格式
+     */
     private String normalizeNoticePublishTime(String publishDate) {
         return publishDate.trim() + " 09:00";
     }

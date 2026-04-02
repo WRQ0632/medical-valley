@@ -5,6 +5,8 @@ import java.util.Set;
 /**
  * 登录用户信息。
  * role: super | park | property
+ * @param name 用户名称
+ * @param role 用户角色
  */
 public record AuthUser(String name, String role) {
 

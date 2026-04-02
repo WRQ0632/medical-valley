@@ -13,6 +13,11 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+/**
+ * 认证拦截器。
+ * 验证请求的Token有效性，将用户信息存入UserContext。
+ * 区分入驻平台(/api/settlement/)和园区管理平台(/api/**)两种认证方式。
+ */
 @Component
 public class AuthInterceptor implements HandlerInterceptor {
 
@@ -20,12 +25,26 @@ public class AuthInterceptor implements HandlerInterceptor {
     private final SettlementService settlementService;
     private final ObjectMapper objectMapper;
 
+    /**
+     * 构造认证拦截器。
+     * @param authService 园区管理认证服务
+     * @param settlementService 入驻平台认证服务
+     * @param objectMapper JSON对象映射器
+     */
     public AuthInterceptor(AuthService authService, SettlementService settlementService, ObjectMapper objectMapper) {
         this.authService = authService;
         this.settlementService = settlementService;
         this.objectMapper = objectMapper;
     }
 
+    /**
+     * 请求预处理，验证用户身份。
+     * @param request HTTP请求
+     * @param response HTTP响应
+     * @param handler 处理器
+     * @return 认证成功返回true，否则返回false
+     * @throws Exception 处理过程中的异常
+     */
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         if (HttpMethod.OPTIONS.matches(request.getMethod())) {
@@ -69,6 +88,13 @@ public class AuthInterceptor implements HandlerInterceptor {
         }
     }
 
+    /**
+     * 请求完成后清理用户上下文。
+     * @param request HTTP请求
+     * @param response HTTP响应
+     * @param handler 处理器
+     * @param ex 异常信息
+     */
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
         UserContext.clear();

@@ -17,6 +17,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 停车场控制器
+ * 处理停车场车位信息管理相关业务，包括车位的增删改查操作
+ *
+ * @author Medical Valley
+ */
 @RestController
 @RequestMapping("/api/parkings")
 public class ParkingController {
@@ -27,6 +33,14 @@ public class ParkingController {
         this.parkingService = parkingService;
     }
 
+    /**
+     * 获取车位列表
+     * 分页查询车位信息，支持按区域、关键字筛选
+     *
+     * @param area 区域筛选条件，可选（如：A区、B区）
+     * @param keyword 搜索关键字，用于匹配车位编号或其他字段，可选
+     * @return ApiResponse 包含车位分页列表数据
+     */
     @GetMapping
     @RequirePermission("parking:view")
     public ApiResponse<PageResponse<ParkingSpaceItem>> list(
@@ -36,24 +50,53 @@ public class ParkingController {
         return ApiResponse.success(parkingService.listParking(area, keyword));
     }
 
+    /**
+     * 获取车位详情
+     * 根据车位ID查询车位的详细信息
+     *
+     * @param id 车位唯一标识
+     * @return ApiResponse 包含车位详细信息
+     */
     @GetMapping("/{id}")
     @RequirePermission("parking:view")
     public ApiResponse<ParkingSpaceItem> detail(@PathVariable long id) {
         return ApiResponse.success(parkingService.getParking(id));
     }
 
+    /**
+     * 创建车位
+     * 添加新的车位信息到系统
+     *
+     * @param request 车位创建请求参数，包含车位编号、区域、状态、租金等必填信息
+     * @return ApiResponse 包含创建成功的车位信息
+     */
     @PostMapping
     @RequirePermission("parking:create")
     public ApiResponse<ParkingSpaceItem> create(@Valid @RequestBody ParkingUpsertRequest request) {
         return ApiResponse.success("创建成功", parkingService.createParking(request));
     }
 
+    /**
+     * 更新车位信息
+     * 修改指定车位的信息
+     *
+     * @param id 车位唯一标识
+     * @param request 车位更新请求参数，包含需要修改的字段
+     * @return ApiResponse 包含更新后的车位信息
+     */
     @PutMapping("/{id}")
     @RequirePermission("parking:update")
     public ApiResponse<ParkingSpaceItem> update(@PathVariable long id, @Valid @RequestBody ParkingUpsertRequest request) {
         return ApiResponse.success("更新成功", parkingService.updateParking(id, request));
     }
 
+    /**
+     * 删除车位
+     * 从系统中移除指定的车位记录
+     *
+     * @param id 车位唯一标识
+     * @return ApiResponse 包含操作结果
+     */
     @DeleteMapping("/{id}")
     @RequirePermission("parking:delete")
     public ApiResponse<Void> delete(@PathVariable long id) {

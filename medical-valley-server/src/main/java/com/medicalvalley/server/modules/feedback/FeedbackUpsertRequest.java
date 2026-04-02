@@ -3,6 +3,15 @@ package com.medicalvalley.server.modules.feedback;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
+/**
+ * 反馈创建/更新请求参数。
+ * @param userName 用户名
+ * @param type 反馈类型
+ * @param content 反馈内容
+ * @param submitTime 提交时间
+ * @param status 处理状态
+ * @param processTime 处理时长
+ */
 public record FeedbackUpsertRequest(
     @NotBlank(message = "反馈人不能为空") String userName,
     @NotBlank(message = "反馈类型不能为空") String type,

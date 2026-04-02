@@ -5,6 +5,17 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
+/**
+ * 维修工单创建/更新请求参数。
+ * @param type 维修类型
+ * @param content 维修内容
+ * @param reporter 报修人
+ * @param phone 联系电话
+ * @param submitTime 提交时间
+ * @param status 状态
+ * @param handler 处理人
+ * @param progress 处理进度
+ */
 public record RepairUpsertRequest(
     @NotBlank(message = "报修类型不能为空") String type,
     @NotBlank(message = "报修内容不能为空") String content,

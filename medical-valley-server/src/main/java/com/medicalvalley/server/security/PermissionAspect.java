@@ -11,11 +11,18 @@ import java.util.Set;
 /**
  * 方法级权限切面。
  * 拦截所有带 @RequirePermission 注解的方法，验证当前用户权限。
+ * 用户需拥有注解中指定的任意一个权限方可访问被保护的方法。
  */
 @Aspect
 @Component
 public class PermissionAspect {
 
+    /**
+     * 在方法执行前检查用户权限。
+     * @param joinPoint 切点信息
+     * @param requirePermission 权限注解实例
+     * @throws SecurityException 若用户未登录或无权限
+     */
     @Before("@annotation(requirePermission)")
     public void checkPermission(JoinPoint joinPoint, RequirePermission requirePermission) {
         AuthUser user = UserContext.getCurrentUser();
@@ -37,6 +44,10 @@ public class PermissionAspect {
         writeUnauthorized("没有操作权限");
     }
 
+    /**
+     * 抛出未授权异常。
+     * @param message 错误信息
+     */
     private void writeUnauthorized(String message) {
         throw new SecurityException(message);
     }

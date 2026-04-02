@@ -1,48 +1,78 @@
+/**
+ * 报修服务模块
+ * 提供设施报修单的增删改查操作
+ */
 import { requestData } from '@/api/http'
 
+/**
+ * 报修记录结构
+ */
 export interface RepairItem {
-  id: number
-  repairNo: string
-  type: 'water' | 'ac' | 'fire' | 'access'
-  content: string
-  reporter: string
-  phone: string
-  submitTime: string
-  status: 'pending' | 'processing' | 'completed' | 'timeout'
-  handler?: string
-  progress?: number
+  id: number                              // 报修ID
+  repairNo: string                         // 报修编号
+  type: 'water' | 'ac' | 'fire' | 'access'  // 报修类型：水暖 | 空调 | 消防 | 门禁
+  content: string                          // 报修内容
+  reporter: string                         // 报修人
+  phone: string                            // 联系电话
+  submitTime: string                       // 提交时间
+  status: 'pending' | 'processing' | 'completed' | 'timeout'  // 状态：待处理 | 处理中 | 已完成 | 超时
+  handler?: string                         // 处理人
+  progress?: number                        // 处理进度（百分比）
 }
 
+/** 报修分页响应结构 */
 interface RepairPageResponse {
-  total: number
-  records: RepairItem[]
+  total: number                            // 总记录数
+  records: RepairItem[]                     // 报修列表
 }
 
+/**
+ * 获取报修列表
+ * @returns 报修分页数据
+ */
 export const getRepairList = () => requestData<RepairPageResponse>('/api/repairs')
 
+/**
+ * 报修创建/更新请求载荷
+ */
 export interface RepairPayload {
-  type: RepairItem['type']
-  content: string
-  reporter: string
-  phone: string
-  submitTime: string
-  status: RepairItem['status']
-  handler?: string
-  progress?: number
+  type: RepairItem['type']                  // 报修类型
+  content: string                           // 报修内容
+  reporter: string                          // 报修人
+  phone: string                             // 联系电话
+  submitTime: string                        // 提交时间
+  status: RepairItem['status']               // 状态
+  handler?: string                         // 处理人
+  progress?: number                        // 处理进度
 }
 
+/**
+ * 创建报修单
+ * @param payload - 报修信息
+ * @returns 创建的报修记录
+ */
 export const createRepair = (payload: RepairPayload) =>
   requestData<RepairItem>('/api/repairs', {
     method: 'POST',
     body: JSON.stringify(payload),
   })
 
+/**
+ * 更新报修单
+ * @param id - 报修ID
+ * @param payload - 报修信息
+ * @returns 更新后的报修记录
+ */
 export const updateRepair = (id: number, payload: RepairPayload) =>
   requestData<RepairItem>(`/api/repairs/${id}`, {
     method: 'PUT',
     body: JSON.stringify(payload),
   })
 
+/**
+ * 删除报修单
+ * @param id - 报修ID
+ */
 export const deleteRepair = (id: number) =>
   requestData<null>(`/api/repairs/${id}`, {
     method: 'DELETE',

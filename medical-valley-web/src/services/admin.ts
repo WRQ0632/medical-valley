@@ -1,45 +1,75 @@
+/**
+ * 管理员服务模块
+ * 提供管理员账户的增删改查操作
+ */
 import { requestData } from '@/api/http'
 
+/**
+ * 管理员账户信息结构
+ */
 export interface AdminItem {
-  id: number
-  account: string
-  name: string
-  role: 'super' | 'park' | 'property'
-  department: string
-  phone: string
-  lastLogin: string
-  status: 'enabled' | 'disabled'
+  id: number                       // 管理员ID
+  account: string                  // 登录账号
+  name: string                     // 姓名
+  role: 'super' | 'park' | 'property'  // 角色：超级管理员 | 园区运营 | 物业
+  department: string               // 部门
+  phone: string                    // 联系电话
+  lastLogin: string                 // 最后登录时间
+  status: 'enabled' | 'disabled'   // 账号状态：启用 | 禁用
 }
 
+/** 管理员分页响应结构 */
 interface AdminPageResponse {
-  total: number
-  records: AdminItem[]
+  total: number                    // 总记录数
+  records: AdminItem[]              // 管理员列表
 }
 
+/**
+ * 管理员创建/更新请求载荷
+ */
+export interface AdminPayload {
+  account: string                  // 登录账号
+  password?: string                // 密码（创建时必填，更新时可选）
+  name: string                     // 姓名
+  role: AdminItem['role']          // 角色
+  department: string               // 部门
+  phone: string                    // 联系电话
+  status: AdminItem['status']       // 账号状态
+}
+
+/**
+ * 获取管理员列表
+ * @returns 管理员分页数据
+ */
 export const getAdminList = () => requestData<AdminPageResponse>('/api/admins')
 
-export interface AdminPayload {
-  account: string
-  password?: string
-  name: string
-  role: AdminItem['role']
-  department: string
-  phone: string
-  status: AdminItem['status']
-}
-
+/**
+ * 创建管理员账户
+ * @param payload - 管理员信息
+ * @returns 创建的管理员信息
+ */
 export const createAdmin = (payload: AdminPayload) =>
   requestData<AdminItem>('/api/admins', {
     method: 'POST',
     body: JSON.stringify(payload),
   })
 
+/**
+ * 更新管理员账户信息
+ * @param id - 管理员ID
+ * @param payload - 管理员信息
+ * @returns 更新后的管理员信息
+ */
 export const updateAdmin = (id: number, payload: AdminPayload) =>
   requestData<AdminItem>(`/api/admins/${id}`, {
     method: 'PUT',
     body: JSON.stringify(payload),
   })
 
+/**
+ * 删除管理员账户
+ * @param id - 管理员ID
+ */
 export const deleteAdmin = (id: number) =>
   requestData<null>(`/api/admins/${id}`, {
     method: 'DELETE',

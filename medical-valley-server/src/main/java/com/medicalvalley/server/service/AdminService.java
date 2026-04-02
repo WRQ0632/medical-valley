@@ -9,6 +9,10 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 管理员服务
+ * 提供系统管理员的增删改查功能，包括账号管理和密码管理
+ */
 @Service
 public class AdminService {
 
@@ -20,14 +24,35 @@ public class AdminService {
         this.passwordHasher = passwordHasher;
     }
 
+    /**
+     * 分页查询管理员列表
+     *
+     * @param keyword 搜索关键字（匹配账号、姓名）
+     * @param role 角色筛选
+     * @param department 部门筛选
+     * @return 分页后的管理员列表
+     */
     public PageResponse<AdminItem> listAdmins(String keyword, String role, String department) {
         return PageResponse.of(parkQueryMapper.listAdmins(keyword, role, department));
     }
 
+    /**
+     * 根据ID获取管理员详情
+     *
+     * @param id 管理员ID
+     * @return 管理员信息，不存在则返回null
+     */
     public AdminItem getAdmin(long id) {
         return parkQueryMapper.getAdmin(id);
     }
 
+    /**
+     * 创建新管理员
+     *
+     * @param request 管理员信息请求
+     * @return 创建后的管理员信息
+     * @throws IllegalArgumentException 账号已存在或密码为空时抛出
+     */
     @Transactional
     public AdminItem createAdmin(AdminUpsertRequest request) {
         validateAdminAccount(request.account(), null);
@@ -41,6 +66,15 @@ public class AdminService {
         return parkQueryMapper.getAdmin(id);
     }
 
+    /**
+     * 更新管理员信息
+     * 可选择性更新密码（仅当password字段不为空时）
+     *
+     * @param id 管理员ID
+     * @param request 新的管理员信息
+     * @return 更新后的管理员信息
+     * @throws IllegalArgumentException 管理员不存在或账号已存在时抛出
+     */
     @Transactional
     public AdminItem updateAdmin(long id, AdminUpsertRequest request) {
         AdminItem current = parkQueryMapper.getAdmin(id);
@@ -58,6 +92,12 @@ public class AdminService {
         return parkQueryMapper.getAdmin(id);
     }
 
+    /**
+     * 删除管理员
+     *
+     * @param id 管理员ID
+     * @throws IllegalArgumentException 管理员不存在时抛出
+     */
     @Transactional
     public void deleteAdmin(long id) {
         AdminItem current = parkQueryMapper.getAdmin(id);
@@ -67,12 +107,20 @@ public class AdminService {
         parkQueryMapper.deleteAdmin(id);
     }
 
+    /**
+     * 验证管理员账号唯一性
+     */
     private void validateAdminAccount(String account, Long excludeId) {
         if (parkQueryMapper.countAdminByAccount(account.trim(), excludeId) > 0) {
             throw new IllegalArgumentException("管理员账号已存在");
         }
     }
 
+    /**
+     * 规范化密码
+     * @param password 密码值
+     * @param required 是否必填
+     */
     private String normalizePassword(String password, boolean required) {
         if (password == null || password.isBlank()) {
             if (required) {

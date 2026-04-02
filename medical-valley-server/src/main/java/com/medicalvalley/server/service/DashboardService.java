@@ -6,6 +6,10 @@ import com.medicalvalley.server.modules.dashboard.DashboardOverviewResponse;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
+/**
+ * 仪表盘服务
+ * 提供园区管理系统的数据统计和图表展示功能
+ */
 @Service
 public class DashboardService {
 
@@ -15,6 +19,13 @@ public class DashboardService {
         this.parkQueryMapper = parkQueryMapper;
     }
 
+    /**
+     * 获取仪表盘概览数据
+     * 包含企业数量、场地使用率、车位使用率、待处理报修、待审批申请、
+     * 即将到期合同、未读反馈等核心指标
+     *
+     * @return 仪表盘概览数据
+     */
     public DashboardOverviewResponse getDashboardOverview() {
         int enterpriseCount = parkQueryMapper.countEnterprises();
         int totalSpaces = parkQueryMapper.countSpaces();
@@ -38,6 +49,12 @@ public class DashboardService {
         );
     }
 
+    /**
+     * 获取仪表盘图表数据
+     * 包含场地趋势、企业增长、报修类型分布、车位使用率等图表数据
+     *
+     * @return 图表数据
+     */
     public DashboardChartDataResponse getChartData() {
         int[] spaceTrendData = buildSpaceTrendData();
         int[] enterpriseGrowthData = buildEnterpriseGrowthData();
@@ -52,54 +69,50 @@ public class DashboardService {
         );
     }
 
+    /**
+     * 构建场地趋势数据
+     * 基于近6个月合同数量计算场地使用率趋势
+     */
     private int[] buildSpaceTrendData() {
         List<Integer> contractTrend = parkQueryMapper.listContractTrendByMonth();
         int[] data = new int[6];
-        int totalSpaces = parkQueryMapper.countSpaces();
 
         if (contractTrend == null || contractTrend.isEmpty()) {
-            int usedSpaces = parkQueryMapper.countUsedSpaces();
-            int currentRate = totalSpaces == 0 ? 0 : Math.round(usedSpaces * 100.0f / totalSpaces);
-            for (int i = 0; i < 6; i++) {
-                int variance = (int) (Math.random() * 10) - 5;
-                data[i] = Math.max(30, Math.min(100, currentRate + variance - (5 - i) * 2));
-            }
-        } else {
-            int maxContracts = contractTrend.stream().max(Integer::compareTo).orElse(1);
-            for (int i = 0; i < 6; i++) {
-                if (i < contractTrend.size()) {
-                    data[i] = Math.round(contractTrend.get(i) * 100.0f / maxContracts);
-                } else {
-                    data[i] = 50;
-                }
+            return data;
+        }
+        int maxContracts = contractTrend.stream().max(Integer::compareTo).orElse(1);
+        if (maxContracts == 0) maxContracts = 1;
+        for (int i = 0; i < 6; i++) {
+            if (i < contractTrend.size()) {
+                data[i] = Math.round(contractTrend.get(i) * 100.0f / maxContracts);
             }
         }
         return data;
     }
 
+    /**
+     * 构建企业增长数据
+     * 统计近6个月每月新增企业数量
+     */
     private int[] buildEnterpriseGrowthData() {
         List<Integer> growthData = parkQueryMapper.listEnterpriseGrowthByMonth();
         int[] data = new int[6];
 
         if (growthData == null || growthData.isEmpty()) {
-            int currentCount = parkQueryMapper.countEnterprises();
-            for (int i = 5; i >= 0; i--) {
-                int monthlyNew = (int) (Math.random() * 5) + 2;
-                currentCount -= monthlyNew;
-                data[5 - i] = monthlyNew;
-            }
-        } else {
-            for (int i = 0; i < 6; i++) {
-                if (i < growthData.size()) {
-                    data[i] = growthData.get(i);
-                } else {
-                    data[i] = (int) (Math.random() * 5) + 2;
-                }
+            return data;
+        }
+        for (int i = 0; i < 6; i++) {
+            if (i < growthData.size()) {
+                data[i] = growthData.get(i);
             }
         }
         return data;
     }
 
+    /**
+     * 构建报修类型分布数据
+     * 统计各类报修（水电、空调、消防、门禁、其他）的数量
+     */
     private int[] buildRepairTypeDistribution() {
         return new int[] {
             parkQueryMapper.countRepairsByTypeWater(),
@@ -110,6 +123,9 @@ public class DashboardService {
         };
     }
 
+    /**
+     * 计算车位使用率
+     */
     private int calculateParkingUsageRate() {
         int totalParking = parkQueryMapper.countParkingSpaces();
         int occupiedParking = parkQueryMapper.countOccupiedParking();

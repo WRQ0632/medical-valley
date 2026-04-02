@@ -3,6 +3,15 @@ package com.medicalvalley.server.modules.apply;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
+/**
+ * 申请创建/更新请求参数。
+ * @param name 企业名称
+ * @param contact 联系人
+ * @param phone 联系电话
+ * @param applyDate 申请日期
+ * @param status 状态
+ * @param reason 申请原因
+ */
 public record ApplyUpsertRequest(
     @NotBlank(message = "企业名称不能为空") String name,
     @NotBlank(message = "联系人不能为空") String contact,

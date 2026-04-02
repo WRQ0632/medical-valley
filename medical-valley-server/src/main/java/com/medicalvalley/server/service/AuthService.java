@@ -2,28 +2,39 @@ package com.medicalvalley.server.service;
 
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.auth.AdminAuthRecord;
-import com.medicalvalley.server.modules.auth.AuthSession;
 import com.medicalvalley.server.modules.auth.AuthUser;
 import com.medicalvalley.server.modules.auth.LoginRequest;
 import com.medicalvalley.server.modules.auth.LoginResponse;
 import com.medicalvalley.server.security.PasswordHasher;
-import java.util.Map;
+import com.medicalvalley.server.service.session.SessionService;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
 
+/**
+ * 管理员认证服务
+ * 提供管理员用户的登录、登出和当前用户获取等功能
+ */
 @Service
 public class AuthService {
 
     private final ParkQueryMapper parkQueryMapper;
     private final PasswordHasher passwordHasher;
-    private final Map<String, AuthSession> sessions = new ConcurrentHashMap<>();
+    private final SessionService sessionService;
 
-    public AuthService(ParkQueryMapper parkQueryMapper, PasswordHasher passwordHasher) {
+    public AuthService(ParkQueryMapper parkQueryMapper, PasswordHasher passwordHasher, SessionService sessionService) {
         this.parkQueryMapper = parkQueryMapper;
         this.passwordHasher = passwordHasher;
+        this.sessionService = sessionService;
     }
 
+    /**
+     * 管理员登录
+     * 验证账号密码，成功后创建会话并返回登录凭证
+     *
+     * @param request 登录请求，包含用户名和密码
+     * @return 登录响应，包含token和用户信息
+     * @throws IllegalArgumentException 账号不存在、密码错误或账号被禁用时抛出
+     */
     public LoginResponse login(LoginRequest request) {
         String username = request.username().trim();
         String rawPassword = request.password().trim();
@@ -41,32 +52,50 @@ public class AuthService {
         String token = "park-" + UUID.randomUUID();
         parkQueryMapper.updateAdminLastLogin(admin.id());
         AuthUser user = new AuthUser(admin.name(), admin.role());
-        sessions.put(token, new AuthSession(user, System.currentTimeMillis() + 8L * 60 * 60 * 1000));
+        sessionService.saveAdminSession(token, user);
         return new LoginResponse(token, user);
     }
 
+    /**
+     * 获取当前登录用户
+     * 根据token获取已认证的用户信息
+     *
+     * @param token 登录凭证
+     * @return 当前登录用户信息
+     * @throws IllegalArgumentException 未登录或登录已过期时抛出
+     */
     public AuthUser getCurrentUser(String token) {
         return requireCurrentUser(token);
     }
 
+    /**
+     * 要求当前用户（强制认证）
+     * 验证token并返回用户信息，如果未登录则抛出异常
+     *
+     * @param token 登录凭证
+     * @return 当前登录用户信息
+     * @throws IllegalArgumentException 未登录或登录已过期时抛出
+     */
     public AuthUser requireCurrentUser(String token) {
         if (token == null || token.isBlank()) {
             throw new IllegalArgumentException("未登录或登录已过期");
         }
-        AuthSession session = sessions.get(token);
-        if (session == null) {
+        AuthUser user = sessionService.getAdminUser(token);
+        if (user == null) {
             throw new IllegalArgumentException("未登录或登录已过期");
         }
-        if (session.isExpired()) {
-            sessions.remove(token);
-            throw new IllegalArgumentException("登录已过期，请重新登录");
-        }
-        return session.user();
+        return user;
     }
 
+    /**
+     * 管理员登出
+     * 根据token销毁当前会话
+     *
+     * @param token 登录凭证
+     */
     public void logout(String token) {
         if (token != null && !token.isBlank()) {
-            sessions.remove(token);
+            sessionService.removeAdminSession(token);
         }
     }
 }

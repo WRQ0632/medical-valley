@@ -1,44 +1,61 @@
+/**
+ * 路由配置模块
+ * 定义应用的所有路由规则和权限控制
+ */
 import type { RouteRecordRaw } from 'vue-router'
 
-// 角色定义
+/** 角色代码类型 */
 export type RoleCode = 'super' | 'park' | 'property'
 
-// 路由元信息
+/**
+ * 路由元信息接口
+ */
 export interface RouteMeta {
-  title: string
-  roles?: RoleCode[]
+  title: string            // 路由标题（用于显示和权限控制）
+  roles?: RoleCode[]       // 允许访问该路由的角色列表
 }
 
+/**
+ * 应用路由配置
+ * 包含首页、帮助页、登录注册、企业端和园区管理端的路由
+ */
 export const routes: RouteRecordRaw[] = [
+  // 首页重定向
   {
     path: '/',
     redirect: '/portal',
   },
+  // 门户首页
   {
     path: '/portal',
     name: 'portal',
     component: () => import('../views/portal/index.vue'),
   },
+  // 帮助页面
   {
     path: '/help',
     name: 'help',
     component: () => import('../views/help/index.vue'),
   },
+  // 园区管理端登录页
   {
     path: '/park/login',
     name: 'park-login',
     component: () => import('../views/park/login/index.vue'),
   },
+  // 企业端登录页
   {
     path: '/settlement/login',
     name: 'settlement-login',
     component: () => import('../views/settlement/login/index.vue'),
   },
+  // 企业端注册页
   {
     path: '/settlement/register',
     name: 'settlement-register',
     component: () => import('../views/settlement/register/index.vue'),
   },
+  // 企业端布局及子路由
   {
     path: '/settlement',
     component: () => import('../layouts/settlement/index.vue'),
@@ -71,6 +88,7 @@ export const routes: RouteRecordRaw[] = [
       },
     ],
   },
+  // 园区管理端布局及子路由
   {
     path: '/park',
     component: () => import('../layouts/park/index.vue'),
@@ -80,64 +98,64 @@ export const routes: RouteRecordRaw[] = [
       {
         path: 'dashboard',
         name: 'park-dashboard',
-        meta: { title: '仪表盘', roles: ['super', 'park', 'property'] } as RouteMeta,
+        meta: { title: '仪表盘', roles: ['super', 'park', 'property'] },
         component: () => import('../views/park/dashboard/index.vue'),
       },
       // 园区管理 - 运营可见
       {
         path: 'enterprise',
         name: 'park-enterprise',
-        meta: { title: '企业管理', roles: ['super', 'park'] } as RouteMeta,
+        meta: { title: '企业管理', roles: ['super', 'park'] },
         component: () => import('../views/park/enterprise/index.vue'),
       },
       {
         path: 'space',
         name: 'park-space',
-        meta: { title: '场地管理', roles: ['super', 'park'] } as RouteMeta,
+        meta: { title: '场地管理', roles: ['super', 'park'] },
         component: () => import('../views/park/space/index.vue'),
       },
       {
         path: 'apply',
         name: 'park-apply',
-        meta: { title: '入驻申请', roles: ['super', 'park'] } as RouteMeta,
+        meta: { title: '入驻申请', roles: ['super', 'park'] },
         component: () => import('../views/park/apply/index.vue'),
       },
       {
         path: 'contract',
         name: 'park-contract',
-        meta: { title: '合同管理', roles: ['super', 'park'] } as RouteMeta,
+        meta: { title: '合同管理', roles: ['super', 'park'] },
         component: () => import('../views/park/contract/index.vue'),
       },
       // 运营服务 - 全部可见，但权限不同
       {
         path: 'parking',
         name: 'park-parking',
-        meta: { title: '车位管理', roles: ['super', 'park', 'property'] } as RouteMeta,
+        meta: { title: '车位管理', roles: ['super', 'park', 'property'] },
         component: () => import('../views/park/parking/index.vue'),
       },
       {
         path: 'repair',
         name: 'park-repair',
-        meta: { title: '报修管理', roles: ['super', 'park', 'property'] } as RouteMeta,
+        meta: { title: '报修管理', roles: ['super', 'park', 'property'] },
         component: () => import('../views/park/repair/index.vue'),
       },
       {
         path: 'notice',
         name: 'park-notice',
-        meta: { title: '公告通知', roles: ['super', 'park', 'property'] } as RouteMeta,
+        meta: { title: '公告通知', roles: ['super', 'park', 'property'] },
         component: () => import('../views/park/notice/index.vue'),
       },
       {
         path: 'feedback',
         name: 'park-feedback',
-        meta: { title: '建议与意见', roles: ['super', 'park', 'property'] } as RouteMeta,
+        meta: { title: '建议与意见', roles: ['super', 'park', 'property'] },
         component: () => import('../views/park/feedback/index.vue'),
       },
       // 系统管理 - 只有超级管理员可见
       {
         path: 'admin',
         name: 'park-admin',
-        meta: { title: '管理员管理', roles: ['super'] } as RouteMeta,
+        meta: { title: '管理员管理', roles: ['super'] },
         component: () => import('../views/park/admin/index.vue'),
       },
     ],

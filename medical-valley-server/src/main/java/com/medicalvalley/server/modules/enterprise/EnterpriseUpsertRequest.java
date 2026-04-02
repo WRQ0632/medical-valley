@@ -6,6 +6,17 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
+/**
+ * 企业创建/更新请求参数。
+ * @param name 企业名称
+ * @param industry 行业
+ * @param scale 规模标签
+ * @param scaleValue 规模级别
+ * @param contact 联系人
+ * @param phone 联系电话
+ * @param status 状态
+ * @param entryDate 入驻日期
+ */
 public record EnterpriseUpsertRequest(
     @NotBlank(message = "企业名称不能为空") String name,
     @NotBlank(message = "行业不能为空") String industry,

@@ -18,6 +18,13 @@ public class OperationLogAspect {
     private static final Logger log = LoggerFactory.getLogger(OperationLogAspect.class);
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
+    /**
+     * 环绕通知，记录事务性操作的执行日志。
+     * 拦截所有带@Transactional注解的方法，记录方法执行开始、成功、失败及耗时信息。
+     * @param point 切点
+     * @return 方法执行结果
+     * @throws Throwable 方法执行抛出的异常
+     */
     @Around("@annotation(org.springframework.transaction.annotation.Transactional)")
     public Object logOperation(ProceedingJoinPoint point) throws Throwable {
         MethodSignature signature = (MethodSignature) point.getSignature();
@@ -46,6 +53,11 @@ public class OperationLogAspect {
         }
     }
 
+    /**
+     * 根据方法名获取操作类型描述。
+     * @param method 方法对象
+     * @return 操作类型描述（新增、更新、删除、查询等）
+     */
     private String getOperationName(Method method) {
         String name = method.getName();
         if (name.startsWith("create") || name.startsWith("insert")) {

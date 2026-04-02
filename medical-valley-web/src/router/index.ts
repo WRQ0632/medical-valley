@@ -1,32 +1,49 @@
+/**
+ * 路由模块
+ * 创建 Vue Router 实例并配置路由守卫
+ */
 import { createRouter, createWebHistory } from 'vue-router'
 import { routes } from './routes'
 import { useAuthStore } from '@/stores/auth'
 
+/**
+ * 创建路由实例
+ * 使用 HTML5 History 模式
+ */
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
 })
 
-// 路由守卫
+/**
+ * 路由前置守卫
+ * 处理认证检查和页面访问控制
+ */
 router.beforeEach((to, from, next) => {
   const authStore = useAuthStore()
 
-  // 初始化认证状态
+  // 初始化认证状态（从 localStorage 恢复会话）
   if (!authStore.isLoggedIn) {
     authStore.initAuth()
   }
 
-  // 需要登录的路由
+  // 判断目标路由是否需要认证
+  // 园区管理端路由（登录页除外）需要园区认证
   const requiresParkAuth = to.path.startsWith('/park') && !to.path.startsWith('/park/login')
+  // 企业端路由（登录页和注册页除外）需要企业端认证
   const requiresSettlementAuth = to.path.startsWith('/settlement') &&
     !to.path.startsWith('/settlement/login') &&
     !to.path.startsWith('/settlement/register')
 
+  // 根据路由类型进行相应的认证检查
   if (requiresSettlementAuth && !localStorage.getItem('settlement-token')) {
+    // 企业端路由未登录，跳转至企业端登录页
     next('/settlement/login')
   } else if (requiresParkAuth && !authStore.isLoggedIn) {
+    // 园区管理端路由未登录，跳转至园区管理端登录页
     next('/park/login')
   } else {
+    // 已认证或路由不需要认证，允许通过
     next()
   }
 })

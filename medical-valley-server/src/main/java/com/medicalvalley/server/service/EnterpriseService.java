@@ -8,6 +8,10 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 企业管理服务
+ * 提供企业信息的增删改查功能，包括企业入驻管理
+ */
 @Service
 public class EnterpriseService {
 
@@ -17,6 +21,15 @@ public class EnterpriseService {
         this.parkQueryMapper = parkQueryMapper;
     }
 
+    /**
+     * 分页查询企业列表
+     *
+     * @param keyword 搜索关键字（匹配企业名称）
+     * @param status 企业状态筛选
+     * @param page 页码
+     * @param pageSize 每页记录数
+     * @return 分页后的企业列表
+     */
     public PageResponse<EnterpriseItem> listEnterprises(String keyword, String status, int page, int pageSize) {
         int offset = (page - 1) * pageSize;
         List<EnterpriseItem> records = parkQueryMapper.listEnterprises(keyword, status, offset, pageSize);
@@ -24,10 +37,24 @@ public class EnterpriseService {
         return PageResponse.of(records, total, page, pageSize);
     }
 
+    /**
+     * 根据ID获取企业详情
+     *
+     * @param id 企业ID
+     * @return 企业信息，不存在则返回null
+     */
     public EnterpriseItem getEnterprise(long id) {
         return parkQueryMapper.getEnterprise(id);
     }
 
+    /**
+     * 创建新企业
+     * 添加新的入驻企业记录
+     *
+     * @param request 企业信息请求
+     * @return 创建后的企业信息
+     * @throws IllegalArgumentException 企业名称已存在时抛出
+     */
     @Transactional
     public EnterpriseItem createEnterprise(EnterpriseUpsertRequest request) {
         validateEnterpriseName(request.name(), null);
@@ -47,6 +74,14 @@ public class EnterpriseService {
         return parkQueryMapper.getEnterprise(id);
     }
 
+    /**
+     * 更新企业信息
+     *
+     * @param id 企业ID
+     * @param request 新的企业信息
+     * @return 更新后的企业信息
+     * @throws IllegalArgumentException 企业不存在或名称已存在时抛出
+     */
     @Transactional
     public EnterpriseItem updateEnterprise(long id, EnterpriseUpsertRequest request) {
         EnterpriseItem current = parkQueryMapper.getEnterprise(id);
@@ -69,6 +104,13 @@ public class EnterpriseService {
         return parkQueryMapper.getEnterprise(id);
     }
 
+    /**
+     * 删除企业
+     * 仅当企业无关联的合同、场地或车位时才能删除
+     *
+     * @param id 企业ID
+     * @throws IllegalArgumentException 企业不存在或有关联数据时抛出
+     */
     @Transactional
     public void deleteEnterprise(long id) {
         EnterpriseItem current = parkQueryMapper.getEnterprise(id);
@@ -84,6 +126,13 @@ public class EnterpriseService {
         parkQueryMapper.deleteEnterprise(id);
     }
 
+    /**
+     * 验证企业名称唯一性
+     *
+     * @param enterpriseName 企业名称
+     * @param excludeId 排除的企业ID（用于更新时验证）
+     * @throws IllegalArgumentException 名称已存在时抛出
+     */
     private void validateEnterpriseName(String enterpriseName, Long excludeId) {
         if (parkQueryMapper.countEnterpriseByName(enterpriseName.trim(), excludeId) > 0) {
             throw new IllegalArgumentException("企业名称已存在");

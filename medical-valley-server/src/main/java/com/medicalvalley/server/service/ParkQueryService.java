@@ -35,6 +35,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 园区综合查询服务
+ * 提供园区管理系统的综合业务功能，包括用户认证、仪表盘统计、
+ * 以及对企业、场地、申请、合同、车位、报修、公告、管理员、反馈等模块的CRUD操作
+ */
 @Service
 public class ParkQueryService {
 
@@ -47,6 +52,13 @@ public class ParkQueryService {
         this.passwordHasher = passwordHasher;
     }
 
+    // ==================== 认证相关 ====================
+
+    /**
+     * 管理员用户登录
+     * @param request 登录请求，包含用户名和密码
+     * @return 登录响应，包含token和用户信息
+     */
     public LoginResponse login(LoginRequest request) {
         String username = request.username().trim();
         String rawPassword = request.password().trim();
@@ -68,10 +80,21 @@ public class ParkQueryService {
         return new LoginResponse(token, user);
     }
 
+    /**
+     * 获取当前登录用户信息
+     * @param token 用户token
+     * @return 当前用户信息
+     */
     public AuthUser getCurrentUser(String token) {
         return requireCurrentUser(token);
     }
 
+    /**
+     * 获取当前登录用户信息，如果未登录则抛出异常
+     * @param token 用户token
+     * @return 当前用户信息
+     * @throws IllegalArgumentException 如果未登录或登录已过期
+     */
     public AuthUser requireCurrentUser(String token) {
         if (token == null || token.isBlank()) {
             throw new IllegalArgumentException("未登录或登录已过期");
@@ -87,12 +110,22 @@ public class ParkQueryService {
         return session.user();
     }
 
+    /**
+     * 用户登出
+     * @param token 用户token
+     */
     public void logout(String token) {
         if (token != null && !token.isBlank()) {
             sessions.remove(token);
         }
     }
 
+    // ==================== 仪表盘相关 ====================
+
+    /**
+     * 获取仪表盘概览数据
+     * @return 仪表盘概览数据
+     */
     public DashboardOverviewResponse getDashboardOverview() {
         int enterpriseCount = parkQueryMapper.countEnterprises();
         int totalSpaces = parkQueryMapper.countSpaces();
@@ -116,6 +149,10 @@ public class ParkQueryService {
         );
     }
 
+    /**
+     * 获取仪表盘图表数据
+     * @return 图表数据
+     */
     public DashboardChartDataResponse getChartData() {
         int[] spaceTrendData = new int[6];
         int[] enterpriseGrowthData = new int[6];
@@ -155,6 +192,16 @@ public class ParkQueryService {
         );
     }
 
+    // ==================== 企业管理相关 ====================
+
+    /**
+     * 分页查询企业列表
+     * @param keyword 搜索关键字
+     * @param status 企业状态筛选
+     * @param page 页码
+     * @param pageSize 每页记录数
+     * @return 分页后的企业列表
+     */
     public PageResponse<EnterpriseItem> listEnterprises(String keyword, String status, int page, int pageSize) {
         int offset = (page - 1) * pageSize;
         List<EnterpriseItem> records = parkQueryMapper.listEnterprises(keyword, status, offset, pageSize);
@@ -162,10 +209,20 @@ public class ParkQueryService {
         return PageResponse.of(records, total, page, pageSize);
     }
 
+    /**
+     * 根据ID获取企业详情
+     * @param id 企业ID
+     * @return 企业信息
+     */
     public EnterpriseItem getEnterprise(long id) {
         return parkQueryMapper.getEnterprise(id);
     }
 
+    /**
+     * 创建新企业
+     * @param request 企业信息请求
+     * @return 创建后的企业信息
+     */
     @Transactional
     public EnterpriseItem createEnterprise(EnterpriseUpsertRequest request) {
         validateEnterpriseName(request.name(), null);
@@ -185,6 +242,12 @@ public class ParkQueryService {
         return parkQueryMapper.getEnterprise(id);
     }
 
+    /**
+     * 更新企业信息
+     * @param id 企业ID
+     * @param request 新的企业信息
+     * @return 更新后的企业信息
+     */
     @Transactional
     public EnterpriseItem updateEnterprise(long id, EnterpriseUpsertRequest request) {
         EnterpriseItem current = parkQueryMapper.getEnterprise(id);
@@ -207,6 +270,10 @@ public class ParkQueryService {
         return parkQueryMapper.getEnterprise(id);
     }
 
+    /**
+     * 删除企业
+     * @param id 企业ID
+     */
     @Transactional
     public void deleteEnterprise(long id) {
         EnterpriseItem current = parkQueryMapper.getEnterprise(id);
@@ -222,14 +289,32 @@ public class ParkQueryService {
         parkQueryMapper.deleteEnterprise(id);
     }
 
+    // ==================== 场地管理相关 ====================
+
+    /**
+     * 分页查询场地列表
+     * @param building 楼栋筛选
+     * @param keyword 搜索关键字
+     * @return 分页后的场地列表
+     */
     public PageResponse<SpaceItem> listSpaces(String building, String keyword) {
         return PageResponse.of(parkQueryMapper.listSpaces(building, keyword));
     }
 
+    /**
+     * 根据ID获取场地详情
+     * @param id 场地ID
+     * @return 场地信息
+     */
     public SpaceItem getSpace(long id) {
         return parkQueryMapper.getSpace(id);
     }
 
+    /**
+     * 创建新场地
+     * @param request 场地信息请求
+     * @return 创建后的场地信息
+     */
     @Transactional
     public SpaceItem createSpace(SpaceUpsertRequest request) {
         validateSpaceCode(request.code(), null);
@@ -244,6 +329,12 @@ public class ParkQueryService {
         return parkQueryMapper.getSpace(id);
     }
 
+    /**
+     * 更新场地信息
+     * @param id 场地ID
+     * @param request 新的场地信息
+     * @return 更新后的场地信息
+     */
     @Transactional
     public SpaceItem updateSpace(long id, SpaceUpsertRequest request) {
         SpaceItem current = parkQueryMapper.getSpace(id);
@@ -261,6 +352,10 @@ public class ParkQueryService {
         return parkQueryMapper.getSpace(id);
     }
 
+    /**
+     * 删除场地
+     * @param id 场地ID
+     */
     @Transactional
     public void deleteSpace(long id) {
         SpaceItem current = parkQueryMapper.getSpace(id);
@@ -270,14 +365,31 @@ public class ParkQueryService {
         parkQueryMapper.deleteSpace(id);
     }
 
+    // ==================== 入驻申请相关 ====================
+
+    /**
+     * 分页查询入驻申请列表
+     * @param status 申请状态筛选
+     * @return 分页后的申请列表
+     */
     public PageResponse<ApplyItem> listApplies(String status) {
         return PageResponse.of(parkQueryMapper.listApplies(status));
     }
 
+    /**
+     * 根据ID获取申请详情
+     * @param id 申请ID
+     * @return 申请信息
+     */
     public ApplyItem getApply(long id) {
         return parkQueryMapper.getApply(id);
     }
 
+    /**
+     * 创建新的入驻申请
+     * @param request 申请信息请求
+     * @return 创建后的申请信息
+     */
     @Transactional
     public ApplyItem createApply(ApplyUpsertRequest request) {
         long id = parkQueryMapper.nextApplyId();
@@ -289,6 +401,12 @@ public class ParkQueryService {
         return parkQueryMapper.getApply(id);
     }
 
+    /**
+     * 更新入驻申请
+     * @param id 申请ID
+     * @param request 新的申请信息
+     * @return 更新后的申请信息
+     */
     @Transactional
     public ApplyItem updateApply(long id, ApplyUpsertRequest request) {
         ApplyItem current = parkQueryMapper.getApply(id);
@@ -302,6 +420,10 @@ public class ParkQueryService {
         return parkQueryMapper.getApply(id);
     }
 
+    /**
+     * 删除入驻申请
+     * @param id 申请ID
+     */
     @Transactional
     public void deleteApply(long id) {
         ApplyItem current = parkQueryMapper.getApply(id);
@@ -311,14 +433,33 @@ public class ParkQueryService {
         parkQueryMapper.deleteApply(id);
     }
 
+    // ==================== 合同管理相关 ====================
+
+    /**
+     * 分页查询合同列表
+     * @param keyword 搜索关键字
+     * @param status 合同状态筛选
+     * @param type 合同类型筛选
+     * @return 分页后的合同列表
+     */
     public PageResponse<ContractItem> listContracts(String keyword, String status, String type) {
         return PageResponse.of(parkQueryMapper.listContracts(keyword, status, type));
     }
 
+    /**
+     * 根据ID获取合同详情
+     * @param id 合同ID
+     * @return 合同信息
+     */
     public ContractItem getContract(long id) {
         return parkQueryMapper.getContract(id);
     }
 
+    /**
+     * 创建新合同
+     * @param request 合同信息请求
+     * @return 创建后的合同信息
+     */
     @Transactional
     public ContractItem createContract(ContractUpsertRequest request) {
         validateContractNo(request.contractNo(), null);
@@ -332,6 +473,12 @@ public class ParkQueryService {
         return parkQueryMapper.getContract(id);
     }
 
+    /**
+     * 更新合同信息
+     * @param id 合同ID
+     * @param request 新的合同信息
+     * @return 更新后的合同信息
+     */
     @Transactional
     public ContractItem updateContract(long id, ContractUpsertRequest request) {
         ContractItem current = parkQueryMapper.getContract(id);
@@ -348,6 +495,10 @@ public class ParkQueryService {
         return parkQueryMapper.getContract(id);
     }
 
+    /**
+     * 删除合同
+     * @param id 合同ID
+     */
     @Transactional
     public void deleteContract(long id) {
         ContractItem current = parkQueryMapper.getContract(id);
@@ -357,14 +508,32 @@ public class ParkQueryService {
         parkQueryMapper.deleteContract(id);
     }
 
+    // ==================== 车位管理相关 ====================
+
+    /**
+     * 分页查询车位列表
+     * @param area 区域筛选
+     * @param keyword 搜索关键字
+     * @return 分页后的车位列表
+     */
     public PageResponse<ParkingSpaceItem> listParking(String area, String keyword) {
         return PageResponse.of(parkQueryMapper.listParking(area, keyword));
     }
 
+    /**
+     * 根据ID获取车位详情
+     * @param id 车位ID
+     * @return 车位信息
+     */
     public ParkingSpaceItem getParking(long id) {
         return parkQueryMapper.getParking(id);
     }
 
+    /**
+     * 创建新车位
+     * @param request 车位信息请求
+     * @return 创建后的车位信息
+     */
     @Transactional
     public ParkingSpaceItem createParking(ParkingUpsertRequest request) {
         validateParkingSpaceNo(request.spaceNo(), null);
@@ -380,6 +549,12 @@ public class ParkQueryService {
         return parkQueryMapper.getParking(id);
     }
 
+    /**
+     * 更新车位信息
+     * @param id 车位ID
+     * @param request 新的车位信息
+     * @return 更新后的车位信息
+     */
     @Transactional
     public ParkingSpaceItem updateParking(long id, ParkingUpsertRequest request) {
         ParkingSpaceItem current = parkQueryMapper.getParking(id);
@@ -398,6 +573,10 @@ public class ParkQueryService {
         return parkQueryMapper.getParking(id);
     }
 
+    /**
+     * 删除车位
+     * @param id 车位ID
+     */
     @Transactional
     public void deleteParking(long id) {
         ParkingSpaceItem current = parkQueryMapper.getParking(id);
@@ -407,14 +586,33 @@ public class ParkQueryService {
         parkQueryMapper.deleteParking(id);
     }
 
+    // ==================== 报修管理相关 ====================
+
+    /**
+     * 分页查询报修记录列表
+     * @param keyword 搜索关键字
+     * @param status 报修状态筛选
+     * @param type 报修类型筛选
+     * @return 分页后的报修记录列表
+     */
     public PageResponse<RepairItem> listRepairs(String keyword, String status, String type) {
         return PageResponse.of(parkQueryMapper.listRepairs(keyword, status, type));
     }
 
+    /**
+     * 根据ID获取报修详情
+     * @param id 报修ID
+     * @return 报修记录
+     */
     public RepairItem getRepair(long id) {
         return parkQueryMapper.getRepair(id);
     }
 
+    /**
+     * 创建新的报修记录
+     * @param request 报修信息请求
+     * @return 创建后的报修记录
+     */
     @Transactional
     public RepairItem createRepair(RepairUpsertRequest request) {
         long id = parkQueryMapper.nextRepairId();
@@ -427,6 +625,12 @@ public class ParkQueryService {
         return parkQueryMapper.getRepair(id);
     }
 
+    /**
+     * 更新报修记录
+     * @param id 报修ID
+     * @param request 新的报修信息
+     * @return 更新后的报修记录
+     */
     @Transactional
     public RepairItem updateRepair(long id, RepairUpsertRequest request) {
         RepairItem current = parkQueryMapper.getRepair(id);
@@ -441,6 +645,10 @@ public class ParkQueryService {
         return parkQueryMapper.getRepair(id);
     }
 
+    /**
+     * 删除报修记录
+     * @param id 报修ID
+     */
     @Transactional
     public void deleteRepair(long id) {
         RepairItem current = parkQueryMapper.getRepair(id);
@@ -450,14 +658,31 @@ public class ParkQueryService {
         parkQueryMapper.deleteRepair(id);
     }
 
+    // ==================== 公告管理相关 ====================
+
+    /**
+     * 分页查询公告列表
+     * @param range 公告范围筛选
+     * @return 分页后的公告列表
+     */
     public PageResponse<NoticeItem> listNotices(String range) {
         return PageResponse.of(parkQueryMapper.listNotices(range));
     }
 
+    /**
+     * 根据ID获取公告详情
+     * @param id 公告ID
+     * @return 公告信息
+     */
     public NoticeItem getNotice(long id) {
         return parkQueryMapper.getNotice(id);
     }
 
+    /**
+     * 创建新公告
+     * @param request 公告信息请求
+     * @return 创建后的公告信息
+     */
     @Transactional
     public NoticeItem createNotice(NoticeUpsertRequest request) {
         long id = parkQueryMapper.nextNoticeId();
@@ -469,6 +694,12 @@ public class ParkQueryService {
         return parkQueryMapper.getNotice(id);
     }
 
+    /**
+     * 更新公告
+     * @param id 公告ID
+     * @param request 新的公告信息
+     * @return 更新后的公告信息
+     */
     @Transactional
     public NoticeItem updateNotice(long id, NoticeUpsertRequest request) {
         NoticeItem current = parkQueryMapper.getNotice(id);
@@ -483,6 +714,10 @@ public class ParkQueryService {
         return parkQueryMapper.getNotice(id);
     }
 
+    /**
+     * 删除公告
+     * @param id 公告ID
+     */
     @Transactional
     public void deleteNotice(long id) {
         NoticeItem current = parkQueryMapper.getNotice(id);
@@ -492,14 +727,33 @@ public class ParkQueryService {
         parkQueryMapper.deleteNotice(id);
     }
 
+    // ==================== 管理员管理相关 ====================
+
+    /**
+     * 分页查询管理员列表
+     * @param keyword 搜索关键字
+     * @param role 角色筛选
+     * @param department 部门筛选
+     * @return 分页后的管理员列表
+     */
     public PageResponse<AdminItem> listAdmins(String keyword, String role, String department) {
         return PageResponse.of(parkQueryMapper.listAdmins(keyword, role, department));
     }
 
+    /**
+     * 根据ID获取管理员详情
+     * @param id 管理员ID
+     * @return 管理员信息
+     */
     public AdminItem getAdmin(long id) {
         return parkQueryMapper.getAdmin(id);
     }
 
+    /**
+     * 创建新管理员
+     * @param request 管理员信息请求
+     * @return 创建后的管理员信息
+     */
     @Transactional
     public AdminItem createAdmin(AdminUpsertRequest request) {
         validateAdminAccount(request.account(), null);
@@ -513,6 +767,12 @@ public class ParkQueryService {
         return parkQueryMapper.getAdmin(id);
     }
 
+    /**
+     * 更新管理员信息
+     * @param id 管理员ID
+     * @param request 新的管理员信息
+     * @return 更新后的管理员信息
+     */
     @Transactional
     public AdminItem updateAdmin(long id, AdminUpsertRequest request) {
         AdminItem current = parkQueryMapper.getAdmin(id);
@@ -530,6 +790,10 @@ public class ParkQueryService {
         return parkQueryMapper.getAdmin(id);
     }
 
+    /**
+     * 删除管理员
+     * @param id 管理员ID
+     */
     @Transactional
     public void deleteAdmin(long id) {
         AdminItem current = parkQueryMapper.getAdmin(id);
@@ -539,14 +803,33 @@ public class ParkQueryService {
         parkQueryMapper.deleteAdmin(id);
     }
 
+    // ==================== 反馈管理相关 ====================
+
+    /**
+     * 分页查询反馈列表
+     * @param keyword 搜索关键字
+     * @param status 反馈状态筛选
+     * @param type 反馈类型筛选
+     * @return 分页后的反馈列表
+     */
     public PageResponse<FeedbackItem> listFeedbacks(String keyword, String status, String type) {
         return PageResponse.of(parkQueryMapper.listFeedbacks(keyword, status, type));
     }
 
+    /**
+     * 根据ID获取反馈详情
+     * @param id 反馈ID
+     * @return 反馈信息
+     */
     public FeedbackItem getFeedback(String id) {
         return parkQueryMapper.getFeedback(id);
     }
 
+    /**
+     * 创建新的反馈记录
+     * @param request 反馈信息请求
+     * @return 创建后的反馈记录
+     */
     @Transactional
     public FeedbackItem createFeedback(FeedbackUpsertRequest request) {
         String id = nextFeedbackId(request.submitTime());
@@ -557,6 +840,12 @@ public class ParkQueryService {
         return parkQueryMapper.getFeedback(id);
     }
 
+    /**
+     * 更新反馈记录
+     * @param id 反馈ID
+     * @param request 新的反馈信息
+     * @return 更新后的反馈记录
+     */
     @Transactional
     public FeedbackItem updateFeedback(String id, FeedbackUpsertRequest request) {
         FeedbackItem current = parkQueryMapper.getFeedback(id);
@@ -570,6 +859,10 @@ public class ParkQueryService {
         return parkQueryMapper.getFeedback(id);
     }
 
+    /**
+     * 删除反馈记录
+     * @param id 反馈ID
+     */
     @Transactional
     public void deleteFeedback(String id) {
         FeedbackItem current = parkQueryMapper.getFeedback(id);
@@ -578,6 +871,8 @@ public class ParkQueryService {
         }
         parkQueryMapper.deleteFeedback(id);
     }
+
+    // ==================== 私有辅助方法 ====================
 
     private void validateEnterpriseName(String enterpriseName, Long excludeId) {
         if (parkQueryMapper.countEnterpriseByName(enterpriseName.trim(), excludeId) > 0) {

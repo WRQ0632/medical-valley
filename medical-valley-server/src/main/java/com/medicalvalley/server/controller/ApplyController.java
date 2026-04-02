@@ -17,6 +17,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 申请控制器
+ * 处理入驻申请信息管理相关业务，包括申请的增删改查操作
+ *
+ * @author Medical Valley
+ */
 @RestController
 @RequestMapping("/api/applies")
 public class ApplyController {
@@ -27,30 +33,66 @@ public class ApplyController {
         this.applyService = applyService;
     }
 
+    /**
+     * 获取申请列表
+     * 分页查询申请信息，支持按状态筛选
+     *
+     * @param status 申请状态筛选条件，可选（如：待审核、已通过、已拒绝）
+     * @return ApiResponse 包含申请分页列表数据
+     */
     @GetMapping
     @RequirePermission("apply:view")
     public ApiResponse<PageResponse<ApplyItem>> list(@RequestParam(required = false) String status) {
         return ApiResponse.success(applyService.listApplies(status));
     }
 
+    /**
+     * 获取申请详情
+     * 根据申请ID查询申请的详细信息
+     *
+     * @param id 申请唯一标识
+     * @return ApiResponse 包含申请详细信息
+     */
     @GetMapping("/{id}")
     @RequirePermission("apply:view")
     public ApiResponse<ApplyItem> detail(@PathVariable long id) {
         return ApiResponse.success(applyService.getApply(id));
     }
 
+    /**
+     * 创建申请
+     * 提交新的入驻申请
+     *
+     * @param request 申请创建请求参数，包含企业信息、申请类型、申请内容等必填信息
+     * @return ApiResponse 包含创建成功的申请信息
+     */
     @PostMapping
     @RequirePermission("apply:create")
     public ApiResponse<ApplyItem> create(@Valid @RequestBody ApplyUpsertRequest request) {
         return ApiResponse.success("创建成功", applyService.createApply(request));
     }
 
+    /**
+     * 更新申请信息
+     * 修改指定申请的信息或状态
+     *
+     * @param id 申请唯一标识
+     * @param request 申请更新请求参数，包含需要修改的字段
+     * @return ApiResponse 包含更新后的申请信息
+     */
     @PutMapping("/{id}")
     @RequirePermission("apply:update")
     public ApiResponse<ApplyItem> update(@PathVariable long id, @Valid @RequestBody ApplyUpsertRequest request) {
         return ApiResponse.success("更新成功", applyService.updateApply(id, request));
     }
 
+    /**
+     * 删除申请
+     * 从系统中移除指定的申请记录
+     *
+     * @param id 申请唯一标识
+     * @return ApiResponse 包含操作结果
+     */
     @DeleteMapping("/{id}")
     @RequirePermission("apply:delete")
     public ApiResponse<Void> delete(@PathVariable long id) {

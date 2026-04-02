@@ -1,43 +1,60 @@
+/**
+ * 企业服务模块
+ * 提供企业信息的增删改查操作
+ */
 import { requestData } from '@/api/http'
 
+/**
+ * 企业记录结构
+ */
 export interface EnterpriseItem {
-  id: number
-  name: string
-  industry: string
-  scale: string
-  scaleValue: number
-  contact: string
-  phone: string
-  status: 'active' | 'pending' | 'expired'
-  entryDate: string
+  id: number                              // 企业ID
+  name: string                             // 企业名称
+  industry: string                         // 所属行业
+  scale: string                            // 企业规模
+  scaleValue: number                       // 规模值（用于排序）
+  contact: string                          // 联系人
+  phone: string                            // 联系电话
+  status: 'active' | 'pending' | 'expired'  // 状态：正常 | 待审核 | 已过期
+  entryDate: string                        // 入园日期
 }
 
+/** 企业分页响应结构 */
 interface EnterprisePageResponse {
-  total: number
-  page: number
-  pageSize: number
-  totalPages: number
-  records: EnterpriseItem[]
+  total: number                            // 总记录数
+  page: number                             // 当前页码
+  pageSize: number                         // 每页条数
+  totalPages: number                       // 总页数
+  records: EnterpriseItem[]                // 企业列表
 }
 
+/**
+ * 企业创建/更新请求载荷
+ */
 export interface EnterprisePayload {
-  name: string
-  industry: string
-  scale: string
-  scaleValue: number
-  contact: string
-  phone: string
-  status: EnterpriseItem['status']
-  entryDate: string
+  name: string                             // 企业名称
+  industry: string                         // 所属行业
+  scale: string                            // 企业规模
+  scaleValue: number                       // 规模值
+  contact: string                          // 联系人
+  phone: string                            // 联系电话
+  status: EnterpriseItem['status']         // 状态
+  entryDate: string                        // 入园日期
 }
 
+/** 企业列表查询参数 */
 export interface EnterpriseListParams {
-  keyword?: string
-  status?: string
-  page?: number
-  pageSize?: number
+  keyword?: string                          // 关键词搜索
+  status?: string                           // 状态筛选
+  page?: number                             // 页码
+  pageSize?: number                         // 每页条数
 }
 
+/**
+ * 获取企业列表
+ * @param params - 查询参数（可选）
+ * @returns 企业分页数据
+ */
 export const getEnterpriseList = async (params: EnterpriseListParams = {}) => {
   const searchParams = new URLSearchParams()
 
@@ -61,18 +78,33 @@ export const getEnterpriseList = async (params: EnterpriseListParams = {}) => {
   return requestData<EnterprisePageResponse>(`/api/enterprises${query ? `?${query}` : ''}`)
 }
 
+/**
+ * 创建企业信息
+ * @param payload - 企业信息
+ * @returns 创建的企业记录
+ */
 export const createEnterprise = (payload: EnterprisePayload) =>
   requestData<EnterpriseItem>('/api/enterprises', {
     method: 'POST',
     body: JSON.stringify(payload),
   })
 
+/**
+ * 更新企业信息
+ * @param id - 企业ID
+ * @param payload - 企业信息
+ * @returns 更新后的企业记录
+ */
 export const updateEnterprise = (id: number, payload: EnterprisePayload) =>
   requestData<EnterpriseItem>(`/api/enterprises/${id}`, {
     method: 'PUT',
     body: JSON.stringify(payload),
   })
 
+/**
+ * 删除企业信息
+ * @param id - 企业ID
+ */
 export const deleteEnterprise = (id: number) =>
   requestData<null>(`/api/enterprises/${id}`, {
     method: 'DELETE',
