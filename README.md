@@ -158,7 +158,6 @@ app:
 
 - 后端：遵循 Spring Boot 最佳实践
 - 前端：Vue 3 Composition API + TypeScript
-- 命名：驼峰命名法
 - Git：提交前请确保代码可正常编译运行
 
 ### 权限说明
@@ -173,8 +172,8 @@ app:
 
 ## 许可证
 
-本项目仅供学习与交流使用。
+本项目由Ryan Wang编写
 
 ## 联系方式
 
-如有问题，请联系园区管理人员。
+如有部署问题，邮箱ryanwg06@gmail.com
