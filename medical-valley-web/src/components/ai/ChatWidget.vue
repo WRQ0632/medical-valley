@@ -7,19 +7,32 @@ import {
   Delete,
   Promotion,
   Service,
+  Tools,
   User,
   VideoPause,
 } from '@element-plus/icons-vue'
-import { streamChat, type AiScope } from '@/services/ai'
+import { ElMessage } from 'element-plus'
+import { streamChat, type AiScope, type RepairConfirmPayload } from '@/services/ai'
+import { getDictLabel } from '@/services/dict'
+import { submitSettlementRepair } from '@/services/settlement'
 
 const props = defineProps<{
   scope: AiScope
 }>()
 
+/** 报修确认卡片状态 */
+interface RepairCardState {
+  payload: RepairConfirmPayload                    // 卡片展示的报修信息
+  status: 'pending' | 'submitting' | 'submitted' | 'cancelled'  // 待确认 | 提交中 | 已提交 | 已取消
+  repairNo?: string                                // 提交成功后的工单号（接口返回时）
+  error?: string                                   // 提交失败原因（卡片保持可重试）
+}
+
 /** 聊天消息结构 */
 interface ChatMessage {
-  role: 'user' | 'assistant' | 'system'  // 用户 | AI | 系统提示（错误）
+  role: 'user' | 'assistant' | 'system' | 'repair-card'  // 用户 | AI | 系统提示（错误）| 报修确认卡片
   content: string
+  card?: RepairCardState
 }
 
 // Markdown 渲染器：html: false 防止 XSS（原始 HTML 一律转义），linkify 自动识别链接
@@ -37,6 +50,8 @@ const messages = ref<ChatMessage[]>([])
 const streaming = ref(false)
 const sessionId = ref<string | null>(null)
 const listRef = ref<HTMLElement | null>(null)
+// 本轮流式期间收到的待确认报修（confirm 可能与 delta 交错，先存起来，done 后再展示卡片）
+let pendingRepair: RepairConfirmPayload | null = null
 
 let abortController: AbortController | null = null
 
@@ -63,6 +78,7 @@ const send = () => {
     return
   }
   input.value = ''
+  pendingRepair = null
   messages.value.push({ role: 'user', content: text })
   // 占位一条 AI 消息，流式追加
   messages.value.push({ role: 'assistant', content: '' })
@@ -82,12 +98,28 @@ const send = () => {
       },
       onDone: (newSessionId) => {
         sessionId.value = newSessionId
+        // 流结束后才把本轮收到的报修确认卡片追加到消息列表
+        if (pendingRepair) {
+          messages.value.push({
+            role: 'repair-card',
+            content: '',
+            card: { payload: pendingRepair, status: 'pending' },
+          })
+          pendingRepair = null
+          void scrollToBottom()
+        }
       },
       onError: (message) => {
         // 服务端 error 事件：把占位 AI 气泡替换为系统提示气泡
         messages.value.pop()
         messages.value.push({ role: 'system', content: message })
         void scrollToBottom()
+      },
+      onConfirm: (action, payload) => {
+        // 报修确认卡片仅企业端展示；park 端收到 confirm 直接忽略
+        if (props.scope === 'settlement' && action === 'repair:create') {
+          pendingRepair = payload
+        }
       },
     },
     props.scope,
@@ -110,6 +142,8 @@ const send = () => {
     .finally(() => {
       streaming.value = false
       abortController = null
+      // 中途停止/异常时未展示的待确认报修直接丢弃，避免带入下一轮
+      pendingRepair = null
       void scrollToBottom()
     })
 }
@@ -130,9 +164,51 @@ const stopStreaming = () => {
 /** 开启新对话：清空消息与会话上下文 */
 const resetChat = () => {
   abortController?.abort()
+  pendingRepair = null
   messages.value = []
   sessionId.value = null
   input.value = ''
+}
+
+/** 报修类型 code 转中文标签（字典 repair_type） */
+const repairTypeLabel = (code: string) => getDictLabel('repair_type', code)
+
+/** 确认提交报修（走现有企业端报修接口；失败保持 pending 可重试） */
+const confirmRepair = async (card: RepairCardState) => {
+  if (card.status !== 'pending') {
+    return
+  }
+  card.status = 'submitting'
+  card.error = undefined
+  try {
+    const item = await submitSettlementRepair({
+      repairType: card.payload.repairType,
+      content: card.payload.content,
+      reporter: card.payload.reporter,
+      phone: card.payload.phone,
+    })
+    card.status = 'submitted'
+    card.repairNo = item.repairNo
+    messages.value.push({
+      role: 'system',
+      content: item.repairNo ? `报修已提交，工单号 ${item.repairNo}` : '报修已提交',
+    })
+  } catch (error) {
+    console.error(error)
+    card.status = 'pending'
+    card.error = error instanceof Error ? error.message : '提交失败，请重试'
+    ElMessage({ message: card.error, type: 'error', plain: true })
+  } finally {
+    void scrollToBottom()
+  }
+}
+
+/** 取消报修（卡片一次性，取消后按钮禁用） */
+const cancelRepair = (card: RepairCardState) => {
+  if (card.status !== 'pending') {
+    return
+  }
+  card.status = 'cancelled'
 }
 </script>
 
@@ -188,6 +264,64 @@ const resetChat = () => {
           >
             <template v-if="message.role === 'system'">
               <div class="chat-message__system">{{ message.content }}</div>
+            </template>
+            <!-- 报修确认卡片（仅企业端） -->
+            <template v-else-if="message.role === 'repair-card' && message.card">
+              <div class="repair-card" :class="`repair-card--${message.card.status}`">
+                <div class="repair-card__header">
+                  <span class="repair-card__icon">
+                    <el-icon :size="14"><Tools /></el-icon>
+                  </span>
+                  <strong>报修确认</strong>
+                  <span v-if="message.card.status === 'submitted'" class="repair-card__badge repair-card__badge--submitted">
+                    已提交{{ message.card.repairNo ? `，工单号 ${message.card.repairNo}` : '' }}
+                  </span>
+                  <span v-else-if="message.card.status === 'cancelled'" class="repair-card__badge repair-card__badge--cancelled">
+                    已取消
+                  </span>
+                </div>
+                <dl class="repair-card__body">
+                  <div class="repair-card__row">
+                    <dt>类型</dt>
+                    <dd>{{ repairTypeLabel(message.card.payload.repairType) }}</dd>
+                  </div>
+                  <div class="repair-card__row">
+                    <dt>内容</dt>
+                    <dd>{{ message.card.payload.content }}</dd>
+                  </div>
+                  <div v-if="message.card.payload.location" class="repair-card__row">
+                    <dt>位置</dt>
+                    <dd>{{ message.card.payload.location }}</dd>
+                  </div>
+                  <div class="repair-card__row">
+                    <dt>联系人</dt>
+                    <dd>{{ message.card.payload.reporter }}</dd>
+                  </div>
+                  <div class="repair-card__row">
+                    <dt>电话</dt>
+                    <dd>{{ message.card.payload.phone }}</dd>
+                  </div>
+                </dl>
+                <p v-if="message.card.error" class="repair-card__error">{{ message.card.error }}</p>
+                <div v-if="message.card.status === 'pending' || message.card.status === 'submitting'" class="repair-card__actions">
+                  <button
+                    type="button"
+                    class="repair-card__btn repair-card__btn--primary"
+                    :disabled="message.card.status === 'submitting'"
+                    @click="confirmRepair(message.card!)"
+                  >
+                    {{ message.card.status === 'submitting' ? '提交中...' : '确认提交' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="repair-card__btn"
+                    :disabled="message.card.status === 'submitting'"
+                    @click="cancelRepair(message.card!)"
+                  >
+                    取消
+                  </button>
+                </div>
+              </div>
             </template>
             <template v-else>
               <span class="chat-message__avatar">
@@ -477,6 +611,144 @@ const resetChat = () => {
   color: var(--warning);
   background: var(--warning-bg);
   text-align: center;
+}
+
+/* 报修确认卡片 */
+.chat-message--repair-card {
+  display: block;
+}
+
+.repair-card {
+  width: 88%;
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
+  overflow: hidden;
+  transition: opacity 0.2s var(--ease-out);
+}
+
+.repair-card--cancelled {
+  opacity: 0.55;
+}
+
+.repair-card__header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.repair-card__header strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  flex: 1;
+}
+
+.repair-card__icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--warning-bg);
+  color: var(--warning);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.repair-card__badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+
+.repair-card__badge--submitted {
+  color: var(--success);
+  background: var(--success-bg);
+}
+
+.repair-card__badge--cancelled {
+  color: var(--text-muted);
+  background: var(--bg-secondary);
+}
+
+.repair-card__body {
+  margin: 0;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.repair-card__row {
+  display: flex;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.repair-card__row dt {
+  width: 40px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.repair-card__row dd {
+  margin: 0;
+  color: var(--text-primary);
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.repair-card__error {
+  margin: 0;
+  padding: 0 12px 6px;
+  font-size: 11px;
+  color: var(--danger);
+}
+
+.repair-card__actions {
+  display: flex;
+  gap: 8px;
+  padding: 4px 12px 11px;
+}
+
+.repair-card__btn {
+  flex: 1;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out);
+}
+
+.repair-card__btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.repair-card__btn--primary {
+  border: none;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+  color: #fff;
+}
+
+.repair-card__btn--primary:hover:not(:disabled) {
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.3);
+}
+
+.repair-card__btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* 打字机光标 */

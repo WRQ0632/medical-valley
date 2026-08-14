@@ -227,6 +227,13 @@
 | 流式正文 | `{"type":"delta","content":"文本片段"}` | 逐段/逐字推送 |
 | 结束 | `{"type":"done","sessionId":"..."}` | sessionId 供后续多轮关联 |
 | 失败 | `{"type":"error","message":"..."}` | 含「未配置模型，请先在 AI 设置中配置」等降级提示 |
+| 确认卡片 | `{"type":"confirm","action":"repair:create","payload":{...}}` | 对话式报修：AI 起草的待确认表单（仅企业端；工具执行时立即发射，前端在流结束后展示确认卡片） |
+
+`confirm` 事件说明（第 2 步对话式报修）：
+
+- `payload` 字段与企业端报修提交接口 `POST /api/settlement/repairs/submit` 请求体对齐：`{repairType, content, reporter, phone}`（`repairType` 为字典 `repair_type` 的 code：water/ac/fire/access）；另可能带展示用附加字段 `location`（submit 接口不消费）。
+- 后端只起草不写库；用户在前端确认后，由前端调现有 `POST /api/settlement/repairs/submit` 完成提交。
+- 字段缺失或类型不支持时工具不会生成 confirm，而是让模型向用户追问。
 
 降级行为：未启用模型配置时返回 error 事件；`app.ai.mock=true`（或环境变量 `APP_AI_MOCK=true`）时无论有无配置都返回逐字 mock 流式回复，供无模型 Key 环境联调前端。每轮对话的 user 消息与 assistant 全文落库 `mv_ai_chat_record`。
 

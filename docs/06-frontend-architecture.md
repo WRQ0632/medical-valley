@@ -106,7 +106,7 @@
 | `admin.ts` | `getAdminList`、增删改 → `/api/admins` |
 | `dict.ts` | `getAllDicts` / `getDictsByType` → `/api/dicts*`；`loadAllDicts`（模块级 `dictCache` 缓存）、`getDictLabel` / `getDictOptions`（同步读缓存） |
 | `settlement.ts` | 企业端全部接口：`settlementLogin` / `settlementRegister` / `getSettlementApplyList` / `submitSettlementApply` / `getSettlementContractList` / `getSettlementRepairList` / `submitSettlementRepair` / `getSettlementFeedbackList` / `submitSettlementFeedback` / `getSettlementProfile` / `updateSettlementProfile` / `changeSettlementPassword` / `getSettlementNoticeList` |
-| `ai.ts` | 模型配置 CRUD + 启停 + 连通性测试 → `/api/ai/config*`（仅 super，enable/disable 为 POST）；`streamChat(message, sessionId, callbacks, scope, signal)` → `POST /api/ai/chat`（park）/ `POST /api/settlement/ai/chat`（settlement），fetch + ReadableStream 自解析 SSE（不用 EventSource，因需 `Authorization` 头），处理 data 粘包/跨 chunk 半行/心跳注释行，回调 `onDelta`/`onDone`/`onError`，支持 `AbortSignal` 中途停止 |
+| `ai.ts` | 模型配置 CRUD + 启停 + 连通性测试 → `/api/ai/config*`（仅 super，enable/disable 为 POST）；`streamChat(message, sessionId, callbacks, scope, signal)` → `POST /api/ai/chat`（park）/ `POST /api/settlement/ai/chat`（settlement），fetch + ReadableStream 自解析 SSE（不用 EventSource，因需 `Authorization` 头），处理 data 粘包/跨 chunk 半行/心跳注释行，回调 `onDelta`/`onDone`/`onError`/`onConfirm`（confirm 事件带 `action` + `payload`，如 `repair:create` 报修起草），支持 `AbortSignal` 中途停止 |
 
 业务实体类型（`EnterpriseItem`、`SpaceItem`、`ContractItem` 等）就近定义在各 service 文件内并导出。
 
@@ -129,7 +129,7 @@
 
 ### `src/components/ai/`
 
-- `ChatWidget.vue`：AI 助手悬浮聊天窗（两套布局各挂一个，`scope` prop 区分 park/settlement）。右下角圆形悬浮按钮展开 380×520 对话面板；消息气泡（用户右/AI 左），AI 回复用 `markdown-it`（`html: false` 防 XSS）渲染；SSE 流式追加（打字机光标 + 自动滚底）、Enter 发送 / Shift+Enter 换行、发送中可 `AbortController` 停止、`sessionId` 组件内保存实现多轮上下文、「新对话」清空；样式全部走主题 CSS 变量。
+- `ChatWidget.vue`：AI 助手悬浮聊天窗（两套布局各挂一个，`scope` prop 区分 park/settlement）。右下角圆形悬浮按钮展开 380×520 对话面板；消息气泡（用户右/AI 左），AI 回复用 `markdown-it`（`html: false` 防 XSS）渲染；SSE 流式追加（打字机光标 + 自动滚底）、Enter 发送 / Shift+Enter 换行、发送中可 `AbortController` 停止、`sessionId` 组件内保存实现多轮上下文、「新对话」清空；样式全部走主题 CSS 变量。**报修确认卡片**（仅 settlement 端）：收到 `confirm` 事件（`repair:create`）先暂存，流结束（done）后追加卡片展示类型（`getDictLabel('repair_type', code)` 转中文）/内容/位置/联系人/电话；「确认提交」走 `submitSettlementRepair`（成功后卡片显示工单号并追加 system 消息，失败保持可重试），「取消」置灰，两操作均为一次性。
 
 ### `src/composables/`
 

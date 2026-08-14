@@ -131,12 +131,25 @@ export const testAiConfig = (payload: ModelConfigTestPayload) =>
   })
 
 /**
+ * 报修确认卡片载荷（action = repair:create）
+ * 字段与 POST /api/settlement/repairs/submit 请求体对齐，location 为展示用附加字段（提交时不消费）
+ */
+export interface RepairConfirmPayload {
+  repairType: string          // 报修类型（字典 repair_type 的 code：water/ac/fire/access）
+  content: string             // 报修内容
+  reporter: string            // 报修人
+  phone: string               // 联系电话
+  location?: string           // 位置（展示用，可空）
+}
+
+/**
  * 流式聊天回调
  */
 export interface ChatStreamCallbacks {
   onDelta?: (content: string) => void    // 收到流式文本片段（追加渲染）
   onDone?: (sessionId: string) => void   // 流结束（保存 sessionId 供下一轮带上）
   onError?: (message: string) => void    // 服务端 error 事件（如未配置模型）
+  onConfirm?: (action: string, payload: RepairConfirmPayload) => void  // 待用户确认的动作（如 repair:create），可能在 delta 中间到达
 }
 
 /** 各端的聊天接口路径与令牌存储键名 */
@@ -234,7 +247,14 @@ export const streamChat = async (
   let pending = ''
 
   const dispatch = (data: string) => {
-    let event: { type?: string; content?: string; sessionId?: string; message?: string }
+    let event: {
+      type?: string
+      content?: string
+      sessionId?: string
+      message?: string
+      action?: string
+      payload?: RepairConfirmPayload
+    }
     try {
       event = JSON.parse(data)
     } catch {
@@ -247,6 +267,14 @@ export const streamChat = async (
       callbacks.onDone?.(event.sessionId)
     } else if (event.type === 'error') {
       callbacks.onError?.(event.message || '服务异常，请稍后重试')
+    } else if (
+      event.type === 'confirm'
+      && typeof event.action === 'string'
+      && event.payload
+      && typeof event.payload.repairType === 'string'
+      && typeof event.payload.content === 'string'
+    ) {
+      callbacks.onConfirm?.(event.action, event.payload)
     }
   }
 

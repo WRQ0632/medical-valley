@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medicalvalley.server.ai.config.AiChatModelFactory;
 import com.medicalvalley.server.ai.config.AiProperties;
 import com.medicalvalley.server.ai.modules.ChatRequest;
+import com.medicalvalley.server.ai.tool.RepairDraftHolder;
+import com.medicalvalley.server.ai.tool.RepairTools;
 import com.medicalvalley.server.ai.tool.SettlementTools;
 import com.medicalvalley.server.service.SettlementService;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
@@ -45,6 +47,15 @@ public class AiChatService {
 
     /** mock 模式逐字输出间隔（毫秒） */
     private static final long MOCK_DELTA_INTERVAL_MS = 20;
+
+    /** mock 模式识别报修诉求的关键词 */
+    private static final String[] MOCK_REPAIR_KEYWORDS = {"报修", "漏水", "坏了", "维修", "故障"};
+
+    /** mock 模式报修场景的回复文案 */
+    private static final String MOCK_REPAIR_REPLY =
+        "收到您的报修诉求（当前为演示模式，未连接真实大模型）。"
+        + "已根据您的描述生成待确认报修表单，请核对类型、内容、联系人与电话后确认提交。"
+        + "本条回复及表单为 mock 数据，仅用于前端联调。";
 
     private final AiProperties properties;
     private final AiChatModelFactory modelFactory;
@@ -126,7 +137,7 @@ public class AiChatService {
         ContentRetriever retriever = knowledgeService.retriever();
 
         TokenStream stream = "settlement".equals(userType)
-            ? buildSettlementStream(models, retriever, token, sessionId, request.message())
+            ? buildSettlementStream(models, retriever, token, sessionId, request.message(), sender)
             : buildParkStream(models, retriever, sessionId, request.message());
 
         StringBuilder partial = new StringBuilder();
@@ -169,7 +180,13 @@ public class AiChatService {
 
     private TokenStream buildSettlementStream(
             AiChatModelFactory.BuiltModels models, ContentRetriever retriever,
-            String token, String sessionId, String message) {
+            String token, String sessionId, String message, SseSender sender) {
+        // 报修起草工具：payload 写 holder 后立刻通过回调发射 confirm 事件；
+        // 回调执行在 LangChain4j 回调线程，SseSender 内部已做同步与断开保护
+        RepairTools repairTools = new RepairTools(
+            new RepairDraftHolder(),
+            payload -> sender.sendConfirm("repair:create", payload)
+        );
         AiServices<SettlementAssistant> builder = AiServices.builder(SettlementAssistant.class)
             .streamingChatModel(models.chatModel())
             .chatMemoryProvider(memoryId -> MessageWindowChatMemory.builder()
@@ -177,7 +194,7 @@ public class AiChatService {
                 .maxMessages(MEMORY_MAX_MESSAGES)
                 .chatMemoryStore(memoryStore)
                 .build())
-            .tools(new SettlementTools(settlementService, token));
+            .tools(new SettlementTools(settlementService, token), repairTools);
         if (retriever != null) {
             builder.contentRetriever(retriever);
         }
@@ -186,18 +203,25 @@ public class AiChatService {
 
     /**
      * mock 模式：逐字吐出固定文案，供无模型 Key 环境联调前端流式渲染。
+     * 企业端消息含报修关键词时，改用报修场景文案并额外发射 confirm 事件（演示 payload），
+     * 用于联调「AI 起草 → 人确认 → 走现有接口提交」全链路。
      */
     private void runMock(SseSender sender, String sessionId, String userType, String userName, String message) {
+        boolean repairScene = "settlement".equals(userType) && containsRepairKeyword(message);
+        String reply = repairScene ? MOCK_REPAIR_REPLY : MOCK_REPLY;
         mockExecutor.submit(() -> {
             chatRecordService.save(sessionId, userType, userName, "user", message);
             try {
-                for (int i = 0; i < MOCK_REPLY.length(); i++) {
-                    if (!sender.sendDelta(String.valueOf(MOCK_REPLY.charAt(i)))) {
+                for (int i = 0; i < reply.length(); i++) {
+                    if (!sender.sendDelta(String.valueOf(reply.charAt(i)))) {
                         return; // 客户端已断开
                     }
                     Thread.sleep(MOCK_DELTA_INTERVAL_MS);
                 }
-                chatRecordService.save(sessionId, userType, userName, "assistant", MOCK_REPLY);
+                if (repairScene) {
+                    sender.sendConfirm("repair:create", mockRepairPayload(message));
+                }
+                chatRecordService.save(sessionId, userType, userName, "assistant", reply);
                 sender.sendDone(sessionId);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -205,6 +229,32 @@ public class AiChatService {
                 sender.complete();
             }
         });
+    }
+
+    private static boolean containsRepairKeyword(String message) {
+        if (message == null) {
+            return false;
+        }
+        for (String keyword : MOCK_REPAIR_KEYWORDS) {
+            if (message.contains(keyword)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * mock 报修演示 payload：字段与 POST /api/settlement/repairs/submit 请求体对齐
+     * （location 为展示用附加字段）。
+     */
+    private static Map<String, Object> mockRepairPayload(String message) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("repairType", "ac");
+        payload.put("content", message);
+        payload.put("location", "三楼");
+        payload.put("reporter", "测试");
+        payload.put("phone", "13800000000");
+        return payload;
     }
 
     /**
@@ -241,6 +291,19 @@ public class AiChatService {
             event.put("type", "error");
             event.put("message", message);
             send(event);
+        }
+
+        /**
+         * 发射确认事件（如报修起草表单）。payload 与对应业务提交接口请求体对齐。
+         * @param action 动作标识（如 repair:create）
+         * @param payload 表单数据
+         */
+        boolean sendConfirm(String action, Map<String, Object> payload) {
+            Map<String, Object> event = new LinkedHashMap<>();
+            event.put("type", "confirm");
+            event.put("action", action);
+            event.put("payload", payload);
+            return send(event);
         }
 
         void complete() {

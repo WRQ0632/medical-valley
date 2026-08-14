@@ -1,6 +1,6 @@
 # 09 AI Agent 功能规划（讨论稿）
 
-> 本文档是 AI Agent 功能的讨论与规划汇总。状态：**第 1 步前后端已完成**（2026-08-14，后端 mock + 前端 build/lint/接口联调通过，待真实模型联调与 UI 人工点验），第 2~4 步仍在规划中。
+> 本文档是 AI Agent 功能的讨论与规划汇总。状态：**第 1 步前后端已完成、第 2 步前后端已完成**（2026-08-14，均经 mock 联调 + build/lint 验证，待真实模型联调与 UI 人工点验），第 3~4 步仍在规划中。
 
 ## 一、产品定位（大前提）
 
@@ -60,7 +60,7 @@
 | 步骤 | 内容 | 预估工期 | 状态 |
 |------|------|---------|------|
 | 1 | 模型配置底座 + 企业端智能客服 | 1~1.5 周（打通全链路） | **前后端已完成**（2026-08-14）。后端：`ai/` 包 + `mv_model_config` / `mv_ai_chat_record` 两表 + SSE 双端聊天接口 + RAG（公告 + ai-knowledge 文档）+ 企业端三个 @Tool；mock 验证通过，待真实模型联调。前端：`services/ai.ts`（配置 CRUD/启停/连通性测试 + fetch 流式解析 SSE，处理 data 粘包/跨 chunk 半行/心跳行，支持 AbortSignal 停止）、`components/ai/ChatWidget.vue`（双布局挂载的悬浮聊天窗，markdown-it `html:false` 渲染防 XSS，多轮 sessionId，Enter 发送/可中途停止/新对话）、`views/park/ai-setting`（super 专属模型设置页，路由 + 侧边栏菜单均已做 super 过滤）；build（vue-tsc）与 lint 0 错误，curl 联调双端 SSE、配置 CRUD、权限边界（park 角色 403、无 token 401）均通过；UI 未人工点验 |
-| 2 | 对话式报修 | 3~5 天 | 规划中 |
+| 2 | 对话式报修 | 3~5 天 | **前后端已完成**（2026-08-14）。后端：`RepairTools` 起草工具（不写库，字段缺失让模型追问、类型映射字典 `repair_type` code）+ SSE `confirm` 事件（`action=repair:create`，payload 对齐 `/api/settlement/repairs/submit` 请求体，工具执行时立即发射）+ mock 报修场景（关键词触发演示 confirm）；mock 验证通过（企业端有 confirm、管理端无），待真实模型联调。前端：`streamChat` 增加 `onConfirm` 回调；ChatWidget 企业端渲染报修确认卡片（类型 `getDictLabel('repair_type', code)` 转中文，展示内容/位置/联系人/电话），confirm 先暂存、done 后再展示（兼容真实模型下与 delta 交错），「确认提交」走 `submitSettlementRepair`（成功显示工单号 + 追加 system 消息，失败保持可重试），「取消」置灰，卡片状态一次性；park 端忽略 confirm。build（vue-tsc）/lint 0 错误，curl 验证 mock confirm 事件格式与时序（delta 结束后、done 之前）及提交接口返回 `repairNo`；UI 未人工点验 |
 | 3 | 管理端自然语言查数 | 1 周（工具函数定义是细活） | 规划中 |
 | 4 | 工单闭环 Agent | 1~1.5 周（含定时任务） | 规划中 |
 
