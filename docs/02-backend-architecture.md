@@ -34,7 +34,6 @@
 ├── common/        # ApiResponse、PageResponse、GlobalExceptionHandler、OperationLogAspect
 ├── config/        # WebConfig（CORS + 拦截器注册）、AppCorsProperties、AppJobsProperties
 ├── controller/    # 20 个 REST 控制器（公共 3 + 管理端 10 + 企业端 7）
-├── data/          # ParkDataStore（硬编码演示数据，未被业务链路引用，遗留代码）
 ├── job/           # StatusScheduler（合同到期 / 工单超时状态自动流转定时任务）
 ├── mapper/        # ParkQueryMapper（业务查询，约 1700 行纯注解 SQL）、SessionMapper（会话持久化）、
 │                  #   StatusJobMapper（定时任务状态流转）
@@ -43,7 +42,7 @@
 │                  #   enterprise / feedback / notice / parking / repair / settlement / space
 ├── security/      # AuthInterceptor、PasswordHasher、PermissionAspect、
 │                  # RequirePermission、UserContext
-└── service/       # 14 个 Service（含遗留的 ParkQueryService，见 08 文档）+ session/（SessionService、
+└── service/       # 13 个 Service + session/（SessionService、
                    #   DbSessionService（@Primary，MySQL 持久化）、InMemorySessionService（内存回退））
 ```
 
@@ -69,7 +68,7 @@
 - 全库唯一的联表查询：`listSettlementApplies` —— `mv_apply_record a INNER JOIN mv_enterprise_user u ON u.enterprise_name = a.enterprise_name WHERE u.id = #{userId}`（按企业名弱关联）。
 - **ID 生成**：不使用自增主键，通过 `mv_id_generator` 发号器表取号（`INSERT ... ON DUPLICATE KEY UPDATE value = LAST_INSERT_ID(value + 1)` + `SELECT LAST_INSERT_ID()`），行锁 + 连接级 `LAST_INSERT_ID()` 保证并发安全；业务编号（`SQ`/`BX`/`FB` 等）在 Service 层基于取到的 ID 拼接。
 - 查询中用 `DATE_FORMAT(...,'%Y-%m-%d')` 直接输出字符串日期，与 record 的 String 字段对应；大量使用 `IFNULL(...,'-')` 做空值兜底。
-- 仪表盘统计：十余条 COUNT 聚合 + 2 条 `GROUP BY DATE_FORMAT(date,'%Y-%m')` 的月度趋势查询。
+- 仪表盘统计：十余条 COUNT 聚合 + 2 条 `GROUP BY DATE_FORMAT(date,'%Y-%m')` 的月度趋势查询；另有领域统计查询——合同金额月度汇总（`listContractAmountByMonth`）、反馈分类型平均处理时长（`listAvgProcessTimeByType` / `avgFeedbackProcessTime`）、报修状态计数与处理中平均进度（`countRepairsByStatus` / `avgProcessingRepairProgress`）。
 
 ## 核心业务流（service/）
 

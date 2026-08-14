@@ -2,9 +2,15 @@ package com.medicalvalley.server.service;
 
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
+import com.medicalvalley.server.modules.contract.ContractAmountTrendResponse;
 import com.medicalvalley.server.modules.contract.ContractItem;
+import com.medicalvalley.server.modules.contract.ContractMonthlyAmount;
 import com.medicalvalley.server.modules.contract.ContractUpsertRequest;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -100,6 +106,28 @@ public class ContractService {
             throw new IllegalArgumentException("合同不存在");
         }
         parkQueryMapper.deleteContract(id);
+    }
+
+    /**
+     * 获取近12个月的合同金额月度趋势
+     * 无合同签订的月份补零，保证返回完整的12个月序列
+     *
+     * @return 合同金额月度趋势数据（金额单位：元）
+     */
+    public ContractAmountTrendResponse getAmountTrend() {
+        Map<String, Long> amountByMonth = new HashMap<>();
+        for (ContractMonthlyAmount row : parkQueryMapper.listContractAmountByMonth()) {
+            amountByMonth.put(row.month(), row.amount());
+        }
+        List<String> months = new ArrayList<>();
+        List<Long> amounts = new ArrayList<>();
+        YearMonth current = YearMonth.now();
+        for (int i = 11; i >= 0; i--) {
+            String month = current.minusMonths(i).toString();
+            months.add(month);
+            amounts.add(amountByMonth.getOrDefault(month, 0L));
+        }
+        return new ContractAmountTrendResponse(months, amounts);
     }
 
     /**

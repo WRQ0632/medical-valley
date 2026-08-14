@@ -4,11 +4,14 @@ import com.medicalvalley.server.modules.admin.AdminItem;
 import com.medicalvalley.server.modules.apply.ApplyItem;
 import com.medicalvalley.server.modules.auth.AdminAuthRecord;
 import com.medicalvalley.server.modules.contract.ContractItem;
+import com.medicalvalley.server.modules.contract.ContractMonthlyAmount;
 import com.medicalvalley.server.modules.enterprise.EnterpriseItem;
 import com.medicalvalley.server.modules.feedback.FeedbackItem;
+import com.medicalvalley.server.modules.feedback.FeedbackTypeProcessTime;
 import com.medicalvalley.server.modules.notice.NoticeItem;
 import com.medicalvalley.server.modules.parking.ParkingSpaceItem;
 import com.medicalvalley.server.modules.repair.RepairItem;
+import com.medicalvalley.server.modules.repair.RepairStatusCount;
 import com.medicalvalley.server.modules.settlement.EnterpriseUserItem;
 import com.medicalvalley.server.modules.space.SpaceItem;
 import java.util.List;
@@ -340,6 +343,22 @@ public interface ParkQueryMapper {
      */
     @Delete("DELETE FROM mv_contract WHERE id = #{id}")
     int deleteContract(@Param("id") long id);
+
+    /**
+     * 查询近12个月的合同金额月度汇总。
+     * 仅返回有合同签订的月份，无数据月份由服务层补零。
+     * @return 每月合同金额合计列表（按月份升序）
+     */
+    @Select("""
+        SELECT
+          DATE_FORMAT(signing_date, '%Y-%m') AS month,
+          SUM(amount) AS amount
+        FROM mv_contract
+        WHERE signing_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 11 MONTH), '%Y-%m-01')
+        GROUP BY DATE_FORMAT(signing_date, '%Y-%m')
+        ORDER BY month
+        """)
+    List<ContractMonthlyAmount> listContractAmountByMonth();
 
     // ==================== 申请管理相关 ====================
 
@@ -1068,6 +1087,26 @@ public interface ParkQueryMapper {
     @Delete("DELETE FROM mv_repair_order WHERE id = #{id}")
     int deleteRepair(@Param("id") long id);
 
+    /**
+     * 按状态统计维修工单数量。
+     * @return 各状态工单数量列表
+     */
+    @Select("""
+        SELECT
+          status,
+          COUNT(*) AS count
+        FROM mv_repair_order
+        GROUP BY status
+        """)
+    List<RepairStatusCount> countRepairsByStatus();
+
+    /**
+     * 统计处理中维修工单的平均进度。
+     * @return 平均进度（0-100），无处理中工单时返回 null
+     */
+    @Select("SELECT AVG(progress) FROM mv_repair_order WHERE status = 'processing'")
+    Double avgProcessingRepairProgress();
+
     // ==================== 公告管理相关 ====================
 
     /**
@@ -1422,6 +1461,30 @@ public interface ParkQueryMapper {
      */
     @Delete("DELETE FROM mv_feedback WHERE id = #{id}")
     int deleteFeedback(@Param("id") String id);
+
+    /**
+     * 按反馈类型统计平均处理时长。
+     * 仅统计已填写处理时长（process_time > 0）的反馈。
+     * @return 各类型平均处理时长列表（单位：小时）
+     */
+    @Select("""
+        SELECT
+          feedback_type AS type,
+          AVG(process_time) AS avgProcessTime
+        FROM mv_feedback
+        WHERE process_time IS NOT NULL AND process_time > 0
+        GROUP BY feedback_type
+        ORDER BY feedback_type
+        """)
+    List<FeedbackTypeProcessTime> listAvgProcessTimeByType();
+
+    /**
+     * 统计全部反馈的平均处理时长。
+     * 仅统计已填写处理时长（process_time > 0）的反馈。
+     * @return 平均处理时长（小时），无数据时返回 null
+     */
+    @Select("SELECT AVG(process_time) FROM mv_feedback WHERE process_time IS NOT NULL AND process_time > 0")
+    Double avgFeedbackProcessTime();
 
     // ==================== 企业入驻用户相关 ====================
 

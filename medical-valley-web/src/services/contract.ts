@@ -90,3 +90,18 @@ export const deleteContract = (id: number) =>
   requestData<null>(`/api/contracts/${id}`, {
     method: 'DELETE',
   })
+
+/**
+ * 合同金额月度趋势数据
+ */
+export interface ContractAmountTrend {
+  months: string[]                           // 月份列表（yyyy-MM，近12个月）
+  amounts: number[]                          // 对应月份合同金额合计（元）
+}
+
+/**
+ * 获取合同金额月度趋势
+ * @returns 近12个月合同金额趋势数据
+ */
+export const getContractAmountTrend = () =>
+  requestData<ContractAmountTrend>('/api/contracts/amount-trend')

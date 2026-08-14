@@ -3,6 +3,7 @@ package com.medicalvalley.server.service;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.feedback.FeedbackItem;
+import com.medicalvalley.server.modules.feedback.FeedbackProcessTimeStatsResponse;
 import com.medicalvalley.server.modules.feedback.FeedbackUpsertRequest;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -94,6 +95,20 @@ public class FeedbackService {
             throw new IllegalArgumentException("反馈记录不存在");
         }
         parkQueryMapper.deleteFeedback(id);
+    }
+
+    /**
+     * 获取反馈处理时效统计
+     * 包含全部反馈的平均处理时长及按类型分组的平均处理时长
+     *
+     * @return 反馈处理时效统计数据（单位：小时）
+     */
+    public FeedbackProcessTimeStatsResponse getProcessTimeStats() {
+        Double average = parkQueryMapper.avgFeedbackProcessTime();
+        return new FeedbackProcessTimeStatsResponse(
+            average == null ? 0 : average,
+            parkQueryMapper.listAvgProcessTimeByType()
+        );
     }
 
     /**

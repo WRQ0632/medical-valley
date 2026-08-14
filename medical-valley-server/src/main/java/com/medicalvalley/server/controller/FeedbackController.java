@@ -3,6 +3,7 @@ package com.medicalvalley.server.controller;
 import com.medicalvalley.server.common.ApiResponse;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.modules.feedback.FeedbackItem;
+import com.medicalvalley.server.modules.feedback.FeedbackProcessTimeStatsResponse;
 import com.medicalvalley.server.modules.feedback.FeedbackUpsertRequest;
 import com.medicalvalley.server.security.RequirePermission;
 import com.medicalvalley.server.service.FeedbackService;
@@ -50,6 +51,18 @@ public class FeedbackController {
         @RequestParam(required = false) String type
     ) {
         return ApiResponse.success(feedbackService.listFeedbacks(keyword, status, type));
+    }
+
+    /**
+     * 获取反馈处理时效统计
+     * 返回全部反馈的平均处理时长及按类型分组的平均处理时长（单位：小时）
+     *
+     * @return ApiResponse 包含反馈处理时效统计数据
+     */
+    @GetMapping("/stats/process-time")
+    @RequirePermission("feedback:view")
+    public ApiResponse<FeedbackProcessTimeStatsResponse> processTimeStats() {
+        return ApiResponse.success(feedbackService.getProcessTimeStats());
     }
 
     /**

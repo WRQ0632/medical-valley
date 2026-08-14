@@ -14,6 +14,7 @@ import { ref, computed, onMounted, onUnmounted, inject } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import { getNoticeList, type NoticeItem } from '@/services/notice'
 
 defineProps<{
   title: string
@@ -53,11 +54,45 @@ const closeDropdowns = () => {
   quickOpen.value = false
 }
 
-const notices = ref([
-  { id: 1, type: 'warning', title: '即将到期合同', desc: '4份合同将在3天内到期', time: '10分钟前', read: false },
-  { id: 2, type: 'info', title: '新企业入驻申请', desc: '收到6份新的入驻申请', time: '30分钟前', read: false },
-  { id: 3, type: 'danger', title: '超时未处理报修', desc: '3项报修超过24小时', time: '1小时前', read: true },
-])
+// 通知面板条目结构
+interface HeaderNotice {
+  id: number
+  type: 'info' | 'warning' | 'danger'
+  title: string
+  desc: string
+  time: string
+  read: boolean
+}
+
+// 公告类型到通知点颜色的映射
+const NOTICE_TYPE_DOT: Record<NoticeItem['type'], HeaderNotice['type']> = {
+  park: 'info',
+  activity: 'warning',
+  system: 'danger',
+  tips: 'info',
+}
+
+const notices = ref<HeaderNotice[]>([])
+
+// 加载通知：优先取近一周已发布公告，为空时取最新几条已发布公告
+const loadNotices = async () => {
+  try {
+    let data = await getNoticeList('week')
+    if (data.records.length === 0) {
+      data = await getNoticeList()
+    }
+    notices.value = data.records.slice(0, 5).map((item) => ({
+      id: item.id,
+      type: NOTICE_TYPE_DOT[item.type] ?? 'info',
+      title: item.title,
+      desc: item.content,
+      time: item.publishTime || item.publishDate,
+      read: false,
+    }))
+  } catch (error) {
+    console.error(error)
+  }
+}
 
 const unreadCount = computed(() => notices.value.filter((n) => !n.read).length)
 
@@ -105,6 +140,7 @@ const handleDocumentClick = (e: MouseEvent) => {
 
 onMounted(() => {
   document.addEventListener('click', handleDocumentClick)
+  void loadNotices()
 })
 
 onUnmounted(() => {
@@ -185,6 +221,7 @@ onUnmounted(() => {
                   <time>{{ notice.time }}</time>
                 </div>
               </div>
+              <div v-if="notices.length === 0" class="notice-panel__empty">暂无通知</div>
             </div>
             <div class="notice-panel__footer">
               <button type="button">查看全部通知</button>
@@ -478,6 +515,13 @@ onUnmounted(() => {
   overflow-y: auto;
 }
 
+.notice-panel__empty {
+  padding: 24px 14px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 .notice-panel__item {
   display: flex;
   align-items: flex-start;
@@ -529,6 +573,10 @@ onUnmounted(() => {
   margin-top: 2px;
   font-size: 11px;
   color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .notice-panel__content time {

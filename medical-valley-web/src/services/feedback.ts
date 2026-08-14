@@ -14,7 +14,7 @@ export interface FeedbackItem {
   content: string                           // 反馈内容
   submitTime: string                        // 提交时间
   status: 'pending' | 'processing' | 'replied' | 'closed'  // 处理状态：待处理 | 处理中 | 已回复 | 已关闭
-  processTime?: number                      // 处理时长（分钟）
+  processTime?: number                      // 处理时长（小时）
 }
 
 /** 反馈分页响应结构 */
@@ -28,6 +28,29 @@ interface FeedbackPageResponse {
  * @returns 反馈分页数据
  */
 export const getFeedbackList = () => requestData<FeedbackPageResponse>('/api/feedbacks')
+
+/**
+ * 按反馈类型统计的平均处理时长
+ */
+export interface FeedbackTypeProcessTime {
+  type: string                              // 反馈类型
+  avgProcessTime: number                    // 平均处理时长（小时）
+}
+
+/**
+ * 反馈处理时效统计数据
+ */
+export interface FeedbackProcessTimeStats {
+  averageProcessTime: number                // 全部反馈平均处理时长（小时）
+  byType: FeedbackTypeProcessTime[]          // 按类型分组的平均处理时长
+}
+
+/**
+ * 获取反馈处理时效统计
+ * @returns 反馈处理时效统计数据
+ */
+export const getFeedbackProcessTimeStats = () =>
+  requestData<FeedbackProcessTimeStats>('/api/feedbacks/stats/process-time')
 
 /**
  * 反馈创建/更新请求载荷

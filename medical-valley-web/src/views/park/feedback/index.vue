@@ -20,7 +20,7 @@ import {
 import { StatCard, ChartCard } from '@/components/common'
 import { useEcharts } from '@/composables/useEcharts'
 import { usePermission } from '@/composables/usePermission'
-import { createFeedback, deleteFeedback, getFeedbackList, updateFeedback, type FeedbackItem } from '@/services/feedback'
+import { createFeedback, deleteFeedback, getFeedbackList, getFeedbackProcessTimeStats, updateFeedback, type FeedbackItem, type FeedbackProcessTimeStats } from '@/services/feedback'
 import { getDictLabel, getDictOptions } from '@/services/dict'
 
 const { isDark } = useEcharts()
@@ -60,13 +60,11 @@ const stats = computed(() => [
   { title: getDictLabel('feedback_status', 'closed'), value: feedbacks.value.filter(f => f.status === 'closed').length, suffix: '条', trend: 3, trendLabel: '较上周', gradient: 'purple' as const },
 ])
 
+// 处理时效统计数据（按反馈类型分组的平均处理时长，单位：小时）
+const processTimeStats = ref<FeedbackProcessTimeStats>({ averageProcessTime: 0, byType: [] })
+
 // 平均处理时间
-const avgProcessTime = computed(() => {
-  const closedFeedbacks = feedbacks.value.filter(f => f.processTime && f.processTime > 0)
-  if (closedFeedbacks.length === 0) return 0
-  const total = closedFeedbacks.reduce((sum, f) => sum + (f.processTime || 0), 0)
-  return Math.round(total / closedFeedbacks.length)
-})
+const avgProcessTime = computed(() => Math.round(processTimeStats.value.averageProcessTime))
 
 // 品牌色常量
 const BRAND_COLORS = {
@@ -137,13 +135,14 @@ const feedbackTypePieOption = computed(() => {
   }
 })
 
-// 处理时效统计（柱状图）
+// 处理时效统计（柱状图，按反馈类型分组的平均处理时长）
 const processTimeBarOption = computed(() => ({
   backgroundColor: 'transparent',
   tooltip: {
     trigger: 'axis',
     ...tooltipStyle.value,
-    axisPointer: { type: 'shadow' }
+    axisPointer: { type: 'shadow' },
+    formatter: '{b}: {c} 小时'
   },
   grid: {
     left: '3%',
@@ -154,7 +153,7 @@ const processTimeBarOption = computed(() => ({
   },
   xAxis: {
     type: 'category',
-    data: ['待处理', '处理中', '已回复', '已关闭'],
+    data: processTimeStats.value.byType.map(item => getDictLabel('feedback_type', item.type)),
     axisLine: { show: false },
     axisTick: { show: false },
     axisLabel: {
@@ -194,12 +193,7 @@ const processTimeBarOption = computed(() => ({
         ]
       }
     },
-    data: [
-      { value: 0, itemStyle: { color: 'var(--warning)' } },
-      { value: avgProcessTime.value * 0.6, itemStyle: { color: BRAND_COLORS.blue } },
-      { value: avgProcessTime.value * 0.9, itemStyle: { color: BRAND_COLORS.cyan } },
-      { value: avgProcessTime.value, itemStyle: { color: BRAND_COLORS.purple } },
-    ],
+    data: processTimeStats.value.byType.map(item => Math.round(item.avgProcessTime * 10) / 10),
   }],
 }))
 
@@ -240,6 +234,14 @@ const loadFeedbacks = async () => {
   } catch (error) {
     console.error(error)
     ElMessage({ message: '加载反馈数据失败', type: 'error', plain: true })
+  }
+}
+
+const loadProcessTimeStats = async () => {
+  try {
+    processTimeStats.value = await getFeedbackProcessTimeStats()
+  } catch (error) {
+    console.error(error)
   }
 }
 
@@ -298,6 +300,7 @@ const submitFeedback = async () => {
     }
     dialogVisible.value = false
     await loadFeedbacks()
+    void loadProcessTimeStats()
   } catch (error) {
     console.error(error)
     ElMessage({ message: error instanceof Error ? error.message : '反馈保存失败', type: 'error', plain: true })
@@ -335,6 +338,7 @@ const handleAction = async (action: string, row?: FeedbackItem) => {
       await deleteFeedback(row.id)
       ElMessage({ message: '反馈删除成功', type: 'success', plain: true })
       await loadFeedbacks()
+      void loadProcessTimeStats()
     } catch (error) {
       if (error === 'cancel' || error === 'close') {
         return
@@ -347,6 +351,7 @@ const handleAction = async (action: string, row?: FeedbackItem) => {
 
 onMounted(() => {
   void loadFeedbacks()
+  void loadProcessTimeStats()
 })
 </script>
 

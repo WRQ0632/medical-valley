@@ -123,7 +123,7 @@
 ### `src/components/layout/`
 
 - `ParkSidebar.vue`：管理端侧边栏，菜单按 `authStore.userInfo.role` 过滤（四组：总览/园区管理/运营服务/系统管理）
-- `ParkHeader.vue`：管理端头部（搜索、通知下拉【内容为硬编码 mock】、用户下拉、主题切换）
+- `ParkHeader.vue`：管理端头部（搜索、通知下拉【调 `/api/notices?range=week`，为空时回退最新 5 条已发布公告】、用户下拉、主题切换）
 
 ### `src/composables/`
 
@@ -138,7 +138,7 @@
 |------|------|----------|
 | `park/dashboard` | 场地使用趋势折线、企业入驻柱状、报修类型环形饼图、车位使用率仪表盘 | `/api/dashboard/chart-data` |
 | `park/enterprise` | 行业分布饼图、规模分布柱状图 | 列表数据前端聚合 |
-| `park/contract` | 合同金额月度趋势（**前端硬编码 mock**）、类型分布饼图 | 部分真实 |
-| `park/repair` | 类型分布饼图、处理时效柱状图（时效值硬编码） | 部分真实 |
-| `park/feedback` | 类型分布饼图、处理时效柱状图 | 列表数据前端聚合 |
+| `park/contract` | 合同金额月度趋势折线、类型分布饼图 | 趋势图 `/api/contracts/amount-trend`；饼图列表数据前端聚合 |
+| `park/repair` | 类型分布饼图、各状态工单数量柱状图（附处理中平均进度、完成率指标） | 饼图列表数据前端聚合；柱状图与指标 `/api/repairs/stats` |
+| `park/feedback` | 类型分布饼图、处理时效柱状图（按反馈类型分组的平均处理时长） | 饼图列表数据前端聚合；柱状图 `/api/feedbacks/stats/process-time` |
 | `park/admin` | 角色分布饼图、部门人员柱状图 | 列表数据前端聚合 |

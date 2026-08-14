@@ -19,8 +19,10 @@ import { useEcharts } from '@/composables/useEcharts'
 import {
   createContract,
   deleteContract,
+  getContractAmountTrend,
   getContractList,
   updateContract,
+  type ContractAmountTrend,
   type ContractItem,
   type ContractPayload,
 } from '@/services/contract'
@@ -112,9 +114,15 @@ const expiringWithin3Days = computed(() => {
   })
 })
 
-const monthlyTrendData = [120, 85, 156, 98, 142, 168, 95, 76, 189, 134, 112, 145]
-const monthlyTrendPeak = computed(() => Math.max(...monthlyTrendData))
-const monthlyTrendAverage = computed(() => Math.round(monthlyTrendData.reduce((sum, value) => sum + value, 0) / monthlyTrendData.length))
+// 合同金额月度趋势（接口返回单位为元，图表按万元展示）
+const monthlyTrend = ref<ContractAmountTrend>({ months: [], amounts: [] })
+const monthlyTrendData = computed(() => monthlyTrend.value.amounts.map(amount => Math.round(amount / 10000)))
+const monthlyTrendPeak = computed(() => (monthlyTrendData.value.length ? Math.max(...monthlyTrendData.value) : 0))
+const monthlyTrendAverage = computed(() => {
+  if (monthlyTrendData.value.length === 0) return 0
+  const total = monthlyTrendData.value.reduce((sum, value) => sum + value, 0)
+  return Math.round(total / monthlyTrendData.value.length)
+})
 
 const totalPages = computed(() => Math.max(1, Math.ceil(filteredContracts.value.length / pageSize)))
 
@@ -180,6 +188,14 @@ const loadEnterpriseOptions = async () => {
     if (!contractForm.enterpriseId && firstEnterprise) {
       contractForm.enterpriseId = firstEnterprise.id
     }
+  } catch (error) {
+    console.error(error)
+  }
+}
+
+const loadAmountTrend = async () => {
+  try {
+    monthlyTrend.value = await getContractAmountTrend()
   } catch (error) {
     console.error(error)
   }
@@ -328,14 +344,12 @@ const monthlyTrendOption = computed(() => ({
       fontSize: 10,
       margin: 12,
     },
-    data: ['2024-01', '2024-02', '2024-03', '2024-04', '2024-05', '2024-06', '2024-07', '2024-08', '2024-09', '2024-10', '2024-11', '2024-12'],
+    data: monthlyTrend.value.months,
   },
   yAxis: {
     ...getBaseAxis(),
     type: 'value',
     min: 0,
-    max: 210,
-    interval: 30,
     splitLine: {
       lineStyle: {
         color: isDark.value ? 'rgba(148, 163, 184, 0.14)' : 'rgba(148, 163, 184, 0.16)',
@@ -375,7 +389,7 @@ const monthlyTrendOption = computed(() => ({
         ],
       },
     },
-    data: monthlyTrendData,
+    data: monthlyTrendData.value,
   }],
 }))
 
@@ -420,6 +434,7 @@ onMounted(() => {
   resetContractForm()
   void loadEnterpriseOptions()
   void loadContracts()
+  void loadAmountTrend()
 })
 
 watch([searchQuery, statusFilter, typeFilter], () => {

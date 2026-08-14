@@ -6,10 +6,8 @@
 
 ### 遗留 / 冗余代码
 
-- `service/ParkQueryService.java`（约 950 行）：聚合式「上帝服务」，与按域拆分的独立 Service（`EnterpriseService`、`ApplyService` 等）功能大量重复。当前 Controller 实际注入的是拆分后的独立 Service，`ParkQueryService` 属于遗留代码；其 `getChartData` 内部还有基于 `Math.random()` 的模拟图表数据逻辑。
-- `data/ParkDataStore.java`：硬编码的演示数据（10 条企业/场地/申请等 mock 数据），未被任何业务链路引用。
-
-建议：确认无引用后清理上述两个类。
+- ~~`service/ParkQueryService.java`（约 950 行）：聚合式「上帝服务」，与按域拆分的独立 Service（`EnterpriseService`、`ApplyService` 等）功能大量重复。当前 Controller 实际注入的是拆分后的独立 Service，`ParkQueryService` 属于遗留代码；其 `getChartData` 内部还有基于 `Math.random()` 的模拟图表数据逻辑。~~ **已修复（2026-08-14）**：全库 grep 确认零引用（含测试与配置）后已删除；其中基于 `Math.random()` 的模拟图表逻辑随之一并移除，相关图表改由真实统计接口供数（见「硬编码 / Mock 数据」一节）。
+- ~~`data/ParkDataStore.java`：硬编码的演示数据（10 条企业/场地/申请等 mock 数据），未被任何业务链路引用。~~ **已修复（2026-08-14）**：全库 grep 确认零引用后已删除，`data/` 包随之移除。
 
 ### SQL 脚本与代码不一致
 
@@ -33,13 +31,13 @@
 
 ### 硬编码 / Mock 数据
 
-> **产品决策（2026-08-11）**：以下数据为演示用途有意保留，项目定位为准交付产品，暂不接真实接口，后续维护请勿当作 bug 清理。
+> ~~**产品决策（2026-08-11）**：以下数据为演示用途有意保留，项目定位为准交付产品，暂不接真实接口，后续维护请勿当作 bug 清理。~~ **该决策已于 2026-08-14 变更**：以下条目已全部接入真实接口，前端不再保留演示数据。
 
-- `park/contract` 的合同金额月度趋势图为前端硬编码数组；
-- `park/repair` 的处理时效值（响应 25 分钟、完成 4.5 小时）为硬编码；
-- `park/feedback` 处理时效柱状图数据为硬编码；
+- ~~`park/contract` 的合同金额月度趋势图为前端硬编码数组；~~ **已接入真实接口（2026-08-14）**：新增 `GET /api/contracts/amount-trend`（按签订月份 GROUP BY 汇总近 12 个月合同金额，无数据月份补零），图表 X 轴月份与金额均来自接口，前端按元→万元换算展示；
+- ~~`park/repair` 的处理时效值（响应 25 分钟、完成 4.5 小时）为硬编码；~~ **已接入真实接口（2026-08-14）**：`mv_repair_order` 无完成时间字段，无法计算真实完成时效，故该卡片改为「工单处理统计」——新增 `GET /api/repairs/stats`，展示处理中平均进度、工单完成率及各状态工单数量柱状图，均为真实聚合数据；
+- ~~`park/feedback` 处理时效柱状图数据为硬编码；~~ **已接入真实接口（2026-08-14）**：新增 `GET /api/feedbacks/stats/process-time`（基于 `mv_feedback.process_time` 按类型分组求平均处理时长），柱状图改为按反馈类型展示真实平均处理时长；
 - ~~企业端 `settlement/portal` 工作台的申请状态统计与公告列表为静态数据，未接接口；~~ **已接入真实接口（2026-08-11）**：申请状态统计改为按本企业申请列表聚合，最新公告调 `/api/settlement/notices/list`；
-- `ParkHeader.vue` 通知下拉内容为硬编码 mock。
+- ~~`ParkHeader.vue` 通知下拉内容为硬编码 mock。~~ **已接入真实接口（2026-08-14）**：改为调 `GET /api/notices?range=week`（近一周已发布公告），为空时回退取最新 5 条已发布公告；未读标记为前端本地状态（后端无已读记录），「全部已读」仅影响当前会话。
 
 ### 已封装未使用的组件
 

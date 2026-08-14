@@ -33,6 +33,24 @@ interface RepairPageResponse {
 export const getRepairList = () => requestData<RepairPageResponse>('/api/repairs')
 
 /**
+ * 报修工单统计数据
+ */
+export interface RepairStats {
+  pendingCount: number                     // 待处理工单数量
+  processingCount: number                   // 处理中工单数量
+  completedCount: number                    // 已完成工单数量
+  timeoutCount: number                      // 超时工单数量
+  avgProgress: number                       // 处理中工单平均进度（百分比）
+  completionRate: number                    // 工单完成率（百分比）
+}
+
+/**
+ * 获取报修工单统计
+ * @returns 各状态工单数量、处理中平均进度和完成率
+ */
+export const getRepairStats = () => requestData<RepairStats>('/api/repairs/stats')
+
+/**
  * 报修创建/更新请求载荷
  */
 export interface RepairPayload {

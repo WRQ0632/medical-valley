@@ -2,6 +2,7 @@ package com.medicalvalley.server.controller;
 
 import com.medicalvalley.server.common.ApiResponse;
 import com.medicalvalley.server.common.PageResponse;
+import com.medicalvalley.server.modules.contract.ContractAmountTrendResponse;
 import com.medicalvalley.server.modules.contract.ContractItem;
 import com.medicalvalley.server.modules.contract.ContractUpsertRequest;
 import com.medicalvalley.server.security.RequirePermission;
@@ -50,6 +51,18 @@ public class ContractController {
         @RequestParam(required = false) String type
     ) {
         return ApiResponse.success(contractService.listContracts(keyword, status, type));
+    }
+
+    /**
+     * 获取合同金额月度趋势
+     * 返回近12个月按签订月份分组的合同金额合计，无数据月份补零
+     *
+     * @return ApiResponse 包含合同金额月度趋势数据
+     */
+    @GetMapping("/amount-trend")
+    @RequirePermission("contract:view")
+    public ApiResponse<ContractAmountTrendResponse> amountTrend() {
+        return ApiResponse.success(contractService.getAmountTrend());
     }
 
     /**

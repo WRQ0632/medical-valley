@@ -17,7 +17,7 @@ import {
 
 import { useEcharts } from '@/composables/useEcharts'
 import { usePermission } from '@/composables/usePermission'
-import { createRepair, deleteRepair, getRepairList, updateRepair, type RepairItem, type RepairPayload } from '@/services/repair'
+import { createRepair, deleteRepair, getRepairList, getRepairStats, updateRepair, type RepairItem, type RepairPayload, type RepairStats } from '@/services/repair'
 import { getDictLabel, getDictOptions } from '@/services/dict'
 
 const { isDark } = useEcharts()
@@ -136,30 +136,42 @@ const pieOption = computed(() => ({
   }],
 }))
 
-// 处理时效数据
-const avgResponseTime = ref(25) // 平均响应时间（分钟）
-const avgCompleteTime = ref(4.5) // 平均完成时间（小时）
+// 工单统计数据（工单无完成时间字段，以平均进度和完成率作为真实指标）
+const repairStats = ref<RepairStats>({
+  pendingCount: 0,
+  processingCount: 0,
+  completedCount: 0,
+  timeoutCount: 0,
+  avgProgress: 0,
+  completionRate: 0,
+})
 
-// 时效统计配置
-const timeEfficiencyOption = computed(() => ({
+// 各状态工单数量柱状图配置
+const statusStatsOption = computed(() => ({
   backgroundColor: 'transparent',
   tooltip: {
     trigger: 'axis',
     backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
     borderColor: 'var(--border)',
     textStyle: { color: 'var(--text-primary)' },
-    formatter: '{b}: {c}{b}'
+    formatter: '{b}: {c} 单'
   },
   grid: { left: '3%', right: '4%', bottom: '3%', top: '15%', containLabel: true },
   xAxis: {
     type: 'category',
-    data: ['平均响应时间', '平均完成时间'],
+    data: [
+      getDictLabel('repair_status', 'pending'),
+      getDictLabel('repair_status', 'processing'),
+      getDictLabel('repair_status', 'completed'),
+      getDictLabel('repair_status', 'timeout'),
+    ],
     axisLine: { show: false },
     axisTick: { show: false },
     axisLabel: { color: 'var(--text-secondary)', fontSize: 11 },
   },
   yAxis: {
     type: 'value',
+    minInterval: 1,
     axisLine: { show: false },
     axisTick: { show: false },
     axisLabel: { color: 'var(--text-muted)', fontSize: 10 },
@@ -169,8 +181,10 @@ const timeEfficiencyOption = computed(() => ({
     {
       type: 'bar',
       data: [
-        { value: avgResponseTime.value, itemStyle: { color: BRAND_COLORS.blue, borderRadius: [4, 4, 0, 0] } },
-        { value: avgCompleteTime.value, itemStyle: { color: BRAND_COLORS.cyan, borderRadius: [4, 4, 0, 0] } },
+        { value: repairStats.value.pendingCount, itemStyle: { color: BRAND_COLORS.orange, borderRadius: [4, 4, 0, 0] } },
+        { value: repairStats.value.processingCount, itemStyle: { color: BRAND_COLORS.blue, borderRadius: [4, 4, 0, 0] } },
+        { value: repairStats.value.completedCount, itemStyle: { color: BRAND_COLORS.cyan, borderRadius: [4, 4, 0, 0] } },
+        { value: repairStats.value.timeoutCount, itemStyle: { color: BRAND_COLORS.red, borderRadius: [4, 4, 0, 0] } },
       ],
       barWidth: '40%',
       label: {
@@ -216,6 +230,14 @@ const loadRepairs = async () => {
   } catch (error) {
     console.error(error)
     ElMessage({ message: '加载报修数据失败', type: 'error', plain: true })
+  }
+}
+
+const loadRepairStats = async () => {
+  try {
+    repairStats.value = await getRepairStats()
+  } catch (error) {
+    console.error(error)
   }
 }
 
@@ -270,6 +292,7 @@ const submitRepair = async () => {
     }
     dialogVisible.value = false
     await loadRepairs()
+    void loadRepairStats()
   } catch (error) {
     ElMessage({ message: error instanceof Error ? error.message : '报修保存失败', type: 'error', plain: true })
   } finally {
@@ -301,6 +324,7 @@ const handleAction = async (action: string, row?: RepairItem) => {
       await deleteRepair(row.id)
       ElMessage({ message: '报修删除成功', type: 'success', plain: true })
       await loadRepairs()
+      void loadRepairStats()
     } catch (error) {
       if (error === 'cancel') return
       ElMessage({ message: error instanceof Error ? error.message : '报修删除失败', type: 'error', plain: true })
@@ -311,6 +335,7 @@ const handleAction = async (action: string, row?: RepairItem) => {
 onMounted(() => {
   resetRepairForm()
   void loadRepairs()
+  void loadRepairStats()
 })
 </script>
 
@@ -372,10 +397,10 @@ onMounted(() => {
           </div>
         </div>
 
-        <!-- 处理时效统计 -->
+        <!-- 工单处理统计 -->
         <div class="chart-card">
           <div class="chart-card__header">
-            <h3>处理时效统计</h3>
+            <h3>工单处理统计</h3>
           </div>
           <div class="chart-card__body">
             <div class="efficiency-stats">
@@ -384,8 +409,8 @@ onMounted(() => {
                   <el-icon :size="16"><Clock /></el-icon>
                 </div>
                 <div class="efficiency-item__info">
-                  <span class="efficiency-item__value">{{ avgResponseTime }}<small>分钟</small></span>
-                  <span class="efficiency-item__label">平均响应时间</span>
+                  <span class="efficiency-item__value">{{ repairStats.avgProgress }}<small>%</small></span>
+                  <span class="efficiency-item__label">处理中平均进度</span>
                 </div>
               </div>
               <div class="efficiency-item">
@@ -393,12 +418,12 @@ onMounted(() => {
                   <el-icon :size="16"><Check /></el-icon>
                 </div>
                 <div class="efficiency-item__info">
-                  <span class="efficiency-item__value">{{ avgCompleteTime }}<small>小时</small></span>
-                  <span class="efficiency-item__label">平均完成时间</span>
+                  <span class="efficiency-item__value">{{ repairStats.completionRate }}<small>%</small></span>
+                  <span class="efficiency-item__label">工单完成率</span>
                 </div>
               </div>
             </div>
-            <v-chart class="bar-chart" :option="timeEfficiencyOption" autoresize />
+            <v-chart class="bar-chart" :option="statusStatsOption" autoresize />
           </div>
         </div>
       </aside>

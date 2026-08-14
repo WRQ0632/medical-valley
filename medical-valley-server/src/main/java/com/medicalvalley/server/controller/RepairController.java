@@ -3,6 +3,7 @@ package com.medicalvalley.server.controller;
 import com.medicalvalley.server.common.ApiResponse;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.modules.repair.RepairItem;
+import com.medicalvalley.server.modules.repair.RepairStatsResponse;
 import com.medicalvalley.server.modules.repair.RepairUpsertRequest;
 import com.medicalvalley.server.security.RequirePermission;
 import com.medicalvalley.server.service.RepairService;
@@ -50,6 +51,19 @@ public class RepairController {
         @RequestParam(required = false) String type
     ) {
         return ApiResponse.success(repairService.listRepairs(keyword, status, type));
+    }
+
+    /**
+     * 获取报修工单统计
+     * 返回各状态工单数量、处理中平均进度和完成率
+     * （工单表无完成时间字段，不提供完成时效指标）
+     *
+     * @return ApiResponse 包含报修工单统计数据
+     */
+    @GetMapping("/stats")
+    @RequirePermission("repair:view")
+    public ApiResponse<RepairStatsResponse> stats() {
+        return ApiResponse.success(repairService.getRepairStats());
     }
 
     /**

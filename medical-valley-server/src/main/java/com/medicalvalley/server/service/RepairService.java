@@ -3,8 +3,12 @@ package com.medicalvalley.server.service;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.repair.RepairItem;
+import com.medicalvalley.server.modules.repair.RepairStatsResponse;
+import com.medicalvalley.server.modules.repair.RepairStatusCount;
 import com.medicalvalley.server.modules.repair.RepairUpsertRequest;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -98,6 +102,35 @@ public class RepairService {
             throw new IllegalArgumentException("报修记录不存在");
         }
         parkQueryMapper.deleteRepair(id);
+    }
+
+    /**
+     * 获取报修工单统计
+     * 工单表无完成时间字段，无法计算真实完成时效，
+     * 因此以各状态工单数量、处理中平均进度和完成率作为统计指标
+     *
+     * @return 报修工单统计数据
+     */
+    public RepairStatsResponse getRepairStats() {
+        Map<String, Long> countByStatus = new HashMap<>();
+        for (RepairStatusCount row : parkQueryMapper.countRepairsByStatus()) {
+            countByStatus.put(row.status(), row.count());
+        }
+        int pendingCount = countByStatus.getOrDefault("pending", 0L).intValue();
+        int processingCount = countByStatus.getOrDefault("processing", 0L).intValue();
+        int completedCount = countByStatus.getOrDefault("completed", 0L).intValue();
+        int timeoutCount = countByStatus.getOrDefault("timeout", 0L).intValue();
+        int totalCount = pendingCount + processingCount + completedCount + timeoutCount;
+        Double avgProgress = parkQueryMapper.avgProcessingRepairProgress();
+        int completionRate = totalCount == 0 ? 0 : Math.round(completedCount * 100.0f / totalCount);
+        return new RepairStatsResponse(
+            pendingCount,
+            processingCount,
+            completedCount,
+            timeoutCount,
+            avgProgress == null ? 0 : (int) Math.round(avgProgress),
+            completionRate
+        );
     }
 
     /**

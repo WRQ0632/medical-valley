@@ -68,6 +68,7 @@
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
 | GET | `/api/contracts?keyword&status&type` | 列表（按到期日升序） | `contract:view` |
+| GET | `/api/contracts/amount-trend` | 合同金额月度趋势（近 12 个月按签订月份汇总金额，无数据月份补零，返回 `{ months, amounts }`，单位元） | `contract:view` |
 | GET | `/api/contracts/{id}` | 详情 | `contract:view` |
 | POST | `/api/contracts` | 创建（校验编号唯一、企业存在） | `contract:create` |
 | PUT | `/api/contracts/{id}` | 更新 | `contract:update` |
@@ -88,6 +89,7 @@
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
 | GET | `/api/repairs?keyword&status&type` | 工单列表 | `repair:view` |
+| GET | `/api/repairs/stats` | 工单统计（各状态工单数、处理中平均进度、完成率；工单无完成时间字段，不提供完成时效） | `repair:view` |
 | GET | `/api/repairs/{id}` | 工单详情 | `repair:view` |
 | POST | `/api/repairs` | 创建（自动生成 `repairNo`） | `repair:create` |
 | PUT | `/api/repairs/{id}` | 更新（派单/进度/状态流转） | `repair:update` |
@@ -110,6 +112,7 @@
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
 | GET | `/api/feedbacks?keyword&status&type` | 列表 | `feedback:view` |
+| GET | `/api/feedbacks/stats/process-time` | 处理时效统计（全部平均处理时长 + 按类型分组平均处理时长，单位小时，返回 `{ averageProcessTime, byType }`） | `feedback:view` |
 | GET | `/api/feedbacks/{id}` | 详情 | `feedback:view` |
 | POST | `/api/feedbacks` | 创建（自动生成 FB 编号） | `feedback:create` |
 | PUT | `/api/feedbacks/{id}` | 更新（处理状态/时长） | `feedback:update` |
