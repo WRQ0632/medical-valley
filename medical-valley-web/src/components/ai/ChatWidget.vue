@@ -227,10 +227,11 @@ const cancelRepair = (card: RepairCardState) => {
 
 <template>
   <div ref="rootRef" class="chat-widget">
-    <!-- 悬浮按钮（过渡动画与面板呼应，避免关闭面板时按钮闪现） -->
-    <transition name="chat-fab">
+    <!-- 悬浮按钮与对话面板互斥切换：mode="out-in" 保证一者完全离场后另一者才入场，杜绝重叠闪烁 -->
+    <transition name="chat-toggle" mode="out-in">
       <button
         v-if="!open"
+        key="fab"
         type="button"
         class="chat-widget__fab"
         title="AI 助手"
@@ -238,11 +239,9 @@ const cancelRepair = (card: RepairCardState) => {
       >
         <el-icon :size="24"><ChatDotRound /></el-icon>
       </button>
-    </transition>
 
-    <!-- 对话面板 -->
-    <transition name="chat-panel">
-      <div v-if="open" class="chat-widget__panel">
+      <!-- 对话面板 -->
+      <div v-else key="panel" class="chat-widget__panel">
         <!-- 头部 -->
         <header class="chat-widget__header">
           <div class="chat-widget__title">
@@ -395,7 +394,6 @@ const cancelRepair = (card: RepairCardState) => {
     </transition>
   </div>
 </template>
-
 <style scoped>
 .chat-widget {
   position: fixed;
@@ -440,30 +438,18 @@ const cancelRepair = (card: RepairCardState) => {
   backdrop-filter: blur(8px);
 }
 
-.chat-panel-enter-active,
-.chat-panel-leave-active {
-  transition: all 0.25s var(--ease-out);
+.chat-toggle-enter-active {
+  transition: all 0.22s var(--ease-out);
 }
 
-.chat-panel-enter-from,
-.chat-panel-leave-to {
-  opacity: 0;
-  transform: translateY(12px) scale(0.97);
-}
-
-/* 悬浮按钮过渡：面板关闭（0.25s）后再淡入，避免关闭瞬间闪现 */
-.chat-fab-enter-active {
-  transition: all 0.2s var(--ease-out) 0.15s;
-}
-
-.chat-fab-leave-active {
+.chat-toggle-leave-active {
   transition: all 0.15s var(--ease-out);
 }
 
-.chat-fab-enter-from,
-.chat-fab-leave-to {
+.chat-toggle-enter-from,
+.chat-toggle-leave-to {
   opacity: 0;
-  transform: scale(0.6);
+  transform: translateY(12px) scale(0.96);
 }
 
 /* 头部 */
