@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import MarkdownIt from 'markdown-it'
 import {
   ChatDotRound,
@@ -50,6 +50,19 @@ const messages = ref<ChatMessage[]>([])
 const streaming = ref(false)
 const sessionId = ref<string | null>(null)
 const listRef = ref<HTMLElement | null>(null)
+const rootRef = ref<HTMLElement | null>(null)
+
+/** 点击组件外部空白处时收起面板 */
+const handleClickOutside = (event: MouseEvent) => {
+  if (!open.value) return
+  const target = event.target as Node | null
+  if (rootRef.value && target && !rootRef.value.contains(target)) {
+    open.value = false
+  }
+}
+
+onMounted(() => document.addEventListener('click', handleClickOutside))
+onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
 // 本轮流式期间收到的待确认报修（confirm 可能与 delta 交错，先存起来，done 后再展示卡片）
 let pendingRepair: RepairConfirmPayload | null = null
 
@@ -213,17 +226,19 @@ const cancelRepair = (card: RepairCardState) => {
 </script>
 
 <template>
-  <div class="chat-widget">
-    <!-- 悬浮按钮 -->
-    <button
-      v-if="!open"
-      type="button"
-      class="chat-widget__fab"
-      title="AI 助手"
-      @click="toggleOpen"
-    >
-      <el-icon :size="24"><ChatDotRound /></el-icon>
-    </button>
+  <div ref="rootRef" class="chat-widget">
+    <!-- 悬浮按钮（过渡动画与面板呼应，避免关闭面板时按钮闪现） -->
+    <transition name="chat-fab">
+      <button
+        v-if="!open"
+        type="button"
+        class="chat-widget__fab"
+        title="AI 助手"
+        @click="toggleOpen"
+      >
+        <el-icon :size="24"><ChatDotRound /></el-icon>
+      </button>
+    </transition>
 
     <!-- 对话面板 -->
     <transition name="chat-panel">
@@ -434,6 +449,21 @@ const cancelRepair = (card: RepairCardState) => {
 .chat-panel-leave-to {
   opacity: 0;
   transform: translateY(12px) scale(0.97);
+}
+
+/* 悬浮按钮过渡：面板关闭（0.25s）后再淡入，避免关闭瞬间闪现 */
+.chat-fab-enter-active {
+  transition: all 0.2s var(--ease-out) 0.15s;
+}
+
+.chat-fab-leave-active {
+  transition: all 0.15s var(--ease-out);
+}
+
+.chat-fab-enter-from,
+.chat-fab-leave-to {
+  opacity: 0;
+  transform: scale(0.6);
 }
 
 /* 头部 */
