@@ -1,0 +1,59 @@
+# 08 已知问题与遗留代码
+
+以下为代码分析中发现的现存问题、不一致与待改进点，供后续维护参考。
+
+## 后端
+
+### 遗留 / 冗余代码
+
+- `service/ParkQueryService.java`（约 950 行）：聚合式「上帝服务」，与按域拆分的独立 Service（`EnterpriseService`、`ApplyService` 等）功能大量重复。当前 Controller 实际注入的是拆分后的独立 Service，`ParkQueryService` 属于遗留代码；其 `getChartData` 内部还有基于 `Math.random()` 的模拟图表数据逻辑。
+- `data/ParkDataStore.java`：硬编码的演示数据（10 条企业/场地/申请等 mock 数据），未被任何业务链路引用。
+
+建议：确认无引用后清理上述两个类。
+
+### SQL 脚本与代码不一致
+
+- ~~`mapper/ParkQueryMapper.listSettlementRepairs` 查询 `mv_repair_order.enterprise_name` 列，但 `mysql_bootstrap.sql` 的建表语句中 `mv_repair_order` **没有该列**；企业端提交报修时 `RepairUpsertRequest` 第一个参数是企业名，但 insert SQL 也未写入该列。~~ **已修复（2026-08-11）**：建表脚本补充 `enterprise_name` 列及索引，新增迁移脚本 `sql/migration_repair_enterprise_name.sql` 供存量库执行；`RepairUpsertRequest` 增加 `enterpriseName` 字段并打通 insert 链路；同时修复了 `SettlementService.submitRepair` 构造参数错位（企业名被当作报修类型、手机号被当作提交时间）的问题，提交时间改为服务端自动生成。
+- `dict_data.sql` 与 `optimization_v2.sql` 中 `mv_dict` 表结构不一致（后者多 `id`/`status`/审计字段），执行顺序不当可能冲突。
+
+### 设计局限
+
+- **内存会话**：Token 存于 `ConcurrentHashMap`，重启即全员掉线，不支持多实例。`SessionService` 接口已预留替换空间（如 Redis）。
+- **无定时任务**：合同「即将到期」（`expiring`）与工单「超时」（`timeout`）均靠状态字段手工维护，无自动流转。
+- ~~**ID 生成**：全部 `SELECT MAX(id)+1` 应用层取号，高并发下有主键冲突风险。~~ **已修复（2026-08-11）**：改为 `mv_id_generator` 发号器表取号（行锁 + `LAST_INSERT_ID`），并发安全；存量库执行 `sql/migration_id_generator.sql` 迁移。
+- **「伪分页」**：除企业列表外，所有列表接口全量返回后包分页壳，数据量大时有性能隐患。
+- **弱关联**：企业端数据隔离依赖 `enterprise_name` 字符串匹配，企业改名会导致数据断联。
+- 权限模型中 `apply:approve`、`repair:process`、`feedback:reply` 已定义但未挂到任何后端端点。
+
+## 前端
+
+### 权限绕过风险
+
+- ~~路由守卫只做登录校验，**不消费 `meta.roles`**：`property` 角色手动输入 `/park/enterprise` 的 URL 仍可进入页面（操作按钮被 `usePermission` 隐藏，数据接口由后端 403 兜底）。~~ **已修复（2026-08-11）**：`router/index.ts` 守卫增加角色校验，无权限访问时重定向回 `/park/dashboard`；同时在 `routes.ts` 补充了 vue-router 的 `RouteMeta` 模块增强，使 `to.meta.roles` 获得类型推导。注意：角色信息存于 localStorage，可被篡改绕过前端校验，接口层仍需后端 403 兜底。
+
+### 硬编码 / Mock 数据
+
+> **产品决策（2026-08-11）**：以下数据为演示用途有意保留，项目定位为准交付产品，暂不接真实接口，后续维护请勿当作 bug 清理。
+
+- `park/contract` 的合同金额月度趋势图为前端硬编码数组；
+- `park/repair` 的处理时效值（响应 25 分钟、完成 4.5 小时）为硬编码；
+- `park/feedback` 处理时效柱状图数据为硬编码；
+- ~~企业端 `settlement/portal` 工作台的申请状态统计与公告列表为静态数据，未接接口；~~ **已接入真实接口（2026-08-11）**：申请状态统计改为按本企业申请列表聚合，最新公告调 `/api/settlement/notices/list`；
+- `ParkHeader.vue` 通知下拉内容为硬编码 mock。
+
+### 已封装未使用的组件
+
+- ~~`components/common/DataTable.vue`、`components/layout/PageContainer.vue` 已封装但各页面均手写 `<table>` / 容器，未实际使用。~~ **已清理（2026-08-11）**：两个组件文件及 `components/common/index.ts` 中的导出已删除。
+- ~~`usePermission.ts` 的 `hasAnyPermission` 已定义但视图中未调用。~~ **已清理（2026-08-11）**：已随上述清理一并删除。
+
+### 其他
+
+- ~~企业端接口未走统一请求封装的 token 注入与 401 处理：`http.ts` 的 401 跳转写死 `/park/login`，企业端 token 失效后会被错误地导向管理端登录页。~~ **已修复（2026-08-11）**：`http.ts` 的 401 处理改为按当前路径前缀区分所属系统——企业端清除 `settlement-*` 会话并跳 `/settlement/login`，管理端清除 `park-*` 会话并跳 `/park/login`；同时 `http.ts` 新增 `tokenKey` 请求选项，`services/settlement.ts` 已全部改为通过该选项注入企业端 token，不再手动拼 `Authorization` 头。
+- 企业端登录态未纳入 Pinia，散落在 `settlement-*` localStorage 键中直接操作，与管理端风格不统一。
+
+## 文档与配置
+
+- ~~根目录 `README.md` 称使用「JWT Token 认证」，实际为 UUID 随机 Token + 内存会话，无 JWT 依赖。~~ **已修复（2026-08-11）**：README 技术栈描述已改为「Token 会话认证（UUID 随机 Token + 服务端会话，PBKDF2 密码加密）」。
+- ~~`README.md` 中的初始化脚本路径 `scripts/init.sql` 已过时，实际位于 `sql/` 目录。~~ **已修复（2026-08-11）**：README 启动步骤已改为 `sql/` 目录下四个脚本的完整初始化命令。
+- `application-mysql.example.yml` 配置了 `mapper-locations: classpath:/mapper/**/*.xml`，但项目无 XML Mapper 目录，该配置不生效。
+- ~~前端 `npm run lint` 存在 9 个历史错误（未使用变量、`any` 类型）。~~ **已修复（2026-08-11）**：已全部清理，lint 与 `vue-tsc` 类型检查均通过。

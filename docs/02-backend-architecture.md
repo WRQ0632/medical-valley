@@ -1,0 +1,108 @@
+# 02 后端架构
+
+模块路径：`medical-valley-server/`，GAV：`com.medicalvalley:medical-valley-server:0.0.1-SNAPSHOT`。
+
+## 依赖与配置
+
+### Maven 依赖（`pom.xml`）
+
+- 父工程 `spring-boot-starter-parent:3.4.5`，Java 21
+- `spring-boot-starter-web` — REST MVC
+- `spring-boot-starter-aop` — 权限切面与操作日志切面
+- `spring-boot-starter-validation` — `@Valid` 参数校验
+- `mybatis-spring-boot-starter:3.0.4` + `mysql-connector-j`（runtime）
+- `lombok`（optional）、`spring-boot-devtools`（runtime/optional）
+- `spring-boot-starter-test`（test）
+
+### 应用配置（`src/main/resources/application.yml`）
+
+| 配置项 | 值 / 说明 |
+|--------|-----------|
+| `server.port` | `8080` |
+| `spring.datasource.url` | `jdbc:mysql://127.0.0.1:3306/medical_valley?...serverTimezone=Asia/Shanghai&useSSL=false`，可用 `DB_URL` 环境变量覆盖 |
+| `spring.datasource.username/password` | `root` / `123456`（可被环境变量覆盖） |
+| `mybatis.configuration.map-underscore-to-camel-case` | `true`，下划线列名自动转驼峰 |
+| `spring.jackson.default-property-inclusion` | `non_null`，null 字段不参与序列化 |
+| `app.cors.allowed-origins` | `http://localhost:5173`、`http://127.0.0.1:5173`（Vite 前端） |
+
+另有 `application-mysql.example.yml` 作为参考示例（其中配置了 `mapper-locations`，但项目实际无 XML Mapper 目录）。
+
+## 包结构（`com.medicalvalley.server`）
+
+```
+├── MedicalValleyServerApplication.java   # 启动类（仅 @SpringBootApplication）
+├── common/        # ApiResponse、PageResponse、GlobalExceptionHandler、OperationLogAspect
+├── config/        # WebConfig（CORS + 拦截器注册）、AppCorsProperties
+├── controller/    # 20 个 REST 控制器（公共 3 + 管理端 10 + 企业端 7）
+├── data/          # ParkDataStore（硬编码演示数据，未被业务链路引用，遗留代码）
+├── mapper/        # ParkQueryMapper（唯一 Mapper，约 1600 行纯注解 SQL）
+├── modules/       # 按领域分子包的 record DTO：
+│                  #   admin / apply / auth / contract / dashboard / dict /
+│                  #   enterprise / feedback / notice / parking / repair / settlement / space
+├── security/      # AuthInterceptor、PasswordHasher、PermissionAspect、
+│                  # RequirePermission、UserContext
+└── service/       # 14 个 Service（含遗留的 ParkQueryService，见 08 文档）+ session/（SessionService、InMemorySessionService）
+```
+
+分层调用链：**Controller → Service → ParkQueryMapper → MySQL**，DTO 全部使用 Java `record`。
+
+## 通用机制（common/）
+
+- **`ApiResponse<T>`**：统一响应体 `{ success, message, data }`。
+- **`PageResponse<T>`**：分页响应 `{ total, page, pageSize, totalPages, records }`。注意：仅企业管理接口是真正的服务端分页，其余列表接口均为全量返回后包一层分页壳（`PageResponse.of(records)`）。
+- **`GlobalExceptionHandler`**（`@RestControllerAdvice`）：
+  - `IllegalArgumentException` → 400
+  - `SecurityException` → 403
+  - `MethodArgumentNotValidException` → 400（取首个字段错误信息）
+  - 兜底 `Exception` → 500
+- **`OperationLogAspect`**（`@Around`）：拦截所有 `@Transactional` 方法，按方法名前缀推断操作类型，记录开始 / 成功 / 失败及耗时日志。
+
+## 数据访问（mapper/）
+
+唯一的 Mapper 是 `mapper/ParkQueryMapper.java`（`@Mapper` 接口），特点：
+
+- 全部使用注解 SQL（`@Select` / `@Insert` / `@Update` / `@Delete`），配合 Java 21 text block 书写，**无 XML 文件**。
+- 列表查询用 `@Select({"<script>", ...})` 内嵌 `<script>` + `<where>` + `<if>` 实现动态筛选（关键字 `LIKE CONCAT('%',#{kw},'%')`、状态/类型过滤，`'all'` 视为不过滤）。
+- 全库唯一的联表查询：`listSettlementApplies` —— `mv_apply_record a INNER JOIN mv_enterprise_user u ON u.enterprise_name = a.enterprise_name WHERE u.id = #{userId}`（按企业名弱关联）。
+- **ID 生成**：不使用自增主键，通过 `mv_id_generator` 发号器表取号（`INSERT ... ON DUPLICATE KEY UPDATE value = LAST_INSERT_ID(value + 1)` + `SELECT LAST_INSERT_ID()`），行锁 + 连接级 `LAST_INSERT_ID()` 保证并发安全；业务编号（`SQ`/`BX`/`FB` 等）在 Service 层基于取到的 ID 拼接。
+- 查询中用 `DATE_FORMAT(...,'%Y-%m-%d')` 直接输出字符串日期，与 record 的 String 字段对应；大量使用 `IFNULL(...,'-')` 做空值兜底。
+- 仪表盘统计：十余条 COUNT 聚合 + 2 条 `GROUP BY DATE_FORMAT(date,'%Y-%m')` 的月度趋势查询。
+
+## 核心业务流（service/）
+
+### 管理员登录（`AuthService.login`）
+
+1. 按账号查 `mv_admin_user`，校验账号启用状态；
+2. `PasswordHasher.matches` 验密；若库中仍是明文/旧格式（`needsUpgrade`），**登录成功时自动重哈希升级**；
+3. 生成 `park-{UUID}` Token，写入内存会话（TTL 8 小时）；
+4. 更新 `last_login`。
+
+### 入驻申请审批流
+
+1. 企业端 `SettlementService.submitApply` 提交：创建 `mv_apply_record`（status=`pending`，编号 `SQ+yyyyMMdd+4位序号`），回写 `mv_enterprise_user.status='pending'` 与 `apply_id`；
+2. 管理端无独立审批端点，通过 `PUT /api/applies/{id}` 更新 `status`（`approved` / `rejected` + `reason`）完成审批；
+3. 权限模型中预留了 `apply:approve` 权限，但未挂到任何端点。
+
+### 报修工单流转
+
+企业端提交（初始 `status=pending`、`progress=0`）→ 管理端 `PUT /api/repairs/{id}` 更新状态（`pending → processing → completed`，另有 `timeout`）、处理人 `handler_name` 与进度 `progress`。
+
+### 仪表盘统计（`DashboardService`）
+
+- 概览 7 项聚合指标：企业总数、场地使用率（`reserved + in-use` / 总数）、车位使用率（`occupied` / 总数）、待处理报修（`pending + processing + timeout`）、待审批申请、临期合同（`status='expiring'`）、未读反馈。
+- 图表数据：近 6 月场地使用趋势（基于合同签约数折算）、近 6 月企业增长、5 类报修类型分布、车位使用率。
+
+### 数据保护规则
+
+- **企业删除保护**（`EnterpriseService.deleteEnterprise`）：存在关联合同 / 场地 / 车位时抛出 `IllegalArgumentException` 拒绝删除。
+- **唯一性校验**：企业名、场地 `code`、车位 `spaceNo`、合同 `contractNo`、管理员 `account` 均在 Service 层做 count 校验（更新时排除自身 ID）。
+- **场地关联校验**：创建场地时若状态为 `reserved` / `in-use`，必须关联企业。
+
+## 横切关注
+
+- **事务**：所有写操作 Service 方法标注 `@Transactional`。
+- **CORS**：`WebConfig` 对 `/api/**` 配置跨域，允许凭证，`maxAge=3600`，来源从 `AppCorsProperties`（`app.cors` 前缀，支持精确匹配与模式匹配）读取。
+- **拦截器**：`AuthInterceptor` 注册到 `/api/**`，排除 `/api/health`、`/api/auth/login`、`/api/dicts/**`；详见 [05-安全与权限](./05-security-and-permissions.md)。
+- **文件上传 / 静态资源**：无相关实现（全库无 `MultipartFile` / `ResourceHandler`）。
+- **定时任务**：无（无 `@Scheduled` / `@EnableScheduling`）；合同到期、工单超时均靠状态字段手工维护。
+- **测试**：仅有脚手架 `MedicalValleyServerApplicationTests`（`contextLoads`）。

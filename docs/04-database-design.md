@@ -1,0 +1,98 @@
+# 04 数据库设计
+
+数据库名 `medical_valley`，表统一 `mv_` 前缀，InnoDB + utf8mb4。脚本位于 `medical-valley-server/sql/`。
+
+## 脚本清单
+
+| 脚本 | 内容 |
+|------|------|
+| `mysql_bootstrap.sql` | 建库建表（共 10 张，含 `mv_id_generator` 发号器表，`mv_repair_order` 已含 `enterprise_name` 列）+ 递归 CTE（`WITH RECURSIVE`）生成种子数据；两个 migration 脚本内容已并入本脚本 |
+| `dict_data.sql` | `mv_dict` 字典表及 12 类字典数据 |
+| `optimization_v2.sql` | `mv_contract(enterprise_id, status)` 复合索引 + 另一版 `mv_dict`（含 id/status/审计字段） |
+| `settlement_enterprise_user.sql` | `mv_enterprise_user` 企业端用户表 |
+| `migration_repair_enterprise_name.sql` | 存量库迁移：`mv_repair_order` 补 `enterprise_name` 列 |
+| `migration_id_generator.sql` | 存量库迁移：新增 `mv_id_generator` 发号器表 |
+
+种子数据量：企业 60、场地 120、入驻申请 80、合同 90、车位 180、报修 100、公告 36、管理员 18、反馈 100。
+
+## 数据表
+
+### `mv_enterprise` — 入驻企业
+
+企业名称唯一（`uk name`），含行业、规模（`scale_value` 1-4）、联系人、电话、状态、入驻日期等；`idx status/industry`。
+
+### `mv_space` — 场地
+
+`uk code`（场地编号），含名称、位置、楼栋、楼层、面积、容量、状态；`enterprise_id → mv_enterprise(id)` 外键，并冗余 `enterprise_name` 列。
+
+### `mv_apply_record` — 入驻申请
+
+`uk apply_no`（编号规则 `SQ+yyyyMMdd+4位序号`），含企业名、联系人、电话、申请日期、状态、驳回原因；按 `enterprise_name` 与企业弱关联。
+
+### `mv_contract` — 合同
+
+`uk contract_no`，`enterprise_id` 外键，含合同类型、签订日期、到期日期、状态、金额；`idx expire_date`（到期预警查询）。
+
+### `mv_parking_space` — 车位
+
+`uk space_no`，`enterprise_id` 外键，含区域/位置、车牌 `plate_no`、车主 `owner_name`、状态、入场时间 `entry_time`。
+
+### `mv_repair_order` — 报修工单
+
+`uk repair_no`（编号规则 `BX+yyyyMMdd+4位序号`），含类型、报修内容、报修人、电话、提交时间、状态、处理人 `handler_name`、进度 `progress`；`idx status/type/submit_time`。
+
+### `mv_notice` — 公告
+
+含标题、类型、内容、状态、发布时间 `publish_time` / 发布日期 `publish_date` 双字段、发布人、浏览量 `views`。
+
+### `mv_admin_user` — 管理员
+
+`uk account`，`login_password` 存 PBKDF2 哈希（种子数据为明文 `123456`，首次登录时自动升级为哈希），含姓名、角色 `role_code`、部门、状态、`last_login`。
+
+### `mv_feedback` — 意见反馈
+
+**主键为 VARCHAR**（`FB+日期+序号`），含用户名、类型、内容、提交时间、状态、处理时长 `process_time`（小时）。
+
+### `mv_dict` — 字典
+
+主键 `(type, code)`，含 `label`、`sort_order`。字典类型共 12 类：
+
+`apply_status`、`space_status`、`contract_status`、`contract_type`、`repair_type`、`repair_status`、`notice_status`、`notice_type`、`feedback_status`、`feedback_type`、`parking_status`、`enterprise_status`。
+
+> 注意：`dict_data.sql` 与 `optimization_v2.sql` 中 `mv_dict` 的表结构不一致（后者多 id/status/审计字段），详见 [08-已知问题与遗留代码](./08-known-issues.md)。
+
+### `mv_enterprise_user` — 企业端用户
+
+`uk account`，含密码哈希、企业名 `enterprise_name`、联系人、电话、状态（默认 `pending`）、`apply_id` 关联入驻申请（仅索引，无外键）、`last_login`。
+
+### `mv_id_generator` — ID 发号器
+
+主键 `name`（序列名称，如 `notice`/`repair`/`feedback`），`value` 为当前序列值。所有表的 ID/序列号统一由此发号：`INSERT ... ON DUPLICATE KEY UPDATE value = LAST_INSERT_ID(value + 1)` 后读 `SELECT LAST_INSERT_ID()`，行锁 + 连接级取值保证并发安全。
+
+## 表关系
+
+```
+mv_enterprise ──┬──< mv_space          (enterprise_id 外键 + enterprise_name 冗余)
+                ├──< mv_contract       (enterprise_id 外键)
+                └──< mv_parking_space  (enterprise_id 外键)
+
+mv_apply_record ──< mv_enterprise_user (apply_id 索引关联)
+mv_apply_record ~ ~ mv_enterprise      (enterprise_name 字符串弱关联)
+mv_repair_order / mv_notice / mv_feedback 独立存在，按企业名/用户名字符串弱关联
+```
+
+- 强关联仅三处外键（`mv_space` / `mv_contract` / `mv_parking_space` → `mv_enterprise`）。
+- 企业端「我的申请/合同/报修」均通过 `enterprise_name` 字符串匹配实现数据隔离。
+
+## 主要状态枚举（字典定义）
+
+| 字典 | 取值 |
+|------|------|
+| `apply_status` | pending / processing / approved / rejected |
+| `space_status` | available / reserved / in-use / maintenance |
+| `contract_status` | active / expiring / expired |
+| `repair_status` | pending / processing / completed / timeout |
+| `repair_type` | water / ac / fire / access / 其他 |
+| `parking_status` | occupied / idle / reserved |
+| `enterprise_status` | active / pending / expired |
+| `admin_role` | super / park / property |
