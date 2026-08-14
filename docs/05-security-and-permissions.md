@@ -7,9 +7,8 @@
 > 注意：本项目**不使用 JWT**。认证方案为 UUID 随机 Token + 服务端会话。
 
 - 登录成功后生成 `UUID` 随机串作为 Token，管理端前缀 `park-`，企业端前缀 `settlement-`。
-- 会话存储于 `InMemorySessionService`（`service/session/`）的两个 `ConcurrentHashMap`，TTL 8 小时（`SESSION_TTL_MS`），读取时惰性清理过期会话。
-- `SessionService` 是接口，预留了替换实现（如 Redis）的空间。
-- **局限**：服务重启即全员掉线，且不支持多实例部署。
+- 会话存储于 MySQL `mv_session` 表（`DbSessionService`，`service/session/`），TTL 8 小时，用户信息以 JSON 存于 `payload` 列，读写时顺带清理过期行；**服务重启后登录态不丢失**。
+- `SessionService` 是接口，`InMemorySessionService`（内存实现）保留作回退/测试，`DbSessionService` 以 `@Primary` 生效。
 
 ### 拦截器（`AuthInterceptor`）
 

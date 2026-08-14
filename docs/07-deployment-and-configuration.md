@@ -23,11 +23,12 @@ mysql -u root -p medical_valley < sql/settlement_enterprise_user.sql
 
 后端默认运行在 `http://localhost:8080`，健康检查：`GET /api/health`。
 
-> 如果是**已初始化的存量数据库**升级，无需重建，依次执行两个迁移脚本即可（新装库无需执行，`mysql_bootstrap.sql` 已包含其内容）：
+> 如果是**已初始化的存量数据库**升级，无需重建，依次执行三个迁移脚本即可（新装库无需执行，`mysql_bootstrap.sql` 已包含其内容）：
 >
 > ```bash
 > mysql -u root -p medical_valley < sql/migration_repair_enterprise_name.sql
 > mysql -u root -p medical_valley < sql/migration_id_generator.sql
+> mysql -u root -p medical_valley < sql/migration_session.sql
 > ```
 
 ## 前端启动（medical-valley-web）
@@ -78,10 +79,12 @@ VITE_API_BASE_URL=http://localhost:8080
 
 | 系统 | 账号 | 密码 |
 |------|------|------|
-| 园区管理平台 | `admin` | `123456`（首次登录后自动升级为 PBKDF2 哈希存储） |
+| 园区管理平台 | `admin006` | `123456`（首次登录后自动升级为 PBKDF2 哈希存储） |
 | 企业入驻平台 | 自行注册 | 注册即自动登录 |
+
+> 种子数据内置 `admin001`~`admin018`（密码均 `123456`，姓名/部门/角色按序号轮转生成，部分为 disabled），其中 `admin006` / `admin012` / `admin018` 为 super 角色。
 
 ## 会话说明
 
-- Token 存于后端内存（`ConcurrentHashMap`），TTL 8 小时；**后端重启后所有登录态失效，需重新登录**。
+- Token 存于 MySQL `mv_session` 表，TTL 8 小时，过期会话在读写时顺带清理；**后端重启后登录态不失效**。
 - 前端 Token 存于 localStorage，管理端 `park-token`、企业端 `settlement-token`，相互隔离。

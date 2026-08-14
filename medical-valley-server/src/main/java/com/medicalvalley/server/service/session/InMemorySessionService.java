@@ -6,10 +6,12 @@ import com.medicalvalley.server.modules.settlement.SettlementAuthUser;
 import com.medicalvalley.server.modules.settlement.SettlementSession;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
 
-@Primary
+/**
+ * 内存会话实现（ConcurrentHashMap）。
+ * 当前由 DbSessionService（@Primary，MySQL 持久化）生效，本类保留作回退/测试。
+ */
 @Service
 public class InMemorySessionService implements SessionService {
 

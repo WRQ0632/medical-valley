@@ -1,0 +1,70 @@
+package com.medicalvalley.server.mapper;
+
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+
+/**
+ * 登录会话持久化映射接口。
+ * 会话存于 mv_session 表，TTL 8 小时（与 InMemorySessionService 保持一致），
+ * 过期会话在读写时顺带清理，无定时任务。
+ */
+@Mapper
+public interface SessionMapper {
+
+    /**
+     * 写入或覆盖会话，过期时间重置为当前时间 + 8 小时。
+     * @param token 会话Token
+     * @param userType 用户类型（park / settlement）
+     * @param userId 用户ID（管理端会话无ID，可为空）
+     * @param payload 用户信息JSON
+     * @return 影响行数
+     */
+    @Insert("""
+        INSERT INTO mv_session (token, user_type, user_id, payload, expires_at)
+        VALUES (#{token}, #{userType}, #{userId}, #{payload}, DATE_ADD(NOW(), INTERVAL 8 HOUR))
+        ON DUPLICATE KEY UPDATE
+          user_id = VALUES(user_id),
+          payload = VALUES(payload),
+          created_at = NOW(),
+          expires_at = VALUES(expires_at)
+        """)
+    int upsertSession(
+        @Param("token") String token,
+        @Param("userType") String userType,
+        @Param("userId") Long userId,
+        @Param("payload") String payload
+    );
+
+    /**
+     * 查询未过期会话的用户信息JSON。
+     * @param token 会话Token
+     * @param userType 用户类型（park / settlement）
+     * @return 用户信息JSON；不存在或已过期返回 null
+     */
+    @Select("""
+        SELECT payload FROM mv_session
+        WHERE token = #{token}
+          AND user_type = #{userType}
+          AND expires_at > NOW()
+        """)
+    String findValidPayload(@Param("token") String token, @Param("userType") String userType);
+
+    /**
+     * 删除指定会话。
+     * @param token 会话Token
+     * @param userType 用户类型（park / settlement）
+     * @return 删除行数
+     */
+    @Delete("DELETE FROM mv_session WHERE token = #{token} AND user_type = #{userType}")
+    int deleteSession(@Param("token") String token, @Param("userType") String userType);
+
+    /**
+     * 清理所有过期会话（读写时顺带调用）。
+     * @return 删除行数
+     */
+    @Delete("DELETE FROM mv_session WHERE expires_at <= NOW()")
+    int deleteExpiredSessions();
+}

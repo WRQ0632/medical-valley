@@ -6,12 +6,13 @@
 
 | 脚本 | 内容 |
 |------|------|
-| `mysql_bootstrap.sql` | 建库建表（共 10 张，含 `mv_id_generator` 发号器表，`mv_repair_order` 已含 `enterprise_name` 列）+ 递归 CTE（`WITH RECURSIVE`）生成种子数据；两个 migration 脚本内容已并入本脚本 |
+| `mysql_bootstrap.sql` | 建库建表（共 11 张，含 `mv_id_generator` 发号器表、`mv_session` 会话表，`mv_repair_order` 已含 `enterprise_name` 列）+ 递归 CTE（`WITH RECURSIVE`）生成种子数据；各 migration 脚本内容已并入本脚本 |
 | `dict_data.sql` | `mv_dict` 字典表及 12 类字典数据 |
 | `optimization_v2.sql` | `mv_contract(enterprise_id, status)` 复合索引 + 另一版 `mv_dict`（含 id/status/审计字段） |
 | `settlement_enterprise_user.sql` | `mv_enterprise_user` 企业端用户表 |
 | `migration_repair_enterprise_name.sql` | 存量库迁移：`mv_repair_order` 补 `enterprise_name` 列 |
 | `migration_id_generator.sql` | 存量库迁移：新增 `mv_id_generator` 发号器表 |
+| `migration_session.sql` | 存量库迁移：新增 `mv_session` 登录会话表 |
 
 种子数据量：企业 60、场地 120、入驻申请 80、合同 90、车位 180、报修 100、公告 36、管理员 18、反馈 100。
 
@@ -69,6 +70,10 @@
 
 主键 `name`（序列名称，如 `notice`/`repair`/`feedback`），`value` 为当前序列值。所有表的 ID/序列号统一由此发号：`INSERT ... ON DUPLICATE KEY UPDATE value = LAST_INSERT_ID(value + 1)` 后读 `SELECT LAST_INSERT_ID()`，行锁 + 连接级取值保证并发安全。
 
+### `mv_session` — 登录会话
+
+主键 `token`（`park-{UUID}` / `settlement-{UUID}`），管理端与企业端会话共表，按 `user_type`（`park` / `settlement`）区分；`user_id` 仅企业端会话有值（企业用户 ID），`payload` 为用户信息 JSON（管理端 `{name, role}`，企业端 `{account, enterpriseName, enterpriseUserId}`）；`expires_at` 为过期时间（创建后 8 小时），`idx expires_at` 供过期清理。过期会话由应用在读写时顺带删除，无定时任务；服务重启后登录态不丢失。
+
 ## 表关系
 
 ```
@@ -78,7 +83,7 @@ mv_enterprise ──┬──< mv_space          (enterprise_id 外键 + enterpr
 
 mv_apply_record ──< mv_enterprise_user (apply_id 索引关联)
 mv_apply_record ~ ~ mv_enterprise      (enterprise_name 字符串弱关联)
-mv_repair_order / mv_notice / mv_feedback 独立存在，按企业名/用户名字符串弱关联
+mv_repair_order / mv_notice / mv_feedback / mv_session 独立存在，按企业名/用户名字符串弱关联或无关联
 ```
 
 - 强关联仅三处外键（`mv_space` / `mv_contract` / `mv_parking_space` → `mv_enterprise`）。

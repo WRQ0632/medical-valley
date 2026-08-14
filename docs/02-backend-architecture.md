@@ -35,16 +35,17 @@
 ├── config/        # WebConfig（CORS + 拦截器注册）、AppCorsProperties
 ├── controller/    # 20 个 REST 控制器（公共 3 + 管理端 10 + 企业端 7）
 ├── data/          # ParkDataStore（硬编码演示数据，未被业务链路引用，遗留代码）
-├── mapper/        # ParkQueryMapper（唯一 Mapper，约 1600 行纯注解 SQL）
+├── mapper/        # ParkQueryMapper（业务查询，约 1700 行纯注解 SQL）、SessionMapper（会话持久化）
 ├── modules/       # 按领域分子包的 record DTO：
 │                  #   admin / apply / auth / contract / dashboard / dict /
 │                  #   enterprise / feedback / notice / parking / repair / settlement / space
 ├── security/      # AuthInterceptor、PasswordHasher、PermissionAspect、
 │                  # RequirePermission、UserContext
-└── service/       # 14 个 Service（含遗留的 ParkQueryService，见 08 文档）+ session/（SessionService、InMemorySessionService）
+└── service/       # 14 个 Service（含遗留的 ParkQueryService，见 08 文档）+ session/（SessionService、
+                   #   DbSessionService（@Primary，MySQL 持久化）、InMemorySessionService（内存回退））
 ```
 
-分层调用链：**Controller → Service → ParkQueryMapper → MySQL**，DTO 全部使用 Java `record`。
+分层调用链：**Controller → Service → ParkQueryMapper / SessionMapper → MySQL**，DTO 全部使用 Java `record`。
 
 ## 通用机制（common/）
 
@@ -59,7 +60,7 @@
 
 ## 数据访问（mapper/）
 
-唯一的 Mapper 是 `mapper/ParkQueryMapper.java`（`@Mapper` 接口），特点：
+唯一的业务 Mapper 是 `mapper/ParkQueryMapper.java`（`@Mapper` 接口），另有 `SessionMapper`（会话持久化），特点：
 
 - 全部使用注解 SQL（`@Select` / `@Insert` / `@Update` / `@Delete`），配合 Java 21 text block 书写，**无 XML 文件**。
 - 列表查询用 `@Select({"<script>", ...})` 内嵌 `<script>` + `<where>` + `<if>` 实现动态筛选（关键字 `LIKE CONCAT('%',#{kw},'%')`、状态/类型过滤，`'all'` 视为不过滤）。
@@ -74,7 +75,7 @@
 
 1. 按账号查 `mv_admin_user`，校验账号启用状态；
 2. `PasswordHasher.matches` 验密；若库中仍是明文/旧格式（`needsUpgrade`），**登录成功时自动重哈希升级**；
-3. 生成 `park-{UUID}` Token，写入内存会话（TTL 8 小时）；
+3. 生成 `park-{UUID}` Token，写入 MySQL 会话表 `mv_session`（TTL 8 小时）；
 4. 更新 `last_login`。
 
 ### 入驻申请审批流

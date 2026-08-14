@@ -41,7 +41,7 @@
 - MyBatis Spring Boot Starter 3.0.4（纯注解 SQL，无 XML Mapper）
 - MySQL 8.0（`mysql-connector-j`）
 - Lombok、spring-boot-devtools
-- 认证：UUID 随机 Token + 内存会话（**未使用 JWT**，详见 [05-安全与权限](./05-security-and-permissions.md)）
+- 认证：UUID 随机 Token + MySQL 持久化会话（`mv_session` 表，**未使用 JWT**，详见 [05-安全与权限](./05-security-and-permissions.md)）
 - 密码加密：PBKDF2WithHmacSHA256
 
 ### 前端（medical-valley-web）
@@ -68,7 +68,7 @@
                                                                ▼
                                                     ┌────────────────────────┐
                                                     │  MySQL medical_valley  │
-                                                    │  mv_* 前缀共 12 张表    │
+                                                    │  mv_* 前缀共 13 张表    │
                                                     └────────────────────────┘
 ```
 

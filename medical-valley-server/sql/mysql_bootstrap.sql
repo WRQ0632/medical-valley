@@ -432,4 +432,15 @@ UNION ALL SELECT 'parking', COALESCE(MAX(id), 0) FROM mv_parking_space
 UNION ALL SELECT 'feedback', COALESCE(MAX(CAST(RIGHT(id, 4) AS UNSIGNED)), 0) FROM mv_feedback
 UNION ALL SELECT 'enterprise_user', 0;
 
+-- 登录会话表：会话持久化到 MySQL，服务重启后登录态不失效；过期会话由应用读写时顺带清理
+CREATE TABLE mv_session (
+    token VARCHAR(64) PRIMARY KEY,
+    user_type VARCHAR(16) NOT NULL,
+    user_id BIGINT NULL,
+    payload TEXT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at DATETIME NOT NULL,
+    KEY idx_mv_session_expires_at (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;
