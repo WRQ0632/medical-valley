@@ -2,6 +2,7 @@ package com.medicalvalley.server.controller;
 
 import com.medicalvalley.server.common.ApiResponse;
 import com.medicalvalley.server.common.PageResponse;
+import com.medicalvalley.server.modules.enterprise.EnterpriseDistributionResponse;
 import com.medicalvalley.server.modules.enterprise.EnterpriseItem;
 import com.medicalvalley.server.modules.enterprise.EnterpriseUpsertRequest;
 import com.medicalvalley.server.security.RequirePermission;
@@ -52,6 +53,18 @@ public class EnterpriseController {
         @RequestParam(defaultValue = "10") int pageSize
     ) {
         return ApiResponse.success(enterpriseService.listEnterprises(keyword, status, page, pageSize));
+    }
+
+    /**
+     * 获取企业分布统计
+     * 返回行业分布、规模分布（全量聚合，供企业页图表使用，不受列表分页影响）
+     *
+     * @return ApiResponse 包含企业分布统计数据
+     */
+    @GetMapping("/stats/distribution")
+    @RequirePermission("enterprise:view")
+    public ApiResponse<EnterpriseDistributionResponse> distribution() {
+        return ApiResponse.success(enterpriseService.getDistribution());
     }
 
     /**

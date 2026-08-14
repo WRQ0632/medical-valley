@@ -17,7 +17,7 @@ const typeMap: Record<string, string> = {
 const loadNotices = async () => {
   loading.value = true
   try {
-    notices.value = await getSettlementNoticeList()
+    notices.value = (await getSettlementNoticeList()).records
   } catch (error) {
     console.error(error)
     ElMessage({ message: '加载公告数据失败', type: 'error', plain: true })

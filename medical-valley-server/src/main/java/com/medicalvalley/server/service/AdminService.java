@@ -2,6 +2,7 @@ package com.medicalvalley.server.service;
 
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
+import com.medicalvalley.server.modules.admin.AdminDistributionResponse;
 import com.medicalvalley.server.modules.admin.AdminItem;
 import com.medicalvalley.server.modules.admin.AdminUpsertRequest;
 import com.medicalvalley.server.security.PasswordHasher;
@@ -30,10 +31,28 @@ public class AdminService {
      * @param keyword 搜索关键字（匹配账号、姓名）
      * @param role 角色筛选
      * @param department 部门筛选
+     * @param page 页码
+     * @param pageSize 每页记录数
      * @return 分页后的管理员列表
      */
-    public PageResponse<AdminItem> listAdmins(String keyword, String role, String department) {
-        return PageResponse.of(parkQueryMapper.listAdmins(keyword, role, department));
+    public PageResponse<AdminItem> listAdmins(String keyword, String role, String department, int page, int pageSize) {
+        int offset = (page - 1) * pageSize;
+        List<AdminItem> records = parkQueryMapper.listAdmins(keyword, role, department, offset, pageSize);
+        long total = parkQueryMapper.countAdminsByFilter(keyword, role, department);
+        return PageResponse.of(records, total, page, pageSize);
+    }
+
+    /**
+     * 获取管理员分布统计（角色分布、部门人员分布）
+     * 列表分页后，图表不再依赖当前页数据，由本方法全量聚合
+     *
+     * @return 管理员分布统计数据
+     */
+    public AdminDistributionResponse getDistribution() {
+        return new AdminDistributionResponse(
+            parkQueryMapper.countAdminsByRole(),
+            parkQueryMapper.countAdminsByDepartment()
+        );
     }
 
     /**

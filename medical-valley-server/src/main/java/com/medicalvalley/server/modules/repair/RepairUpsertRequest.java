@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Pattern;
 /**
  * 维修工单创建/更新请求参数。
  * @param enterpriseName 所属企业名称（企业入驻端提交时填写，管理端可为空）
+ * @param enterpriseId 所属企业ID（企业入驻端提交时自动带入，管理端可为空）
  * @param type 维修类型
  * @param content 维修内容
  * @param reporter 报修人
@@ -19,6 +20,7 @@ import jakarta.validation.constraints.Pattern;
  */
 public record RepairUpsertRequest(
     String enterpriseName,
+    Long enterpriseId,
     @NotBlank(message = "报修类型不能为空") String type,
     @NotBlank(message = "报修内容不能为空") String content,
     @NotBlank(message = "报修人不能为空") String reporter,

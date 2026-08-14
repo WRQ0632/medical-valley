@@ -58,7 +58,7 @@ const typeMap: Record<string, string> = {
 const loadRepairs = async () => {
   loading.value = true
   try {
-    repairRecords.value = await getSettlementRepairList()
+    repairRecords.value = (await getSettlementRepairList()).records
   } catch (error) {
     console.error(error)
     ElMessage({ message: '加载报修数据失败', type: 'error', plain: true })

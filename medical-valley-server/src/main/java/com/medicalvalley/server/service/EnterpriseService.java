@@ -2,6 +2,7 @@ package com.medicalvalley.server.service;
 
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
+import com.medicalvalley.server.modules.enterprise.EnterpriseDistributionResponse;
 import com.medicalvalley.server.modules.enterprise.EnterpriseItem;
 import com.medicalvalley.server.modules.enterprise.EnterpriseUpsertRequest;
 import java.util.List;
@@ -35,6 +36,19 @@ public class EnterpriseService {
         List<EnterpriseItem> records = parkQueryMapper.listEnterprises(keyword, status, offset, pageSize);
         long total = parkQueryMapper.countEnterprisesByFilter(keyword, status);
         return PageResponse.of(records, total, page, pageSize);
+    }
+
+    /**
+     * 获取企业分布统计（行业分布、规模分布）
+     * 列表分页后，企业页图表不再依赖当前页数据，由本方法全量聚合
+     *
+     * @return 企业分布统计数据
+     */
+    public EnterpriseDistributionResponse getDistribution() {
+        return new EnterpriseDistributionResponse(
+            parkQueryMapper.countEnterprisesByIndustry(),
+            parkQueryMapper.countEnterprisesByScale()
+        );
     }
 
     /**

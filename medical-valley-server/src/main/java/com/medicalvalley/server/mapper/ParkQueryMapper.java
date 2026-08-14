@@ -1,11 +1,16 @@
 package com.medicalvalley.server.mapper;
 
+import com.medicalvalley.server.modules.admin.AdminDepartmentCount;
 import com.medicalvalley.server.modules.admin.AdminItem;
+import com.medicalvalley.server.modules.admin.AdminRoleCount;
+import com.medicalvalley.server.modules.apply.ApplyEnterpriseProfile;
 import com.medicalvalley.server.modules.apply.ApplyItem;
 import com.medicalvalley.server.modules.auth.AdminAuthRecord;
 import com.medicalvalley.server.modules.contract.ContractItem;
 import com.medicalvalley.server.modules.contract.ContractMonthlyAmount;
+import com.medicalvalley.server.modules.enterprise.EnterpriseIndustryCount;
 import com.medicalvalley.server.modules.enterprise.EnterpriseItem;
+import com.medicalvalley.server.modules.enterprise.EnterpriseScaleCount;
 import com.medicalvalley.server.modules.feedback.FeedbackItem;
 import com.medicalvalley.server.modules.feedback.FeedbackTypeProcessTime;
 import com.medicalvalley.server.modules.notice.NoticeItem;
@@ -276,6 +281,14 @@ public interface ParkQueryMapper {
     int countContractByNo(@Param("contractNo") String contractNo, @Param("excludeId") Long excludeId);
 
     /**
+     * 根据企业名称查询企业ID。
+     * @param name 企业名称
+     * @return 企业ID，不存在时返回 null
+     */
+    @Select("SELECT id FROM mv_enterprise WHERE name = #{name} LIMIT 1")
+    Long findEnterpriseIdByName(@Param("name") String name);
+
+    /**
      * 根据ID查询企业名称。
      * @param id 企业ID
      * @return 企业名称
@@ -368,21 +381,45 @@ public interface ParkQueryMapper {
      */
     @Insert("""
         INSERT INTO mv_apply_record (
-          id, apply_no, enterprise_name, contact_name, contact_phone, apply_date, status, reason
+          id, apply_no, enterprise_name, enterprise_id, contact_name, contact_phone, apply_date, status, reason
         ) VALUES (
-          #{id}, #{applyNo}, #{name}, #{contact}, #{phone}, #{applyDate}, #{status}, #{reason}
+          #{id}, #{applyNo}, #{name}, #{enterpriseId}, #{contact}, #{phone}, #{applyDate}, #{status}, #{reason}
         )
         """)
     int insertApply(
         @Param("id") long id,
         @Param("applyNo") String applyNo,
         @Param("name") String name,
+        @Param("enterpriseId") Long enterpriseId,
         @Param("contact") String contact,
         @Param("phone") String phone,
         @Param("applyDate") String applyDate,
         @Param("status") String status,
         @Param("reason") String reason
     );
+
+    /**
+     * 回写申请记录关联的企业ID（审批通过建档后调用）。
+     * @param id 申请ID
+     * @param enterpriseId 企业ID
+     * @return 更新行数
+     */
+    @Update("UPDATE mv_apply_record SET enterprise_id = #{enterpriseId} WHERE id = #{id}")
+    int updateApplyEnterpriseId(@Param("id") long id, @Param("enterpriseId") long enterpriseId);
+
+    /**
+     * 查询申请单中的企业资料字段（行业、规模），用于审批通过时自动建档。
+     * @param id 申请ID
+     * @return 企业资料（行业、规模），申请不存在时返回 null
+     */
+    @Select("""
+        SELECT
+          industry,
+          scale
+        FROM mv_apply_record
+        WHERE id = #{id}
+        """)
+    ApplyEnterpriseProfile getApplyEnterpriseProfile(@Param("id") long id);
 
     /**
      * 更新申请记录。
@@ -580,6 +617,34 @@ public interface ParkQueryMapper {
     long countEnterprisesByFilter(@Param("keyword") String keyword, @Param("status") String status);
 
     /**
+     * 按行业统计企业数量（企业行业分布图表）。
+     * @return 各行业企业数量列表
+     */
+    @Select("""
+        SELECT
+          industry,
+          COUNT(*) AS count
+        FROM mv_enterprise
+        GROUP BY industry
+        ORDER BY count DESC, industry
+        """)
+    List<EnterpriseIndustryCount> countEnterprisesByIndustry();
+
+    /**
+     * 按规模统计企业数量（企业规模分布图表）。
+     * @return 各规模企业数量列表（按规模级别升序）
+     */
+    @Select("""
+        SELECT
+          scale_label AS scale,
+          COUNT(*) AS count
+        FROM mv_enterprise
+        GROUP BY scale_label, scale_value
+        ORDER BY scale_value
+        """)
+    List<EnterpriseScaleCount> countEnterprisesByScale();
+
+    /**
      * 根据ID获取企业详情。
      * @param id 企业ID
      * @return 企业信息
@@ -603,9 +668,11 @@ public interface ParkQueryMapper {
     // ==================== 场地管理相关 ====================
 
     /**
-     * 查询场地列表。
+     * 分页查询场地列表。
      * @param building 楼栋筛选
      * @param keyword 关键词（名称、位置、编号）
+     * @param offset 偏移量
+     * @param pageSize 每页大小
      * @return 场地列表
      */
     @Select({
@@ -633,9 +700,34 @@ public interface ParkQueryMapper {
         "  </if>",
         "</where>",
         "ORDER BY building, floor_no, code",
+        "LIMIT #{offset}, #{pageSize}",
         "</script>"
     })
-    List<SpaceItem> listSpaces(@Param("building") String building, @Param("keyword") String keyword);
+    List<SpaceItem> listSpaces(@Param("building") String building, @Param("keyword") String keyword,
+                               @Param("offset") int offset, @Param("pageSize") int pageSize);
+
+    /**
+     * 根据筛选条件统计场地数量。
+     * @param building 楼栋筛选
+     * @param keyword 关键词（名称、位置、编号）
+     * @return 符合条件的场地数量
+     */
+    @Select({
+        "<script>",
+        "SELECT COUNT(*) FROM mv_space",
+        "<where>",
+        "  <if test='building != null and building != \"\" and building != \"all\"'>",
+        "    AND building = #{building}",
+        "  </if>",
+        "  <if test='keyword != null and keyword != \"\"'>",
+        "    AND (name LIKE CONCAT('%', #{keyword}, '%')",
+        "      OR location LIKE CONCAT('%', #{keyword}, '%')",
+        "      OR code LIKE CONCAT('%', #{keyword}, '%'))",
+        "  </if>",
+        "</where>",
+        "</script>"
+    })
+    long countSpacesByFilter(@Param("building") String building, @Param("keyword") String keyword);
 
     /**
      * 根据ID获取场地详情。
@@ -716,8 +808,10 @@ public interface ParkQueryMapper {
     int deleteSpace(@Param("id") long id);
 
     /**
-     * 查询申请列表。
+     * 分页查询申请列表。
      * @param status 申请状态筛选
+     * @param offset 偏移量
+     * @param pageSize 每页大小
      * @return 申请列表
      */
     @Select({
@@ -738,9 +832,28 @@ public interface ParkQueryMapper {
         "  </if>",
         "</where>",
         "ORDER BY apply_date DESC, id DESC",
+        "LIMIT #{offset}, #{pageSize}",
         "</script>"
     })
-    List<ApplyItem> listApplies(@Param("status") String status);
+    List<ApplyItem> listApplies(@Param("status") String status,
+                                @Param("offset") int offset, @Param("pageSize") int pageSize);
+
+    /**
+     * 根据筛选条件统计申请数量。
+     * @param status 申请状态筛选
+     * @return 符合条件的申请数量
+     */
+    @Select({
+        "<script>",
+        "SELECT COUNT(*) FROM mv_apply_record",
+        "<where>",
+        "  <if test='status != null and status != \"\" and status != \"all\"'>",
+        "    AND status = #{status}",
+        "  </if>",
+        "</where>",
+        "</script>"
+    })
+    long countAppliesByFilter(@Param("status") String status);
 
     /**
      * 根据ID获取申请详情。
@@ -765,10 +878,12 @@ public interface ParkQueryMapper {
     // ==================== 合同列表查询相关 ====================
 
     /**
-     * 查询合同列表。
+     * 分页查询合同列表。
      * @param keyword 关键词（合同编号、企业名称）
      * @param status 合同状态
      * @param type 合同类型
+     * @param offset 偏移量
+     * @param pageSize 每页大小
      * @return 合同列表
      */
     @Select({
@@ -796,9 +911,42 @@ public interface ParkQueryMapper {
         "  </if>",
         "</where>",
         "ORDER BY expire_date ASC, id DESC",
+        "LIMIT #{offset}, #{pageSize}",
         "</script>"
     })
     List<ContractItem> listContracts(
+        @Param("keyword") String keyword,
+        @Param("status") String status,
+        @Param("type") String type,
+        @Param("offset") int offset,
+        @Param("pageSize") int pageSize
+    );
+
+    /**
+     * 根据筛选条件统计合同数量。
+     * @param keyword 关键词（合同编号、企业名称）
+     * @param status 合同状态
+     * @param type 合同类型
+     * @return 符合条件的合同数量
+     */
+    @Select({
+        "<script>",
+        "SELECT COUNT(*) FROM mv_contract",
+        "<where>",
+        "  <if test='keyword != null and keyword != \"\"'>",
+        "    AND (contract_no LIKE CONCAT('%', #{keyword}, '%')",
+        "      OR enterprise_name LIKE CONCAT('%', #{keyword}, '%'))",
+        "  </if>",
+        "  <if test='status != null and status != \"\" and status != \"all\"'>",
+        "    AND status = #{status}",
+        "  </if>",
+        "  <if test='type != null and type != \"\" and type != \"all\"'>",
+        "    AND contract_type = #{type}",
+        "  </if>",
+        "</where>",
+        "</script>"
+    })
+    long countContractsByFilter(
         @Param("keyword") String keyword,
         @Param("status") String status,
         @Param("type") String type
@@ -827,9 +975,11 @@ public interface ParkQueryMapper {
     // ==================== 车位管理相关 ====================
 
     /**
-     * 查询车位列表。
+     * 分页查询车位列表。
      * @param area 区域筛选
      * @param keyword 关键词（车位编号、车牌号、车主姓名）
+     * @param offset 偏移量
+     * @param pageSize 每页大小
      * @return 车位列表
      */
     @Select({
@@ -855,9 +1005,34 @@ public interface ParkQueryMapper {
         "  </if>",
         "</where>",
         "ORDER BY area_code, space_no",
+        "LIMIT #{offset}, #{pageSize}",
         "</script>"
     })
-    List<ParkingSpaceItem> listParking(@Param("area") String area, @Param("keyword") String keyword);
+    List<ParkingSpaceItem> listParking(@Param("area") String area, @Param("keyword") String keyword,
+                                       @Param("offset") int offset, @Param("pageSize") int pageSize);
+
+    /**
+     * 根据筛选条件统计车位数量。
+     * @param area 区域筛选
+     * @param keyword 关键词（车位编号、车牌号、车主姓名）
+     * @return 符合条件的车位数量
+     */
+    @Select({
+        "<script>",
+        "SELECT COUNT(*) FROM mv_parking_space",
+        "<where>",
+        "  <if test='area != null and area != \"\" and area != \"all\"'>",
+        "    AND area_code = #{area}",
+        "  </if>",
+        "  <if test='keyword != null and keyword != \"\"'>",
+        "    AND (space_no LIKE CONCAT('%', #{keyword}, '%')",
+        "      OR IFNULL(plate_no, '') LIKE CONCAT('%', #{keyword}, '%')",
+        "      OR IFNULL(owner_name, '') LIKE CONCAT('%', #{keyword}, '%'))",
+        "  </if>",
+        "</where>",
+        "</script>"
+    })
+    long countParkingByFilter(@Param("area") String area, @Param("keyword") String keyword);
 
     /**
      * 根据ID获取车位详情。
@@ -962,10 +1137,12 @@ public interface ParkQueryMapper {
     // ==================== 维修管理相关 ====================
 
     /**
-     * 查询维修工单列表。
+     * 分页查询维修工单列表。
      * @param keyword 关键词（工单编号、内容、报修人）
      * @param status 工单状态
      * @param type 维修类型
+     * @param offset 偏移量
+     * @param pageSize 每页大小
      * @return 维修工单列表
      */
     @Select({
@@ -996,9 +1173,43 @@ public interface ParkQueryMapper {
         "  </if>",
         "</where>",
         "ORDER BY submit_time DESC, id DESC",
+        "LIMIT #{offset}, #{pageSize}",
         "</script>"
     })
     List<RepairItem> listRepairs(
+        @Param("keyword") String keyword,
+        @Param("status") String status,
+        @Param("type") String type,
+        @Param("offset") int offset,
+        @Param("pageSize") int pageSize
+    );
+
+    /**
+     * 根据筛选条件统计维修工单数量。
+     * @param keyword 关键词（工单编号、内容、报修人）
+     * @param status 工单状态
+     * @param type 维修类型
+     * @return 符合条件的工单数量
+     */
+    @Select({
+        "<script>",
+        "SELECT COUNT(*) FROM mv_repair_order",
+        "<where>",
+        "  <if test='keyword != null and keyword != \"\"'>",
+        "    AND (repair_no LIKE CONCAT('%', #{keyword}, '%')",
+        "      OR content LIKE CONCAT('%', #{keyword}, '%')",
+        "      OR reporter LIKE CONCAT('%', #{keyword}, '%'))",
+        "  </if>",
+        "  <if test='status != null and status != \"\" and status != \"all\"'>",
+        "    AND status = #{status}",
+        "  </if>",
+        "  <if test='type != null and type != \"\" and type != \"all\"'>",
+        "    AND repair_type = #{type}",
+        "  </if>",
+        "</where>",
+        "</script>"
+    })
+    long countRepairsByFilter(
         @Param("keyword") String keyword,
         @Param("status") String status,
         @Param("type") String type
@@ -1032,9 +1243,9 @@ public interface ParkQueryMapper {
      */
     @Insert("""
         INSERT INTO mv_repair_order (
-          id, repair_no, repair_type, content, reporter, phone, submit_time, status, handler_name, progress, enterprise_name
+          id, repair_no, repair_type, content, reporter, phone, submit_time, status, handler_name, progress, enterprise_name, enterprise_id
         ) VALUES (
-          #{id}, #{repairNo}, #{type}, #{content}, #{reporter}, #{phone}, #{submitTime}, #{status}, #{handler}, #{progress}, #{enterpriseName}
+          #{id}, #{repairNo}, #{type}, #{content}, #{reporter}, #{phone}, #{submitTime}, #{status}, #{handler}, #{progress}, #{enterpriseName}, #{enterpriseId}
         )
         """)
     int insertRepair(
@@ -1048,7 +1259,8 @@ public interface ParkQueryMapper {
         @Param("status") String status,
         @Param("handler") String handler,
         @Param("progress") int progress,
-        @Param("enterpriseName") String enterpriseName
+        @Param("enterpriseName") String enterpriseName,
+        @Param("enterpriseId") Long enterpriseId
     );
 
     /**
@@ -1169,8 +1381,10 @@ public interface ParkQueryMapper {
     int deleteNotice(@Param("id") long id);
 
     /**
-     * 查询公告列表。
+     * 分页查询公告列表。
      * @param range 时间范围筛选（week-本周、month-本月、older-更早）
+     * @param offset 偏移量
+     * @param pageSize 每页大小
      * @return 公告列表
      */
     @Select({
@@ -1197,9 +1411,33 @@ public interface ParkQueryMapper {
         "    AND publish_date &lt; DATE_SUB(CURDATE(), INTERVAL 1 MONTH)",
         "  </if>",
         "ORDER BY publish_date DESC, id DESC",
+        "LIMIT #{offset}, #{pageSize}",
         "</script>"
     })
-    List<NoticeItem> listNotices(@Param("range") String range);
+    List<NoticeItem> listNotices(@Param("range") String range,
+                                 @Param("offset") int offset, @Param("pageSize") int pageSize);
+
+    /**
+     * 根据筛选条件统计已发布公告数量。
+     * @param range 时间范围筛选（week-本周、month-本月、older-更早）
+     * @return 符合条件的公告数量
+     */
+    @Select({
+        "<script>",
+        "SELECT COUNT(*) FROM mv_notice",
+        "WHERE status = 'published'",
+        "  <if test='range == \"week\"'>",
+        "    AND publish_date &gt;= DATE_SUB(CURDATE(), INTERVAL 7 DAY)",
+        "  </if>",
+        "  <if test='range == \"month\"'>",
+        "    AND publish_date &gt;= DATE_FORMAT(CURDATE(), '%Y-%m-01')",
+        "  </if>",
+        "  <if test='range == \"older\"'>",
+        "    AND publish_date &lt; DATE_SUB(CURDATE(), INTERVAL 1 MONTH)",
+        "  </if>",
+        "</script>"
+    })
+    long countNoticesByFilter(@Param("range") String range);
 
     /**
      * 根据ID获取公告详情。
@@ -1225,10 +1463,12 @@ public interface ParkQueryMapper {
     // ==================== 管理员管理相关 ====================
 
     /**
-     * 查询管理员列表。
+     * 分页查询管理员列表。
      * @param keyword 关键词（姓名、账号、电话）
      * @param role 角色筛选
      * @param department 部门筛选
+     * @param offset 偏移量
+     * @param pageSize 每页大小
      * @return 管理员列表
      */
     @Select({
@@ -1257,13 +1497,75 @@ public interface ParkQueryMapper {
         "  </if>",
         "</where>",
         "ORDER BY id",
+        "LIMIT #{offset}, #{pageSize}",
         "</script>"
     })
     List<AdminItem> listAdmins(
         @Param("keyword") String keyword,
         @Param("role") String role,
+        @Param("department") String department,
+        @Param("offset") int offset,
+        @Param("pageSize") int pageSize
+    );
+
+    /**
+     * 根据筛选条件统计管理员数量。
+     * @param keyword 关键词（姓名、账号、电话）
+     * @param role 角色筛选
+     * @param department 部门筛选
+     * @return 符合条件的管理员数量
+     */
+    @Select({
+        "<script>",
+        "SELECT COUNT(*) FROM mv_admin_user",
+        "<where>",
+        "  <if test='keyword != null and keyword != \"\"'>",
+        "    AND (name LIKE CONCAT('%', #{keyword}, '%')",
+        "      OR account LIKE CONCAT('%', #{keyword}, '%')",
+        "      OR phone LIKE CONCAT('%', #{keyword}, '%'))",
+        "  </if>",
+        "  <if test='role != null and role != \"\" and role != \"all\"'>",
+        "    AND role_code = #{role}",
+        "  </if>",
+        "  <if test='department != null and department != \"\" and department != \"all\"'>",
+        "    AND department = #{department}",
+        "  </if>",
+        "</where>",
+        "</script>"
+    })
+    long countAdminsByFilter(
+        @Param("keyword") String keyword,
+        @Param("role") String role,
         @Param("department") String department
     );
+
+    /**
+     * 按角色统计管理员数量（角色分布图表）。
+     * @return 各角色管理员数量列表
+     */
+    @Select("""
+        SELECT
+          role_code AS role,
+          COUNT(*) AS count
+        FROM mv_admin_user
+        GROUP BY role_code
+        ORDER BY role_code
+        """)
+    List<AdminRoleCount> countAdminsByRole();
+
+    /**
+     * 按部门统计管理员数量（部门人员分布图表）。
+     * @return 各部门管理员数量列表
+     */
+    @Select("""
+        SELECT
+          department,
+          COUNT(*) AS count
+        FROM mv_admin_user
+        GROUP BY department
+        ORDER BY department
+        """)
+    List<AdminDepartmentCount> countAdminsByDepartment();
 
     /**
      * 根据ID获取管理员详情。
@@ -1351,10 +1653,12 @@ public interface ParkQueryMapper {
     // ==================== 反馈管理相关 ====================
 
     /**
-     * 查询反馈列表。
+     * 分页查询反馈列表。
      * @param keyword 关键词（ID、用户名、内容）
      * @param status 处理状态
      * @param type 反馈类型
+     * @param offset 偏移量
+     * @param pageSize 每页大小
      * @return 反馈列表
      */
     @Select({
@@ -1382,9 +1686,43 @@ public interface ParkQueryMapper {
         "  </if>",
         "</where>",
         "ORDER BY submit_time DESC",
+        "LIMIT #{offset}, #{pageSize}",
         "</script>"
     })
     List<FeedbackItem> listFeedbacks(
+        @Param("keyword") String keyword,
+        @Param("status") String status,
+        @Param("type") String type,
+        @Param("offset") int offset,
+        @Param("pageSize") int pageSize
+    );
+
+    /**
+     * 根据筛选条件统计反馈数量。
+     * @param keyword 关键词（ID、用户名、内容）
+     * @param status 处理状态
+     * @param type 反馈类型
+     * @return 符合条件的反馈数量
+     */
+    @Select({
+        "<script>",
+        "SELECT COUNT(*) FROM mv_feedback",
+        "<where>",
+        "  <if test='keyword != null and keyword != \"\"'>",
+        "    AND (id LIKE CONCAT('%', #{keyword}, '%')",
+        "      OR user_name LIKE CONCAT('%', #{keyword}, '%')",
+        "      OR content LIKE CONCAT('%', #{keyword}, '%'))",
+        "  </if>",
+        "  <if test='status != null and status != \"\" and status != \"all\"'>",
+        "    AND status = #{status}",
+        "  </if>",
+        "  <if test='type != null and type != \"\" and type != \"all\"'>",
+        "    AND feedback_type = #{type}",
+        "  </if>",
+        "</where>",
+        "</script>"
+    })
+    long countFeedbacksByFilter(
         @Param("keyword") String keyword,
         @Param("status") String status,
         @Param("type") String type
@@ -1415,14 +1753,15 @@ public interface ParkQueryMapper {
      */
     @Insert("""
         INSERT INTO mv_feedback (
-          id, user_name, feedback_type, content, submit_time, status, process_time
+          id, user_name, enterprise_id, feedback_type, content, submit_time, status, process_time
         ) VALUES (
-          #{id}, #{userName}, #{type}, #{content}, #{submitTime}, #{status}, #{processTime}
+          #{id}, #{userName}, #{enterpriseId}, #{type}, #{content}, #{submitTime}, #{status}, #{processTime}
         )
         """)
     int insertFeedback(
         @Param("id") String id,
         @Param("userName") String userName,
+        @Param("enterpriseId") Long enterpriseId,
         @Param("type") String type,
         @Param("content") String content,
         @Param("submitTime") String submitTime,
@@ -1515,6 +1854,7 @@ public interface ParkQueryMapper {
           account,
           login_password AS passwordHash,
           enterprise_name AS enterpriseName,
+          enterprise_id AS enterpriseId,
           contact_name AS contactName,
           phone,
           status,
@@ -1537,6 +1877,7 @@ public interface ParkQueryMapper {
           account,
           login_password AS passwordHash,
           enterprise_name AS enterpriseName,
+          enterprise_id AS enterpriseId,
           contact_name AS contactName,
           phone,
           status,
@@ -1553,9 +1894,9 @@ public interface ParkQueryMapper {
      */
     @Insert("""
         INSERT INTO mv_enterprise_user (
-          id, account, login_password, enterprise_name, contact_name, phone, status, apply_id
+          id, account, login_password, enterprise_name, enterprise_id, contact_name, phone, status, apply_id
         ) VALUES (
-          #{id}, #{account}, #{password}, #{enterpriseName}, #{contactName}, #{phone}, #{status}, #{applyId}
+          #{id}, #{account}, #{password}, #{enterpriseName}, #{enterpriseId}, #{contactName}, #{phone}, #{status}, #{applyId}
         )
         """)
     int insertEnterpriseUser(
@@ -1563,11 +1904,26 @@ public interface ParkQueryMapper {
         @Param("account") String account,
         @Param("password") String password,
         @Param("enterpriseName") String enterpriseName,
+        @Param("enterpriseId") Long enterpriseId,
         @Param("contactName") String contactName,
         @Param("phone") String phone,
         @Param("status") String status,
         @Param("applyId") Long applyId
     );
+
+    /**
+     * 审批通过后回写企业用户的企业ID并激活账号。
+     * 按申请ID定位企业用户（企业端提交申请时已写入 apply_id）。
+     * @param applyId 申请ID
+     * @param enterpriseId 企业ID
+     * @return 更新行数
+     */
+    @Update("""
+        UPDATE mv_enterprise_user
+        SET enterprise_id = #{enterpriseId}, status = 'active'
+        WHERE apply_id = #{applyId}
+        """)
+    int linkEnterpriseUserOnApproval(@Param("applyId") long applyId, @Param("enterpriseId") long enterpriseId);
 
     /**
      * 更新企业用户最后登录时间。
@@ -1609,8 +1965,12 @@ public interface ParkQueryMapper {
     // ==================== 入驻平台申请相关 ====================
 
     /**
-     * 查询指定企业用户的申请记录列表。
-     * @param userId 企业用户ID
+     * 分页查询指定企业的申请记录列表（企业入驻端）。
+     * 优先按 enterprise_id 匹配；enterprise_id 为空的老数据回退 enterprise_name 匹配。
+     * @param enterpriseId 企业ID（未关联时为 null）
+     * @param enterpriseName 企业名称（回退匹配用）
+     * @param offset 偏移量
+     * @param pageSize 每页大小
      * @return 申请记录列表
      */
     @Select("""
@@ -1627,11 +1987,34 @@ public interface ParkQueryMapper {
           a.status,
           DATE_FORMAT(a.submit_time, '%Y-%m-%d %H:%i') AS submitTime
         FROM mv_apply_record a
-        INNER JOIN mv_enterprise_user u ON u.enterprise_name = a.enterprise_name
-        WHERE u.id = #{userId}
-        ORDER BY a.submit_time DESC
+        WHERE (#{enterpriseId} IS NOT NULL AND a.enterprise_id = #{enterpriseId})
+           OR a.enterprise_name = #{enterpriseName}
+        ORDER BY a.submit_time DESC, a.id DESC
+        LIMIT #{offset}, #{pageSize}
         """)
-    List<com.medicalvalley.server.modules.settlement.SettlementApplyItem> listSettlementApplies(@Param("userId") long userId);
+    List<com.medicalvalley.server.modules.settlement.SettlementApplyItem> listSettlementApplies(
+        @Param("enterpriseId") Long enterpriseId,
+        @Param("enterpriseName") String enterpriseName,
+        @Param("offset") int offset,
+        @Param("pageSize") int pageSize
+    );
+
+    /**
+     * 统计指定企业的申请记录数量（企业入驻端）。
+     * @param enterpriseId 企业ID（未关联时为 null）
+     * @param enterpriseName 企业名称（回退匹配用）
+     * @return 申请记录数量
+     */
+    @Select("""
+        SELECT COUNT(*)
+        FROM mv_apply_record a
+        WHERE (#{enterpriseId} IS NOT NULL AND a.enterprise_id = #{enterpriseId})
+           OR a.enterprise_name = #{enterpriseName}
+        """)
+    long countSettlementApplies(
+        @Param("enterpriseId") Long enterpriseId,
+        @Param("enterpriseName") String enterpriseName
+    );
 
     // ==================== 字典查询相关 ====================
 
@@ -1653,8 +2036,12 @@ public interface ParkQueryMapper {
     // ==================== 企业入驻平台专用查询 ====================
 
     /**
-     * 查询入驻企业的合同列表。
-     * @param enterpriseName 企业名称
+     * 分页查询入驻企业的合同列表。
+     * 优先按 enterprise_id 匹配；enterprise_id 为空的老数据回退 enterprise_name 匹配。
+     * @param enterpriseId 企业ID（未关联时为 null）
+     * @param enterpriseName 企业名称（回退匹配用）
+     * @param offset 偏移量
+     * @param pageSize 每页大小
      * @return 合同列表
      */
     @Select("""
@@ -1668,14 +2055,42 @@ public interface ParkQueryMapper {
           status,
           amount
         FROM mv_contract
-        WHERE enterprise_name = #{enterpriseName}
+        WHERE (#{enterpriseId} IS NOT NULL AND enterprise_id = #{enterpriseId})
+           OR enterprise_name = #{enterpriseName}
         ORDER BY expire_date ASC, id DESC
+        LIMIT #{offset}, #{pageSize}
         """)
-    List<com.medicalvalley.server.modules.settlement.SettlementContractItem> listSettlementContracts(@Param("enterpriseName") String enterpriseName);
+    List<com.medicalvalley.server.modules.settlement.SettlementContractItem> listSettlementContracts(
+        @Param("enterpriseId") Long enterpriseId,
+        @Param("enterpriseName") String enterpriseName,
+        @Param("offset") int offset,
+        @Param("pageSize") int pageSize
+    );
 
     /**
-     * 查询入驻企业的维修工单列表。
-     * @param enterpriseName 企业名称
+     * 统计入驻企业的合同数量。
+     * @param enterpriseId 企业ID（未关联时为 null）
+     * @param enterpriseName 企业名称（回退匹配用）
+     * @return 合同数量
+     */
+    @Select("""
+        SELECT COUNT(*)
+        FROM mv_contract
+        WHERE (#{enterpriseId} IS NOT NULL AND enterprise_id = #{enterpriseId})
+           OR enterprise_name = #{enterpriseName}
+        """)
+    long countSettlementContracts(
+        @Param("enterpriseId") Long enterpriseId,
+        @Param("enterpriseName") String enterpriseName
+    );
+
+    /**
+     * 分页查询入驻企业的维修工单列表。
+     * 优先按 enterprise_id 匹配；enterprise_id 为空的老数据回退 enterprise_name 匹配。
+     * @param enterpriseId 企业ID（未关联时为 null）
+     * @param enterpriseName 企业名称（回退匹配用）
+     * @param offset 偏移量
+     * @param pageSize 每页大小
      * @return 维修工单列表
      */
     @Select("""
@@ -1691,13 +2106,39 @@ public interface ParkQueryMapper {
           IFNULL(handler_name, '-') AS handler,
           progress
         FROM mv_repair_order
-        WHERE enterprise_name = #{enterpriseName}
+        WHERE (#{enterpriseId} IS NOT NULL AND enterprise_id = #{enterpriseId})
+           OR enterprise_name = #{enterpriseName}
         ORDER BY submit_time DESC, id DESC
+        LIMIT #{offset}, #{pageSize}
         """)
-    List<com.medicalvalley.server.modules.settlement.SettlementRepairItem> listSettlementRepairs(@Param("enterpriseName") String enterpriseName);
+    List<com.medicalvalley.server.modules.settlement.SettlementRepairItem> listSettlementRepairs(
+        @Param("enterpriseId") Long enterpriseId,
+        @Param("enterpriseName") String enterpriseName,
+        @Param("offset") int offset,
+        @Param("pageSize") int pageSize
+    );
 
     /**
-     * 查询已发布的公告列表（入驻平台视图）。
+     * 统计入驻企业的维修工单数量。
+     * @param enterpriseId 企业ID（未关联时为 null）
+     * @param enterpriseName 企业名称（回退匹配用）
+     * @return 维修工单数量
+     */
+    @Select("""
+        SELECT COUNT(*)
+        FROM mv_repair_order
+        WHERE (#{enterpriseId} IS NOT NULL AND enterprise_id = #{enterpriseId})
+           OR enterprise_name = #{enterpriseName}
+        """)
+    long countSettlementRepairs(
+        @Param("enterpriseId") Long enterpriseId,
+        @Param("enterpriseName") String enterpriseName
+    );
+
+    /**
+     * 分页查询已发布的公告列表（入驻平台视图）。
+     * @param offset 偏移量
+     * @param pageSize 每页大小
      * @return 公告列表
      */
     @Select("""
@@ -1714,12 +2155,27 @@ public interface ParkQueryMapper {
         FROM mv_notice
         WHERE status = 'published'
         ORDER BY publish_date DESC, id DESC
+        LIMIT #{offset}, #{pageSize}
         """)
-    List<com.medicalvalley.server.modules.settlement.SettlementNoticeItem> listSettlementNotices();
+    List<com.medicalvalley.server.modules.settlement.SettlementNoticeItem> listSettlementNotices(
+        @Param("offset") int offset,
+        @Param("pageSize") int pageSize
+    );
 
     /**
-     * 查询入驻企业的意见反馈列表。
-     * @param userName 用户名（企业端以企业名称作为反馈人）
+     * 统计已发布的公告数量（入驻平台视图）。
+     * @return 公告数量
+     */
+    @Select("SELECT COUNT(*) FROM mv_notice WHERE status = 'published'")
+    long countSettlementNotices();
+
+    /**
+     * 分页查询入驻企业的意见反馈列表。
+     * 优先按 enterprise_id 匹配；enterprise_id 为空的老数据回退 user_name（企业名称）匹配。
+     * @param enterpriseId 企业ID（未关联时为 null）
+     * @param userName 反馈人名称（企业端以企业名称作为反馈人，回退匹配用）
+     * @param offset 偏移量
+     * @param pageSize 每页大小
      * @return 意见反馈列表
      */
     @Select("""
@@ -1731,10 +2187,34 @@ public interface ParkQueryMapper {
           status,
           process_time AS processTime
         FROM mv_feedback
-        WHERE user_name = #{userName}
+        WHERE (#{enterpriseId} IS NOT NULL AND enterprise_id = #{enterpriseId})
+           OR user_name = #{userName}
         ORDER BY submit_time DESC, id DESC
+        LIMIT #{offset}, #{pageSize}
         """)
-    List<com.medicalvalley.server.modules.settlement.SettlementFeedbackItem> listSettlementFeedbacks(@Param("userName") String userName);
+    List<com.medicalvalley.server.modules.settlement.SettlementFeedbackItem> listSettlementFeedbacks(
+        @Param("enterpriseId") Long enterpriseId,
+        @Param("userName") String userName,
+        @Param("offset") int offset,
+        @Param("pageSize") int pageSize
+    );
+
+    /**
+     * 统计入驻企业的意见反馈数量。
+     * @param enterpriseId 企业ID（未关联时为 null）
+     * @param userName 反馈人名称（回退匹配用）
+     * @return 意见反馈数量
+     */
+    @Select("""
+        SELECT COUNT(*)
+        FROM mv_feedback
+        WHERE (#{enterpriseId} IS NOT NULL AND enterprise_id = #{enterpriseId})
+           OR user_name = #{userName}
+        """)
+    long countSettlementFeedbacks(
+        @Param("enterpriseId") Long enterpriseId,
+        @Param("userName") String userName
+    );
 
     // ==================== Dashboard 统计查询 ====================
 

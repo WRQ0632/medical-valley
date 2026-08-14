@@ -41,6 +41,8 @@ public class FeedbackController {
      * @param keyword 搜索关键字，用于匹配反馈内容或相关描述，可选
      * @param status 反馈状态筛选条件，可选（如：待处理、处理中、已处理）
      * @param type 反馈类型筛选条件，可选（如：建议、投诉、咨询）
+     * @param page 页码，默认第1页
+     * @param pageSize 每页记录数，默认500条（对齐前端全量展示现状）
      * @return ApiResponse 包含反馈分页列表数据
      */
     @GetMapping
@@ -48,9 +50,11 @@ public class FeedbackController {
     public ApiResponse<PageResponse<FeedbackItem>> list(
         @RequestParam(required = false) String keyword,
         @RequestParam(required = false) String status,
-        @RequestParam(required = false) String type
+        @RequestParam(required = false) String type,
+        @RequestParam(defaultValue = "1") int page,
+        @RequestParam(defaultValue = "500") int pageSize
     ) {
-        return ApiResponse.success(feedbackService.listFeedbacks(keyword, status, type));
+        return ApiResponse.success(feedbackService.listFeedbacks(keyword, status, type, page, pageSize));
     }
 
     /**

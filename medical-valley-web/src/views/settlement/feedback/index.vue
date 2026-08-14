@@ -51,7 +51,7 @@ const typeMap: Record<string, string> = {
 const loadFeedbacks = async () => {
   loading.value = true
   try {
-    feedbackRecords.value = await getSettlementFeedbackList()
+    feedbackRecords.value = (await getSettlementFeedbackList()).records
   } catch (error) {
     console.error(error)
     ElMessage({ message: '加载反馈数据失败', type: 'error', plain: true })

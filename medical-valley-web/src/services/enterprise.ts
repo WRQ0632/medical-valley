@@ -79,6 +79,37 @@ export const getEnterpriseList = async (params: EnterpriseListParams = {}) => {
 }
 
 /**
+ * 按行业统计的企业数量
+ */
+export interface EnterpriseIndustryCount {
+  industry: string                         // 行业
+  count: number                            // 企业数量
+}
+
+/**
+ * 按规模统计的企业数量
+ */
+export interface EnterpriseScaleCount {
+  scale: string                            // 规模标签
+  count: number                            // 企业数量
+}
+
+/**
+ * 企业分布统计数据（行业分布、规模分布，全量聚合供图表使用）
+ */
+export interface EnterpriseDistribution {
+  industries: EnterpriseIndustryCount[]    // 各行业企业数量
+  scales: EnterpriseScaleCount[]           // 各规模企业数量
+}
+
+/**
+ * 获取企业分布统计
+ * @returns 企业行业/规模分布数据
+ */
+export const getEnterpriseDistribution = () =>
+  requestData<EnterpriseDistribution>('/api/enterprises/stats/distribution')
+
+/**
  * 创建企业信息
  * @param payload - 企业信息
  * @returns 创建的企业记录

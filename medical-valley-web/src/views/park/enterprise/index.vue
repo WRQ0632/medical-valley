@@ -18,8 +18,10 @@ import { usePermission } from '@/composables/usePermission'
 import {
   createEnterprise,
   deleteEnterprise,
+  getEnterpriseDistribution,
   getEnterpriseList,
   updateEnterprise,
+  type EnterpriseDistribution,
   type EnterpriseItem,
   type EnterprisePayload,
 } from '@/services/enterprise'
@@ -45,6 +47,8 @@ const statusOptions = [
 ]
 
 const enterprises = ref<EnterpriseItem[]>([])
+// 分布统计数据（全量聚合，供图表使用，不受列表分页影响）
+const distribution = ref<EnterpriseDistribution>({ industries: [], scales: [] })
 const enterpriseForm = reactive<EnterprisePayload>({
   name: '',
   industry: '',
@@ -78,12 +82,8 @@ const BRAND_COLORS = {
   orange: '#f97316',
 } as const
 
-// 行业分布数据
+// 行业分布数据（来自统计接口全量聚合）
 const industryData = computed(() => {
-  const countMap: Record<string, number> = {}
-  enterprises.value.forEach(e => {
-    countMap[e.industry] = (countMap[e.industry] || 0) + 1
-  })
   const industryColors: Record<string, string> = {
     '生物医药': BRAND_COLORS.blue,
     '医疗器械': BRAND_COLORS.cyan,
@@ -93,23 +93,23 @@ const industryData = computed(() => {
     '医药研发': '#f59e0b',
     '医疗设备': '#64748b',
   }
-  return Object.entries(countMap).map(([name, value]) => ({
-    name,
-    value,
-    itemStyle: { color: industryColors[name] || '#94a3b8' }
+  return distribution.value.industries.map(item => ({
+    name: item.industry,
+    value: item.count,
+    itemStyle: { color: industryColors[item.industry] || '#94a3b8' }
   }))
 })
 
-// 规模分布数据
+// 规模分布数据（来自统计接口全量聚合）
 const scaleData = computed(() => {
   const scaleLabels = ['50人以下', '50-200人', '200-500人', '500人以上']
-  const countMap: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0 }
-  enterprises.value.forEach(e => {
-    countMap[e.scaleValue] = (countMap[e.scaleValue] || 0) + 1
+  const countMap: Record<string, number> = {}
+  distribution.value.scales.forEach(item => {
+    countMap[item.scale] = item.count
   })
   return {
     labels: scaleLabels,
-    values: [countMap[1] || 0, countMap[2] || 0, countMap[3] || 0, countMap[4] || 0]
+    values: scaleLabels.map(label => countMap[label] || 0)
   }
 })
 
@@ -281,6 +281,7 @@ const submitEnterprise = async () => {
 
     dialogVisible.value = false
     await loadEnterprises()
+    await loadDistribution()
   } catch (error) {
     ElMessage({
       message: error instanceof Error ? error.message : '企业保存失败',
@@ -323,6 +324,7 @@ const handleAction = async (action: string, row?: EnterpriseItem) => {
       await deleteEnterprise(row.id)
       ElMessage({ message: '企业删除成功', type: 'success', plain: true })
       await loadEnterprises()
+      await loadDistribution()
     } catch (error) {
       if (error === 'cancel') {
         return
@@ -356,6 +358,14 @@ const loadEnterprises = async () => {
   }
 }
 
+const loadDistribution = async () => {
+  try {
+    distribution.value = await getEnterpriseDistribution()
+  } catch (error) {
+    console.error(error)
+  }
+}
+
 watch(statusFilter, () => {
   void loadEnterprises()
 })
@@ -363,6 +373,7 @@ watch(statusFilter, () => {
 onMounted(() => {
   resetEnterpriseForm()
   void loadEnterprises()
+  void loadDistribution()
 })
 </script>
 

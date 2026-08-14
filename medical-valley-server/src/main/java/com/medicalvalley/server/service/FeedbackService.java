@@ -28,10 +28,15 @@ public class FeedbackService {
      * @param keyword 搜索关键字
      * @param status 反馈状态筛选（pending/processed等）
      * @param type 反馈类型筛选
+     * @param page 页码
+     * @param pageSize 每页记录数
      * @return 分页后的反馈列表
      */
-    public PageResponse<FeedbackItem> listFeedbacks(String keyword, String status, String type) {
-        return PageResponse.of(parkQueryMapper.listFeedbacks(keyword, status, type));
+    public PageResponse<FeedbackItem> listFeedbacks(String keyword, String status, String type, int page, int pageSize) {
+        int offset = (page - 1) * pageSize;
+        List<FeedbackItem> records = parkQueryMapper.listFeedbacks(keyword, status, type, offset, pageSize);
+        long total = parkQueryMapper.countFeedbacksByFilter(keyword, status, type);
+        return PageResponse.of(records, total, page, pageSize);
     }
 
     /**
@@ -55,7 +60,7 @@ public class FeedbackService {
     public FeedbackItem createFeedback(FeedbackUpsertRequest request) {
         String id = nextFeedbackId(request.submitTime());
         parkQueryMapper.insertFeedback(
-            id, request.userName().trim(), request.type().trim(), request.content().trim(),
+            id, request.userName().trim(), request.enterpriseId(), request.type().trim(), request.content().trim(),
             request.submitTime().trim(), request.status().trim(), normalizeProcessTime(request.processTime(), request.status())
         );
         return parkQueryMapper.getFeedback(id);

@@ -48,7 +48,7 @@ public class SettlementService {
 
     /**
      * 入驻企业用户注册
-     * 创建新的企业用户账号并自动登录
+     * 创建新的企业用户账号并自动登录；企业已建档时同步写入 enterprise_id
      *
      * @param request 注册请求，包含账号、密码、企业名称、联系人等信息
      * @return 登录响应，包含token和用户信息
@@ -67,11 +67,13 @@ public class SettlementService {
         }
 
         long id = parkQueryMapper.nextEnterpriseUserId();
+        Long enterpriseId = parkQueryMapper.findEnterpriseIdByName(enterpriseName);
         parkQueryMapper.insertEnterpriseUser(
             id,
             account,
             passwordHasher.hash(password),
             enterpriseName,
+            enterpriseId,
             contactName,
             phone,
             "active",
@@ -172,7 +174,7 @@ public class SettlementService {
             currentUser.enterpriseName(),
             request.contactName() != null ? request.contactName() : currentUser.enterpriseName(),
             request.phone() != null ? request.phone() : "",
-            "",
+            LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")),
             "pending",
             null
         );
@@ -193,37 +195,45 @@ public class SettlementService {
     }
 
     /**
-     * 查看入驻企业的申请记录列表
+     * 查看入驻企业的申请记录列表（分页）
+     * 优先按 enterprise_id 过滤，未关联用户/老数据回退 enterprise_name 匹配
      *
      * @param token 登录凭证
-     * @return 当前企业的所有申请记录
+     * @param page 页码
+     * @param pageSize 每页记录数
+     * @return 当前企业的申请记录分页数据
      * @throws IllegalArgumentException 未登录时抛出
      */
-    public PageResponse<SettlementApplyItem> listApplies(String token) {
-        SettlementAuthUser currentUser = getCurrentUser(token);
-        if (currentUser == null) {
-            throw new IllegalArgumentException("请先登录");
-        }
-
-        List<SettlementApplyItem> records = parkQueryMapper.listSettlementApplies(currentUser.enterpriseUserId());
-        return PageResponse.of(records);
+    public PageResponse<SettlementApplyItem> listApplies(String token, int page, int pageSize) {
+        EnterpriseUserItem user = requireEnterpriseUser(token);
+        int offset = (page - 1) * pageSize;
+        List<SettlementApplyItem> records = parkQueryMapper.listSettlementApplies(
+            user.enterpriseId(), user.enterpriseName(), offset, pageSize
+        );
+        long total = parkQueryMapper.countSettlementApplies(user.enterpriseId(), user.enterpriseName());
+        return PageResponse.of(records, total, page, pageSize);
     }
 
     // ==================== 合同相关 ====================
 
     /**
-     * 查看入驻企业的合同列表
+     * 查看入驻企业的合同列表（分页）
+     * 优先按 enterprise_id 过滤，未关联用户/老数据回退 enterprise_name 匹配
      *
      * @param token 登录凭证
-     * @return 当前企业的所有合同记录
+     * @param page 页码
+     * @param pageSize 每页记录数
+     * @return 当前企业的合同记录分页数据
      * @throws IllegalArgumentException 未登录时抛出
      */
-    public List<SettlementContractItem> listContracts(String token) {
-        SettlementAuthUser currentUser = getCurrentUser(token);
-        if (currentUser == null) {
-            throw new IllegalArgumentException("请先登录");
-        }
-        return parkQueryMapper.listSettlementContracts(currentUser.enterpriseName());
+    public PageResponse<SettlementContractItem> listContracts(String token, int page, int pageSize) {
+        EnterpriseUserItem user = requireEnterpriseUser(token);
+        int offset = (page - 1) * pageSize;
+        List<SettlementContractItem> records = parkQueryMapper.listSettlementContracts(
+            user.enterpriseId(), user.enterpriseName(), offset, pageSize
+        );
+        long total = parkQueryMapper.countSettlementContracts(user.enterpriseId(), user.enterpriseName());
+        return PageResponse.of(records, total, page, pageSize);
     }
 
     // ==================== 报修相关 ====================
@@ -239,14 +249,12 @@ public class SettlementService {
      */
     @Transactional
     public SettlementRepairItem submitRepair(String token, SettlementRepairRequest request) {
-        SettlementAuthUser currentUser = getCurrentUser(token);
-        if (currentUser == null) {
-            throw new IllegalArgumentException("请先登录");
-        }
+        EnterpriseUserItem user = requireEnterpriseUser(token);
 
         String submitTime = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
         RepairUpsertRequest repairRequest = new RepairUpsertRequest(
-            currentUser.enterpriseName(),
+            user.enterpriseName(),
+            user.enterpriseId(),
             request.repairType(),
             request.content(),
             request.reporter(),
@@ -273,18 +281,23 @@ public class SettlementService {
     }
 
     /**
-     * 查看入驻企业的报修记录列表
+     * 查看入驻企业的报修记录列表（分页）
+     * 优先按 enterprise_id 过滤，未关联用户/老数据回退 enterprise_name 匹配
      *
      * @param token 登录凭证
-     * @return 当前企业的所有报修记录
+     * @param page 页码
+     * @param pageSize 每页记录数
+     * @return 当前企业的报修记录分页数据
      * @throws IllegalArgumentException 未登录时抛出
      */
-    public List<SettlementRepairItem> listRepairs(String token) {
-        SettlementAuthUser currentUser = getCurrentUser(token);
-        if (currentUser == null) {
-            throw new IllegalArgumentException("请先登录");
-        }
-        return parkQueryMapper.listSettlementRepairs(currentUser.enterpriseName());
+    public PageResponse<SettlementRepairItem> listRepairs(String token, int page, int pageSize) {
+        EnterpriseUserItem user = requireEnterpriseUser(token);
+        int offset = (page - 1) * pageSize;
+        List<SettlementRepairItem> records = parkQueryMapper.listSettlementRepairs(
+            user.enterpriseId(), user.enterpriseName(), offset, pageSize
+        );
+        long total = parkQueryMapper.countSettlementRepairs(user.enterpriseId(), user.enterpriseName());
+        return PageResponse.of(records, total, page, pageSize);
     }
 
     // ==================== 意见反馈相关 ====================
@@ -300,14 +313,12 @@ public class SettlementService {
      */
     @Transactional
     public SettlementFeedbackItem submitFeedback(String token, SettlementFeedbackRequest request) {
-        SettlementAuthUser currentUser = getCurrentUser(token);
-        if (currentUser == null) {
-            throw new IllegalArgumentException("请先登录");
-        }
+        EnterpriseUserItem user = requireEnterpriseUser(token);
 
         String submitTime = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
         FeedbackUpsertRequest feedbackRequest = new FeedbackUpsertRequest(
-            currentUser.enterpriseName(),
+            user.enterpriseName(),
+            user.enterpriseId(),
             request.feedbackType(),
             request.content(),
             submitTime,
@@ -327,18 +338,23 @@ public class SettlementService {
     }
 
     /**
-     * 查看入驻企业的意见反馈列表
+     * 查看入驻企业的意见反馈列表（分页）
+     * 优先按 enterprise_id 过滤，未关联用户/老数据回退 user_name（企业名称）匹配
      *
      * @param token 登录凭证
-     * @return 当前企业的所有反馈记录
+     * @param page 页码
+     * @param pageSize 每页记录数
+     * @return 当前企业的反馈记录分页数据
      * @throws IllegalArgumentException 未登录时抛出
      */
-    public List<SettlementFeedbackItem> listFeedbacks(String token) {
-        SettlementAuthUser currentUser = getCurrentUser(token);
-        if (currentUser == null) {
-            throw new IllegalArgumentException("请先登录");
-        }
-        return parkQueryMapper.listSettlementFeedbacks(currentUser.enterpriseName());
+    public PageResponse<SettlementFeedbackItem> listFeedbacks(String token, int page, int pageSize) {
+        EnterpriseUserItem user = requireEnterpriseUser(token);
+        int offset = (page - 1) * pageSize;
+        List<SettlementFeedbackItem> records = parkQueryMapper.listSettlementFeedbacks(
+            user.enterpriseId(), user.enterpriseName(), offset, pageSize
+        );
+        long total = parkQueryMapper.countSettlementFeedbacks(user.enterpriseId(), user.enterpriseName());
+        return PageResponse.of(records, total, page, pageSize);
     }
 
     // ==================== 企业资料相关 ====================
@@ -404,17 +420,35 @@ public class SettlementService {
     // ==================== 公告相关 ====================
 
     /**
-     * 查看系统公告列表
+     * 查看系统公告列表（分页）
      *
      * @param token 登录凭证
-     * @return 所有已发布的公告列表
+     * @param page 页码
+     * @param pageSize 每页记录数
+     * @return 已发布的公告分页数据
      * @throws IllegalArgumentException 未登录时抛出
      */
-    public List<SettlementNoticeItem> listNotices(String token) {
+    public PageResponse<SettlementNoticeItem> listNotices(String token, int page, int pageSize) {
         SettlementAuthUser currentUser = getCurrentUser(token);
         if (currentUser == null) {
             throw new IllegalArgumentException("请先登录");
         }
-        return parkQueryMapper.listSettlementNotices();
+        int offset = (page - 1) * pageSize;
+        List<SettlementNoticeItem> records = parkQueryMapper.listSettlementNotices(offset, pageSize);
+        long total = parkQueryMapper.countSettlementNotices();
+        return PageResponse.of(records, total, page, pageSize);
+    }
+
+    /**
+     * 解析当前登录企业用户的完整信息（含 enterprise_id）。
+     * 每次请求实时查询数据库，企业建档/改名后无需重新登录即可生效。
+     */
+    private EnterpriseUserItem requireEnterpriseUser(String token) {
+        SettlementAuthUser currentUser = getCurrentUser(token);
+        EnterpriseUserItem user = parkQueryMapper.getEnterpriseUserById(currentUser.enterpriseUserId());
+        if (user == null) {
+            throw new IllegalArgumentException("用户不存在");
+        }
+        return user;
     }
 }

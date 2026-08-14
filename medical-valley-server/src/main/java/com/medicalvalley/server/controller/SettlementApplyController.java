@@ -28,13 +28,17 @@ public class SettlementApplyController {
      * 分页查询当前用户的结算平台申请记录
      *
      * @param token 用户授权令牌，格式为"Bearer {token}"
+     * @param page 页码，默认第1页
+     * @param pageSize 每页记录数，默认500条
      * @return ApiResponse 包含申请列表分页数据
      */
     @GetMapping("/list")
     public ApiResponse<PageResponse<SettlementApplyItem>> list(
-            @RequestHeader("Authorization") String token) {
+            @RequestHeader("Authorization") String token,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "500") int pageSize) {
         String actualToken = token.replace("Bearer ", "");
-        var result = settlementService.listApplies(actualToken);
+        var result = settlementService.listApplies(actualToken, page, pageSize);
         return ApiResponse.success(result);
     }
 

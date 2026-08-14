@@ -13,8 +13,9 @@
 | `migration_repair_enterprise_name.sql` | 存量库迁移：`mv_repair_order` 补 `enterprise_name` 列 |
 | `migration_id_generator.sql` | 存量库迁移：新增 `mv_id_generator` 发号器表 |
 | `migration_session.sql` | 存量库迁移：新增 `mv_session` 登录会话表 |
+| `migration_enterprise_isolation.sql` | 存量库迁移：`mv_enterprise_user` / `mv_apply_record` / `mv_repair_order` / `mv_feedback` 增加 `enterprise_id` 列（BIGINT NULL + 索引），并按企业名匹配回填（幂等，可重复执行；匹配不上的保留 NULL，查询端按名称兜底） |
 
-种子数据量：企业 60、场地 120、入驻申请 80、合同 90、车位 180、报修 100、公告 36、管理员 18、反馈 100。
+种子数据量：企业 60、场地 120、入驻申请 80、合同 90、车位 180、报修 100、公告 36、管理员 18、反馈 100。入驻申请种子随 `enterprise_id` 一并生成（申请与企业按 ID 关联）；报修/反馈种子无企业归属，`enterprise_id` 为 NULL。
 
 ## 数据表
 
@@ -28,7 +29,7 @@
 
 ### `mv_apply_record` — 入驻申请
 
-`uk apply_no`（编号规则 `SQ+yyyyMMdd+4位序号`），含企业名、联系人、电话、申请日期、状态、驳回原因；按 `enterprise_name` 与企业弱关联。
+`uk apply_no`（编号规则 `SQ+yyyyMMdd+4位序号`），含企业名、联系人、电话、申请日期、状态、驳回原因；`enterprise_id`（BIGINT NULL，索引）关联 `mv_enterprise`，创建时按企业名匹配写入，审批通过建档后回写；历史数据已按企业名回填，未匹配的保留 NULL。
 
 ### `mv_contract` — 合同
 
@@ -40,7 +41,7 @@
 
 ### `mv_repair_order` — 报修工单
 
-`uk repair_no`（编号规则 `BX+yyyyMMdd+4位序号`），含类型、报修内容、报修人、电话、提交时间、状态、处理人 `handler_name`、进度 `progress`；`idx status/type/submit_time`。
+`uk repair_no`（编号规则 `BX+yyyyMMdd+4位序号`），含类型、报修内容、报修人、电话、提交时间、状态、处理人 `handler_name`、进度 `progress`；`idx status/type/submit_time`；企业端提交时写入 `enterprise_name` 与 `enterprise_id`（BIGINT NULL，索引，关联 `mv_enterprise`），历史数据已按企业名回填，未匹配的保留 NULL。
 
 ### `mv_notice` — 公告
 
@@ -52,7 +53,7 @@
 
 ### `mv_feedback` — 意见反馈
 
-**主键为 VARCHAR**（`FB+日期+序号`），含用户名、类型、内容、提交时间、状态、处理时长 `process_time`（小时）。
+**主键为 VARCHAR**（`FB+日期+序号`），含用户名、类型、内容、提交时间、状态、处理时长 `process_time`（小时）；企业端反馈以企业名为 `user_name` 提交，并写入 `enterprise_id`（BIGINT NULL，索引，关联 `mv_enterprise`），历史数据已按 `user_name = 企业名` 回填，未匹配的保留 NULL。
 
 ### `mv_dict` — 字典
 
@@ -64,7 +65,7 @@
 
 ### `mv_enterprise_user` — 企业端用户
 
-`uk account`，含密码哈希、企业名 `enterprise_name`、联系人、电话、状态（默认 `pending`）、`apply_id` 关联入驻申请（仅索引，无外键）、`last_login`。
+`uk account`，含密码哈希、企业名 `enterprise_name`、`enterprise_id`（BIGINT NULL，索引，关联 `mv_enterprise`；注册时企业已建档则写入，审批通过建档后按 `apply_id` 回写）、联系人、电话、状态（默认 `pending`）、`apply_id` 关联入驻申请（仅索引，无外键）、`last_login`。
 
 ### `mv_id_generator` — ID 发号器
 
@@ -77,17 +78,20 @@
 ## 表关系
 
 ```
-mv_enterprise ──┬──< mv_space          (enterprise_id 外键 + enterprise_name 冗余)
-                ├──< mv_contract       (enterprise_id 外键)
-                └──< mv_parking_space  (enterprise_id 外键)
+mv_enterprise ──┬──< mv_space           (enterprise_id 外键 + enterprise_name 冗余)
+                ├──< mv_contract        (enterprise_id 外键 + enterprise_name 冗余)
+                ├──< mv_parking_space   (enterprise_id 外键 + enterprise_name 冗余)
+                ├──< mv_apply_record    (enterprise_id 索引关联，非外键)
+                ├──< mv_repair_order    (enterprise_id 索引关联，非外键)
+                ├──< mv_feedback        (enterprise_id 索引关联，非外键)
+                └──< mv_enterprise_user (enterprise_id 索引关联，非外键)
 
 mv_apply_record ──< mv_enterprise_user (apply_id 索引关联)
-mv_apply_record ~ ~ mv_enterprise      (enterprise_name 字符串弱关联)
-mv_repair_order / mv_notice / mv_feedback / mv_session 独立存在，按企业名/用户名字符串弱关联或无关联
+mv_notice / mv_session 独立存在
 ```
 
 - 强关联仅三处外键（`mv_space` / `mv_contract` / `mv_parking_space` → `mv_enterprise`）。
-- 企业端「我的申请/合同/报修」均通过 `enterprise_name` 字符串匹配实现数据隔离。
+- 企业端「我的申请/合同/报修/反馈」以 `enterprise_id` 关联过滤为主（企业改名不断联），`enterprise_name` / `user_name` 字符串匹配兜底（覆盖 `enterprise_id` 为 NULL 的历史数据）。
 
 ## 主要状态枚举（字典定义）
 

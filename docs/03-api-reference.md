@@ -7,6 +7,7 @@
 - 认证：除公开接口外均需请求头 `Authorization: Bearer {token}`
   - 管理端 Token 前缀 `park-`，企业端 Token 前缀 `settlement-`
 - 权限列：`@RequirePermission` 注解值（格式 `{资源}:{操作}`），详见 [05-安全与权限](./05-security-and-permissions.md)
+- 分页：所有列表接口均为服务端真分页（`LIMIT/OFFSET` + 独立 `COUNT`），统一返回 `PageResponse<T>` = `{ total, page, pageSize, totalPages, records }`；除企业列表（默认 `page=1, pageSize=10`）外，各列表默认 `page=1, pageSize=500`（对齐前端全量展示现状），显式传 `page`/`pageSize` 即按页取数
 
 ## 公开接口（无需认证）
 
@@ -37,7 +38,8 @@
 
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
-| GET | `/api/enterprises?keyword&status&page&pageSize` | 分页列表（唯一支持真分页的接口，默认 page=1, pageSize=10） | `enterprise:view` |
+| GET | `/api/enterprises?keyword&status&page&pageSize` | 分页列表（默认 page=1, pageSize=10） | `enterprise:view` |
+| GET | `/api/enterprises/stats/distribution` | 企业分布统计（行业分布 + 规模分布，全量聚合供企业页图表使用，返回 `{ industries: [{industry, count}], scales: [{scale, count}] }`） | `enterprise:view` |
 | GET | `/api/enterprises/{id}` | 详情 | `enterprise:view` |
 | POST | `/api/enterprises` | 创建 | `enterprise:create` |
 | PUT | `/api/enterprises/{id}` | 更新 | `enterprise:update` |
@@ -47,7 +49,7 @@
 
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
-| GET | `/api/spaces?building&keyword` | 列表（按楼栋/关键字筛选） | `space:view` |
+| GET | `/api/spaces?building&keyword&page&pageSize` | 分页列表（按楼栋/关键字筛选） | `space:view` |
 | GET | `/api/spaces/{id}` | 详情 | `space:view` |
 | POST | `/api/spaces` | 创建（`reserved`/`in-use` 状态必须关联企业） | `space:create` |
 | PUT | `/api/spaces/{id}` | 更新 | `space:update` |
@@ -57,17 +59,17 @@
 
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
-| GET | `/api/applies?status` | 列表 | `apply:view` |
+| GET | `/api/applies?status&page&pageSize` | 分页列表 | `apply:view` |
 | GET | `/api/applies/{id}` | 详情 | `apply:view` |
 | POST | `/api/applies` | 创建（自动生成 `applyNo`） | `apply:create` |
-| PUT | `/api/applies/{id}` | 更新/审批（改 `status`、`reason`） | `apply:update` |
+| PUT | `/api/applies/{id}` | 更新/审批（改 `status`、`reason`；置为 `approved` 时若企业未建档则自动创建 `mv_enterprise` 档案，并回写申请单与企业用户的 `enterprise_id`、激活企业用户） | `apply:update` |
 | DELETE | `/api/applies/{id}` | 删除 | `apply:delete` |
 
 ### 合同管理 `ContractController` — `/api/contracts`
 
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
-| GET | `/api/contracts?keyword&status&type` | 列表（按到期日升序） | `contract:view` |
+| GET | `/api/contracts?keyword&status&type&page&pageSize` | 分页列表（按到期日升序） | `contract:view` |
 | GET | `/api/contracts/amount-trend` | 合同金额月度趋势（近 12 个月按签订月份汇总金额，无数据月份补零，返回 `{ months, amounts }`，单位元） | `contract:view` |
 | GET | `/api/contracts/{id}` | 详情 | `contract:view` |
 | POST | `/api/contracts` | 创建（校验编号唯一、企业存在） | `contract:create` |
@@ -78,7 +80,7 @@
 
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
-| GET | `/api/parkings?area&keyword` | 列表（按区域/编号/车牌/车主筛选） | `parking:view` |
+| GET | `/api/parkings?area&keyword&page&pageSize` | 分页列表（按区域/编号/车牌/车主筛选） | `parking:view` |
 | GET | `/api/parkings/{id}` | 详情 | `parking:view` |
 | POST | `/api/parkings` | 创建 | `parking:create` |
 | PUT | `/api/parkings/{id}` | 更新 | `parking:update` |
@@ -88,7 +90,7 @@
 
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
-| GET | `/api/repairs?keyword&status&type` | 工单列表 | `repair:view` |
+| GET | `/api/repairs?keyword&status&type&page&pageSize` | 分页工单列表 | `repair:view` |
 | GET | `/api/repairs/stats` | 工单统计（各状态工单数、处理中平均进度、完成率；工单无完成时间字段，不提供完成时效） | `repair:view` |
 | GET | `/api/repairs/{id}` | 工单详情 | `repair:view` |
 | POST | `/api/repairs` | 创建（自动生成 `repairNo`） | `repair:create` |
@@ -99,7 +101,7 @@
 
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
-| GET | `/api/notices?range` | 列表（range: `week`/`month`/`older`，仅已发布） | `notice:view` |
+| GET | `/api/notices?range&page&pageSize` | 分页列表（range: `week`/`month`/`older`，仅已发布） | `notice:view` |
 | GET | `/api/notices/{id}` | 详情 | `notice:view` |
 | POST | `/api/notices` | 发布 | `notice:create` |
 | PUT | `/api/notices/{id}` | 更新 | `notice:update` |
@@ -111,7 +113,7 @@
 
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
-| GET | `/api/feedbacks?keyword&status&type` | 列表 | `feedback:view` |
+| GET | `/api/feedbacks?keyword&status&type&page&pageSize` | 分页列表 | `feedback:view` |
 | GET | `/api/feedbacks/stats/process-time` | 处理时效统计（全部平均处理时长 + 按类型分组平均处理时长，单位小时，返回 `{ averageProcessTime, byType }`） | `feedback:view` |
 | GET | `/api/feedbacks/{id}` | 详情 | `feedback:view` |
 | POST | `/api/feedbacks` | 创建（自动生成 FB 编号） | `feedback:create` |
@@ -122,7 +124,8 @@
 
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
-| GET | `/api/admins?keyword&role&department` | 列表 | `admin:view` |
+| GET | `/api/admins?keyword&role&department&page&pageSize` | 分页列表 | `admin:view` |
+| GET | `/api/admins/stats/distribution` | 管理员分布统计（角色分布 + 部门人员分布，全量聚合供管理员页图表使用，返回 `{ roles: [{role, count}], departments: [{department, count}] }`） | `admin:view` |
 | GET | `/api/admins/{id}` | 详情 | `admin:view` |
 | POST | `/api/admins` | 创建（密码 PBKDF2 加密入库） | `admin:create` |
 | PUT | `/api/admins/{id}` | 更新（可选改密码） | `admin:update` |
@@ -137,7 +140,7 @@
 
 ## 企业入驻端 `/api/settlement/**`
 
-使用 `settlement-` 前缀 Token；除 auth 外均需登录。**不使用 `@RequirePermission`**，数据隔离基于「只能看自己企业的数据」（按 `enterprise_name` 匹配）。
+使用 `settlement-` 前缀 Token；除 auth 外均需登录。**不使用 `@RequirePermission`**，数据隔离基于「只能看自己企业的数据」——按 `enterprise_id` 关联过滤为主，`enterprise_name` 字符串匹配兜底（覆盖未回填 `enterprise_id` 的历史数据）。各 list 接口均为服务端分页，返回 `PageResponse`，支持 `page`/`pageSize`（默认 1/500）。
 
 ### 企业认证 `SettlementAuthController` — `/api/settlement/auth`（拦截器放行）
 
@@ -152,28 +155,28 @@
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/settlement/apply/list` | 本企业申请记录（联表按 `enterprise_name` 匹配） |
-| POST | `/api/settlement/apply/submit` | 提交入驻申请（复用 `ApplyService` 建单，回写企业用户 `status`/`apply_id`） |
+| GET | `/api/settlement/apply/list?page&pageSize` | 本企业申请记录分页（按 `enterprise_id` 过滤，企业名兜底） |
+| POST | `/api/settlement/apply/submit` | 提交入驻申请（复用 `ApplyService` 建单，申请日期取服务端当天，回写企业用户 `status`/`apply_id`） |
 
 ### 合同 `SettlementContractController` — `/api/settlement/contracts`
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/settlement/contracts/list` | 本企业合同列表（按 `enterprise_name` 过滤） |
+| GET | `/api/settlement/contracts/list?page&pageSize` | 本企业合同分页列表（按 `enterprise_id` 过滤，企业名兜底） |
 
 ### 报修 `SettlementRepairController` — `/api/settlement/repairs`
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/settlement/repairs/list` | 本企业报修记录 |
-| POST | `/api/settlement/repairs/submit` | 提交报修（初始 `status=pending`、`progress=0`） |
+| GET | `/api/settlement/repairs/list?page&pageSize` | 本企业报修记录分页（按 `enterprise_id` 过滤，企业名兜底） |
+| POST | `/api/settlement/repairs/submit` | 提交报修（初始 `status=pending`、`progress=0`，写入 `enterprise_id`） |
 
 ### 意见反馈 `SettlementFeedbackController` — `/api/settlement/feedbacks`
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/settlement/feedbacks/list` | 本企业反馈记录（按 `user_name = 企业名` 过滤） |
-| POST | `/api/settlement/feedbacks/submit` | 提交反馈（复用 `FeedbackService` 建单，初始 `status=pending`） |
+| GET | `/api/settlement/feedbacks/list?page&pageSize` | 本企业反馈记录分页（按 `enterprise_id` 过滤，`user_name = 企业名` 兜底） |
+| POST | `/api/settlement/feedbacks/submit` | 提交反馈（复用 `FeedbackService` 建单，初始 `status=pending`，写入 `enterprise_id`） |
 
 ### 企业资料 `SettlementProfileController` — `/api/settlement/profile`
 
@@ -187,7 +190,7 @@
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/settlement/notices/list` | 已发布公告列表 |
+| GET | `/api/settlement/notices/list?page&pageSize` | 已发布公告分页列表 |
 
 ## 参数校验
 

@@ -2,6 +2,7 @@ package com.medicalvalley.server.controller;
 
 import com.medicalvalley.server.common.ApiResponse;
 import com.medicalvalley.server.common.PageResponse;
+import com.medicalvalley.server.modules.admin.AdminDistributionResponse;
 import com.medicalvalley.server.modules.admin.AdminItem;
 import com.medicalvalley.server.modules.admin.AdminUpsertRequest;
 import com.medicalvalley.server.security.RequirePermission;
@@ -40,6 +41,8 @@ public class AdminController {
      * @param keyword 搜索关键字，用于匹配管理员姓名或用户名，可选
      * @param role 角色筛选条件，可选（如：超级管理员、普通管理员）
      * @param department 部门筛选条件，可选
+     * @param page 页码，默认第1页
+     * @param pageSize 每页记录数，默认500条（对齐前端全量展示现状）
      * @return ApiResponse 包含管理员分页列表数据
      */
     @GetMapping
@@ -47,9 +50,23 @@ public class AdminController {
     public ApiResponse<PageResponse<AdminItem>> list(
         @RequestParam(required = false) String keyword,
         @RequestParam(required = false) String role,
-        @RequestParam(required = false) String department
+        @RequestParam(required = false) String department,
+        @RequestParam(defaultValue = "1") int page,
+        @RequestParam(defaultValue = "500") int pageSize
     ) {
-        return ApiResponse.success(adminService.listAdmins(keyword, role, department));
+        return ApiResponse.success(adminService.listAdmins(keyword, role, department, page, pageSize));
+    }
+
+    /**
+     * 获取管理员分布统计
+     * 返回角色分布、部门人员分布（全量聚合，供图表使用，不受列表分页影响）
+     *
+     * @return ApiResponse 包含管理员分布统计数据
+     */
+    @GetMapping("/stats/distribution")
+    @RequirePermission("admin:view")
+    public ApiResponse<AdminDistributionResponse> distribution() {
+        return ApiResponse.success(adminService.getDistribution());
     }
 
     /**

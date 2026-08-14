@@ -122,12 +122,21 @@ export interface SettlementContractItem {
 
 /**
  * 获取企业端合同列表
- * @returns 合同列表
+ * @returns 合同分页数据
  */
 export const getSettlementContractList = () =>
-  requestData<SettlementContractItem[]>('/api/settlement/contracts/list', {
+  requestData<ContractPageResponse>('/api/settlement/contracts/list', {
     tokenKey: 'settlement-token',
   })
+
+/** 合同分页响应结构 */
+interface ContractPageResponse {
+  total: number                             // 总记录数
+  page: number                              // 当前页码
+  pageSize: number                          // 每页条数
+  totalPages: number                        // 总页数
+  records: SettlementContractItem[]         // 合同列表
+}
 
 // ==================== 报修 ====================
 
@@ -159,12 +168,21 @@ export interface SettlementRepairPayload {
 
 /**
  * 获取企业端报修列表
- * @returns 报修列表
+ * @returns 报修分页数据
  */
 export const getSettlementRepairList = () =>
-  requestData<SettlementRepairItem[]>('/api/settlement/repairs/list', {
+  requestData<RepairPageResponse>('/api/settlement/repairs/list', {
     tokenKey: 'settlement-token',
   })
+
+/** 报修分页响应结构 */
+interface RepairPageResponse {
+  total: number                             // 总记录数
+  page: number                              // 当前页码
+  pageSize: number                          // 每页条数
+  totalPages: number                        // 总页数
+  records: SettlementRepairItem[]           // 报修列表
+}
 
 /**
  * 提交报修
@@ -202,12 +220,21 @@ export interface SettlementFeedbackPayload {
 
 /**
  * 获取企业端反馈列表
- * @returns 反馈列表
+ * @returns 反馈分页数据
  */
 export const getSettlementFeedbackList = () =>
-  requestData<SettlementFeedbackItem[]>('/api/settlement/feedbacks/list', {
+  requestData<FeedbackPageResponse>('/api/settlement/feedbacks/list', {
     tokenKey: 'settlement-token',
   })
+
+/** 反馈分页响应结构 */
+interface FeedbackPageResponse {
+  total: number                             // 总记录数
+  page: number                              // 当前页码
+  pageSize: number                          // 每页条数
+  totalPages: number                        // 总页数
+  records: SettlementFeedbackItem[]         // 反馈列表
+}
 
 /**
  * 提交意见反馈
@@ -285,9 +312,18 @@ export interface SettlementNoticeItem {
 
 /**
  * 获取企业端公告列表
- * @returns 公告列表
+ * @returns 公告分页数据
  */
 export const getSettlementNoticeList = () =>
-  requestData<SettlementNoticeItem[]>('/api/settlement/notices/list', {
+  requestData<NoticePageResponse>('/api/settlement/notices/list', {
     tokenKey: 'settlement-token',
   })
+
+/** 公告分页响应结构 */
+interface NoticePageResponse {
+  total: number                             // 总记录数
+  page: number                              // 当前页码
+  pageSize: number                          // 每页条数
+  totalPages: number                        // 总页数
+  records: SettlementNoticeItem[]           // 公告列表
+}

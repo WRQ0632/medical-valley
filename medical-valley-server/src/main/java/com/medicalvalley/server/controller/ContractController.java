@@ -41,6 +41,8 @@ public class ContractController {
      * @param keyword 搜索关键字，用于匹配合同名称或相关企业名称，可选
      * @param status 合同状态筛选条件，可选（如：生效中、已到期、已终止）
      * @param type 合同类型筛选条件，可选（如：租赁合同、服务合同）
+     * @param page 页码，默认第1页
+     * @param pageSize 每页记录数，默认500条（对齐前端全量展示现状）
      * @return ApiResponse 包含合同分页列表数据
      */
     @GetMapping
@@ -48,9 +50,11 @@ public class ContractController {
     public ApiResponse<PageResponse<ContractItem>> list(
         @RequestParam(required = false) String keyword,
         @RequestParam(required = false) String status,
-        @RequestParam(required = false) String type
+        @RequestParam(required = false) String type,
+        @RequestParam(defaultValue = "1") int page,
+        @RequestParam(defaultValue = "500") int pageSize
     ) {
-        return ApiResponse.success(contractService.listContracts(keyword, status, type));
+        return ApiResponse.success(contractService.listContracts(keyword, status, type, page, pageSize));
     }
 
     /**

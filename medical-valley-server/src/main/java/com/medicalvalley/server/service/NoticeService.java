@@ -25,10 +25,15 @@ public class NoticeService {
      * 分页查询公告列表
      *
      * @param range 公告范围筛选（如：全部、企业端、管理端等）
+     * @param page 页码
+     * @param pageSize 每页记录数
      * @return 分页后的公告列表
      */
-    public PageResponse<NoticeItem> listNotices(String range) {
-        return PageResponse.of(parkQueryMapper.listNotices(range));
+    public PageResponse<NoticeItem> listNotices(String range, int page, int pageSize) {
+        int offset = (page - 1) * pageSize;
+        List<NoticeItem> records = parkQueryMapper.listNotices(range, offset, pageSize);
+        long total = parkQueryMapper.countNoticesByFilter(range);
+        return PageResponse.of(records, total, page, pageSize);
     }
 
     /**

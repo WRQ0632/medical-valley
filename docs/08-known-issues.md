@@ -19,8 +19,8 @@
 - ~~**内存会话**：Token 存于 `ConcurrentHashMap`，重启即全员掉线，不支持多实例。`SessionService` 接口已预留替换空间（如 Redis）。~~ **已修复（2026-08-14）**：新增 `mv_session` 表 + `SessionMapper` + `DbSessionService`（`@Primary`），会话持久化到 MySQL（用户信息 JSON 存 `payload` 列，TTL 8 小时不变，读写时顺带清理过期行），重启后登录态不失效，多实例可共享会话；`InMemorySessionService` 保留作回退/测试；存量库执行 `sql/migration_session.sql` 迁移。
 - ~~**无定时任务**：合同「即将到期」（`expiring`）与工单「超时」（`timeout`）均靠状态字段手工维护，无自动流转。~~ **已修复（2026-08-14）**：启动类加 `@EnableScheduling`，新增 `job/StatusScheduler` + `mapper/StatusJobMapper` + `config/AppJobsProperties`（`app.jobs` 前缀）；合同每天 01:17 流转（过期置 `expired`、30 天内到期置 `expiring`，阈值 `app.jobs.contract-expiring-days`），工单每小时第 23 分钟流转（超 48 小时未完成置 `timeout`，阈值 `app.jobs.repair-timeout-hours`），启动后经 `ApplicationRunner` 立即执行一遍收敛存量数据；管理端手工改状态能力保留。
 - ~~**ID 生成**：全部 `SELECT MAX(id)+1` 应用层取号，高并发下有主键冲突风险。~~ **已修复（2026-08-11）**：改为 `mv_id_generator` 发号器表取号（行锁 + `LAST_INSERT_ID`），并发安全；存量库执行 `sql/migration_id_generator.sql` 迁移。
-- **「伪分页」**：除企业列表外，所有列表接口全量返回后包分页壳，数据量大时有性能隐患。
-- **弱关联**：企业端数据隔离依赖 `enterprise_name` 字符串匹配，企业改名会导致数据断联。
+- ~~**「伪分页」**：除企业列表外，所有列表接口全量返回后包分页壳，数据量大时有性能隐患。~~ **已修复（2026-08-14）**：管理端 spaces/applies/contracts/parkings/repairs/notices/feedbacks/admins 与企业端 5 个 list 全部改为服务端真分页（`LIMIT/OFFSET` + 独立 `COUNT`，筛选条件下推 `WHERE`），`PageResponse` 结构不变；各列表新增可选 `page`/`pageSize` 参数（默认 1/500，企业列表保持 1/10），对齐前端无分页 UI、全量展示的现状；企业页行业/规模分布、管理员页角色/部门分布两处「前端聚合当前页数据」的图表改由新增统计接口供数（`GET /api/enterprises/stats/distribution`、`GET /api/admins/stats/distribution`）。
+- ~~**弱关联**：企业端数据隔离依赖 `enterprise_name` 字符串匹配，企业改名会导致数据断联。~~ **已修复（2026-08-14）**：`mv_enterprise_user` / `mv_apply_record` / `mv_repair_order` / `mv_feedback` 增加 `enterprise_id` 列（索引，非外键），存量数据按企业名回填（存量库执行 `sql/migration_enterprise_isolation.sql`）；审批通过时自动创建 `mv_enterprise` 档案并回写申请单与企业用户的 `enterprise_id`，企业端提交报修/反馈时写入 `enterprise_id`；企业端各列表以 `enterprise_id` 过滤为主、企业名匹配兜底，企业改名后数据不断联。**已知边界**：回填时企业名匹配不上 `mv_enterprise` 的历史数据（如种子用户 test1 的「康泰医疗器械有限公司」报修/反馈）`enterprise_id` 保持 NULL，仅靠名称兜底匹配可见——此类数据在企业改名后仍按旧名匹配，若企业用户表中的 `enterprise_name` 与数据行上的名称同时被改则断联；另管理端改企业名不会同步 `mv_enterprise_user.enterprise_name`（展示名以企业用户表为准）。
 - 权限模型中 `apply:approve`、`repair:process`、`feedback:reply` 已定义但未挂到任何后端端点。
 
 ## 前端

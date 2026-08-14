@@ -55,7 +55,7 @@ const applyStatuses = computed<ApplyStatus[]>(() => [
 
 const loadPortalData = async () => {
   try {
-    const [applyPage, noticeList] = await Promise.all([
+    const [applyPage, noticePage] = await Promise.all([
       getSettlementApplyList(),
       getSettlementNoticeList(),
     ])
@@ -65,7 +65,7 @@ const loadPortalData = async () => {
       processing: records.filter(r => r.status === 'processing').length,
       approved: records.filter(r => r.status === 'approved').length,
     }
-    notices.value = noticeList.slice(0, 3).map(n => ({ title: n.title, date: n.publishDate }))
+    notices.value = noticePage.records.slice(0, 3).map(n => ({ title: n.title, date: n.publishDate }))
   } catch (error) {
     console.error(error)
   }

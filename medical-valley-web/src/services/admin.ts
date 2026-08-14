@@ -44,6 +44,37 @@ export interface AdminPayload {
 export const getAdminList = () => requestData<AdminPageResponse>('/api/admins')
 
 /**
+ * 按角色统计的管理员数量
+ */
+export interface AdminRoleCount {
+  role: string                     // 角色编码
+  count: number                    // 管理员数量
+}
+
+/**
+ * 按部门统计的管理员数量
+ */
+export interface AdminDepartmentCount {
+  department: string               // 部门
+  count: number                    // 管理员数量
+}
+
+/**
+ * 管理员分布统计数据（角色分布、部门人员分布，全量聚合供图表使用）
+ */
+export interface AdminDistribution {
+  roles: AdminRoleCount[]           // 各角色管理员数量
+  departments: AdminDepartmentCount[]  // 各部门管理员数量
+}
+
+/**
+ * 获取管理员分布统计
+ * @returns 管理员角色/部门分布数据
+ */
+export const getAdminDistribution = () =>
+  requestData<AdminDistribution>('/api/admins/stats/distribution')
+
+/**
  * 创建管理员账户
  * @param payload - 管理员信息
  * @returns 创建的管理员信息

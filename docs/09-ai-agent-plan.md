@@ -72,7 +72,7 @@
 - **竞争判断**：系统本身处红海，AI Agent 是唯一差异化，窗口期约 1~2 年——用 AI 抢客户，用续费留客户
 - **商业化前置短板**（需在交付前补齐，详见 [08-已知问题](./08-known-issues.md)）：
   1. ~~会话持久化（Redis 替换内存会话）~~ **已完成（2026-08-14）**：按零新增中间件原则改为 MySQL `mv_session` 表持久化（未引入 Redis），重启不掉线
-  2. 真分页 + 企业 ID 数据隔离（替换 enterprise_name 字符串匹配）
+  2. ~~真分页 + 企业 ID 数据隔离（替换 enterprise_name 字符串匹配）~~ **已完成（2026-08-14）**：全部列表接口改服务端真分页（`LIMIT/OFFSET` + `COUNT`，`page`/`pageSize` 默认 1/500，企业列表 1/10）；四张企业端相关表加 `enterprise_id` 列并按名回填（`sql/migration_enterprise_isolation.sql`），审批通过自动建档并回写关联，企业端查询 `enterprise_id` 为主、名称兜底，改名不断联（已回归验证）；企业页/管理员页分布图表改接 `/api/enterprises/stats/distribution`、`/api/admins/stats/distribution`
   3. ~~定时任务（合同到期 / 工单超时自动流转）~~ **已完成（2026-08-14）**：新增 `StatusScheduler`，合同每天 01:17（过期 / 临期）、工单每小时第 23 分钟（超时）自动流转，阈值走 `app.jobs.*` 配置，启动后立即执行一遍收敛存量数据
   4. ~~清理演示数据（`ParkQueryService`、`ParkDataStore`、前端硬编码图表）~~ **已完成（2026-08-14）**：grep 确认零引用后删除两个遗留类；前端合同趋势 / 报修 / 反馈三处硬编码图表及 `ParkHeader` 通知下拉改接真实统计接口（`/api/contracts/amount-trend`、`/api/repairs/stats`、`/api/feedbacks/stats/process-time`、`/api/notices?range=week`），报修因无完成时间字段改为展示状态统计 / 平均进度 / 完成率等真实指标
   5. 部署标准化（合并 SQL 脚本、一键初始化）

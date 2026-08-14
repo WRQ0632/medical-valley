@@ -51,7 +51,7 @@
 ## 通用机制（common/）
 
 - **`ApiResponse<T>`**：统一响应体 `{ success, message, data }`。
-- **`PageResponse<T>`**：分页响应 `{ total, page, pageSize, totalPages, records }`。注意：仅企业管理接口是真正的服务端分页，其余列表接口均为全量返回后包一层分页壳（`PageResponse.of(records)`）。
+- **`PageResponse<T>`**：分页响应 `{ total, page, pageSize, totalPages, records }`。所有列表接口均为真正的服务端分页（SQL `LIMIT/OFFSET` + 独立 `COUNT` 查询，筛选条件下推到 `WHERE`）。管理端各列表 `page` 默认 1、`pageSize` 默认 500（对齐前端无分页 UI、全量展示的现状；显式传 `page`/`pageSize` 即按页取数），企业列表除外（`pageSize` 默认 10）；企业端各 list 同样支持 `page`/`pageSize`（默认 1/500）。
 - **`GlobalExceptionHandler`**（`@RestControllerAdvice`）：
   - `IllegalArgumentException` → 400
   - `SecurityException` → 403
@@ -65,10 +65,10 @@
 
 - 全部使用注解 SQL（`@Select` / `@Insert` / `@Update` / `@Delete`），配合 Java 21 text block 书写，**无 XML 文件**。
 - 列表查询用 `@Select({"<script>", ...})` 内嵌 `<script>` + `<where>` + `<if>` 实现动态筛选（关键字 `LIKE CONCAT('%',#{kw},'%')`、状态/类型过滤，`'all'` 视为不过滤）。
-- 全库唯一的联表查询：`listSettlementApplies` —— `mv_apply_record a INNER JOIN mv_enterprise_user u ON u.enterprise_name = a.enterprise_name WHERE u.id = #{userId}`（按企业名弱关联）。
+- 企业端数据隔离：企业端各列表（申请/合同/报修/反馈）按 `enterprise_id` 关联过滤，SQL 形如 `WHERE (#{enterpriseId} IS NOT NULL AND enterprise_id = #{enterpriseId}) OR enterprise_name = #{enterpriseName}`——`enterprise_id` 为主、企业名字符串匹配兜底（覆盖未回填 `enterprise_id` 的历史数据）；当前企业用户的 `enterpriseId` 每次请求实时查库（`requireEnterpriseUser`），不依赖会话快照，审批建档/企业改名后无需重新登录。全库无联表业务查询。
 - **ID 生成**：不使用自增主键，通过 `mv_id_generator` 发号器表取号（`INSERT ... ON DUPLICATE KEY UPDATE value = LAST_INSERT_ID(value + 1)` + `SELECT LAST_INSERT_ID()`），行锁 + 连接级 `LAST_INSERT_ID()` 保证并发安全；业务编号（`SQ`/`BX`/`FB` 等）在 Service 层基于取到的 ID 拼接。
 - 查询中用 `DATE_FORMAT(...,'%Y-%m-%d')` 直接输出字符串日期，与 record 的 String 字段对应；大量使用 `IFNULL(...,'-')` 做空值兜底。
-- 仪表盘统计：十余条 COUNT 聚合 + 2 条 `GROUP BY DATE_FORMAT(date,'%Y-%m')` 的月度趋势查询；另有领域统计查询——合同金额月度汇总（`listContractAmountByMonth`）、反馈分类型平均处理时长（`listAvgProcessTimeByType` / `avgFeedbackProcessTime`）、报修状态计数与处理中平均进度（`countRepairsByStatus` / `avgProcessingRepairProgress`）。
+- 仪表盘统计：十余条 COUNT 聚合 + 2 条 `GROUP BY DATE_FORMAT(date,'%Y-%m')` 的月度趋势查询；另有领域统计查询——合同金额月度汇总（`listContractAmountByMonth`）、反馈分类型平均处理时长（`listAvgProcessTimeByType` / `avgFeedbackProcessTime`）、报修状态计数与处理中平均进度（`countRepairsByStatus` / `avgProcessingRepairProgress`）、企业行业/规模分布（`countEnterprisesByIndustry` / `countEnterprisesByScale`）、管理员角色/部门分布（`countAdminsByRole` / `countAdminsByDepartment`）。
 
 ## 核心业务流（service/）
 
@@ -81,9 +81,10 @@
 
 ### 入驻申请审批流
 
-1. 企业端 `SettlementService.submitApply` 提交：创建 `mv_apply_record`（status=`pending`，编号 `SQ+yyyyMMdd+4位序号`），回写 `mv_enterprise_user.status='pending'` 与 `apply_id`；
+1. 企业端 `SettlementService.submitApply` 提交：创建 `mv_apply_record`（status=`pending`，编号 `SQ+yyyyMMdd+4位序号`，申请日期取服务端当天；企业已建档时同步写入 `enterprise_id`），回写 `mv_enterprise_user.status='pending'` 与 `apply_id`；
 2. 管理端无独立审批端点，通过 `PUT /api/applies/{id}` 更新 `status`（`approved` / `rejected` + `reason`）完成审批；
-3. 权限模型中预留了 `apply:approve` 权限，但未挂到任何端点。
+3. **审批通过自动建档**（`ApplyService.linkEnterpriseOnApproval`）：`status` 变为 `approved` 时按企业名查 `mv_enterprise`，不存在则以申请单字段（行业/规模/联系人/电话/申请日期）自动创建企业档案；随后回写 `mv_apply_record.enterprise_id`，并按 `apply_id` 回写 `mv_enterprise_user.enterprise_id`、将其状态激活为 `active`（否则审批后企业用户无法登录）。企业端后续提交报修/反馈时一并写入 `enterprise_id`；
+4. 权限模型中预留了 `apply:approve` 权限，但未挂到任何端点。
 
 ### 报修工单流转
 

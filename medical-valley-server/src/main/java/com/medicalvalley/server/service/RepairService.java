@@ -31,10 +31,15 @@ public class RepairService {
      * @param keyword 搜索关键字
      * @param status 报修状态筛选（pending/processing/completed等）
      * @param type 报修类型筛选（水电/空调/消防/门禁/其他）
+     * @param page 页码
+     * @param pageSize 每页记录数
      * @return 分页后的报修记录列表
      */
-    public PageResponse<RepairItem> listRepairs(String keyword, String status, String type) {
-        return PageResponse.of(parkQueryMapper.listRepairs(keyword, status, type));
+    public PageResponse<RepairItem> listRepairs(String keyword, String status, String type, int page, int pageSize) {
+        int offset = (page - 1) * pageSize;
+        List<RepairItem> records = parkQueryMapper.listRepairs(keyword, status, type, offset, pageSize);
+        long total = parkQueryMapper.countRepairsByFilter(keyword, status, type);
+        return PageResponse.of(records, total, page, pageSize);
     }
 
     /**
@@ -62,7 +67,7 @@ public class RepairService {
             id, repairNo, request.type().trim(), request.content().trim(),
             request.reporter().trim(), request.phone().trim(), request.submitTime().trim(),
             request.status().trim(), blankToNull(request.handler()), request.progress() == null ? 0 : request.progress(),
-            blankToNull(request.enterpriseName())
+            blankToNull(request.enterpriseName()), request.enterpriseId()
         );
         return parkQueryMapper.getRepair(id);
     }

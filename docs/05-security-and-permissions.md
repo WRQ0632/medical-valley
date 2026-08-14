@@ -43,7 +43,7 @@
 
 - 注解：`@RequirePermission("enterprise:create")`，支持逗号分隔多个权限（满足其一即放行）。
 - 切面：`PermissionAspect` 以 `@Before` 拦截，从 `UserContext` 取当前用户权限集校验；无权限抛 `SecurityException`，由 `GlobalExceptionHandler` 转为 `403`。
-- 企业端接口不使用该注解，数据隔离通过「按当前企业用户的 `enterprise_name` 过滤数据」实现。
+- 企业端接口不使用该注解，数据隔离通过「按当前企业用户的 `enterprise_id` 过滤数据」实现（`enterprise_name` 字符串匹配兜底，覆盖未回填的历史数据）；企业用户的 `enterpriseId` 每次请求实时查库，不依赖会话快照。
 
 ## 前端权限控制（三层）
 

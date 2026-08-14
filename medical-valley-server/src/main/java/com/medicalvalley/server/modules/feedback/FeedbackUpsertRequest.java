@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 /**
  * 反馈创建/更新请求参数。
  * @param userName 用户名
+ * @param enterpriseId 所属企业ID（企业入驻端提交时自动带入，管理端可为空）
  * @param type 反馈类型
  * @param content 反馈内容
  * @param submitTime 提交时间
@@ -14,6 +15,7 @@ import jakarta.validation.constraints.NotBlank;
  */
 public record FeedbackUpsertRequest(
     @NotBlank(message = "反馈人不能为空") String userName,
+    Long enterpriseId,
     @NotBlank(message = "反馈类型不能为空") String type,
     @NotBlank(message = "反馈内容不能为空") String content,
     @NotBlank(message = "提交时间不能为空") String submitTime,

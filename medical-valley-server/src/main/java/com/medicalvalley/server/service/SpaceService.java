@@ -26,10 +26,15 @@ public class SpaceService {
      *
      * @param building 楼栋筛选
      * @param keyword 搜索关键字（匹配场地编号、名称）
+     * @param page 页码
+     * @param pageSize 每页记录数
      * @return 分页后的场地列表
      */
-    public PageResponse<SpaceItem> listSpaces(String building, String keyword) {
-        return PageResponse.of(parkQueryMapper.listSpaces(building, keyword));
+    public PageResponse<SpaceItem> listSpaces(String building, String keyword, int page, int pageSize) {
+        int offset = (page - 1) * pageSize;
+        List<SpaceItem> records = parkQueryMapper.listSpaces(building, keyword, offset, pageSize);
+        long total = parkQueryMapper.countSpacesByFilter(building, keyword);
+        return PageResponse.of(records, total, page, pageSize);
     }
 
     /**

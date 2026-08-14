@@ -26,10 +26,15 @@ public class ParkingService {
      *
      * @param area 区域筛选
      * @param keyword 搜索关键字（匹配车位编号、车牌号）
+     * @param page 页码
+     * @param pageSize 每页记录数
      * @return 分页后的车位列表
      */
-    public PageResponse<ParkingSpaceItem> listParking(String area, String keyword) {
-        return PageResponse.of(parkQueryMapper.listParking(area, keyword));
+    public PageResponse<ParkingSpaceItem> listParking(String area, String keyword, int page, int pageSize) {
+        int offset = (page - 1) * pageSize;
+        List<ParkingSpaceItem> records = parkQueryMapper.listParking(area, keyword, offset, pageSize);
+        long total = parkQueryMapper.countParkingByFilter(area, keyword);
+        return PageResponse.of(records, total, page, pageSize);
     }
 
     /**

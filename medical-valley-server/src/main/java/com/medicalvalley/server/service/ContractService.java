@@ -33,10 +33,15 @@ public class ContractService {
      * @param keyword 搜索关键字（匹配合同编号、企业名称）
      * @param status 合同状态筛选
      * @param type 合同类型筛选
+     * @param page 页码
+     * @param pageSize 每页记录数
      * @return 分页后的合同列表
      */
-    public PageResponse<ContractItem> listContracts(String keyword, String status, String type) {
-        return PageResponse.of(parkQueryMapper.listContracts(keyword, status, type));
+    public PageResponse<ContractItem> listContracts(String keyword, String status, String type, int page, int pageSize) {
+        int offset = (page - 1) * pageSize;
+        List<ContractItem> records = parkQueryMapper.listContracts(keyword, status, type, offset, pageSize);
+        long total = parkQueryMapper.countContractsByFilter(keyword, status, type);
+        return PageResponse.of(records, total, page, pageSize);
     }
 
     /**

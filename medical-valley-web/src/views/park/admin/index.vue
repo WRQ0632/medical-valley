@@ -15,7 +15,7 @@ import {
 import { ChartCard } from '@/components/common'
 import { useEcharts } from '@/composables/useEcharts'
 import { usePermission } from '@/composables/usePermission'
-import { createAdmin, deleteAdmin, getAdminList, updateAdmin, type AdminItem } from '@/services/admin'
+import { createAdmin, deleteAdmin, getAdminDistribution, getAdminList, updateAdmin, type AdminDistribution, type AdminItem } from '@/services/admin'
 
 const { isDark } = useEcharts()
 const { hasPermission } = usePermission()
@@ -24,6 +24,8 @@ const searchQuery = ref('')
 const roleFilter = ref<string>('all')
 const deptFilter = ref<string>('all')
 const admins = ref<AdminItem[]>([])
+// 分布统计数据（全量聚合，供图表使用，不受列表分页影响）
+const distribution = ref<AdminDistribution>({ roles: [], departments: [] })
 const dialogVisible = ref(false)
 const submitting = ref(false)
 const editingId = ref<number | null>(null)
@@ -175,6 +177,7 @@ const submitAdmin = async () => {
     }
     dialogVisible.value = false
     await loadAdmins()
+    await loadDistribution()
   } catch (error) {
     console.error(error)
     ElMessage({ message: error instanceof Error ? error.message : '管理员保存失败', type: 'error', plain: true })
@@ -209,6 +212,7 @@ const handleAction = async (action: string, row?: AdminItem) => {
       await deleteAdmin(row.id)
       ElMessage({ message: '管理员删除成功', type: 'success', plain: true })
       await loadAdmins()
+      await loadDistribution()
     } catch (error) {
       if (error === 'cancel' || error === 'close') {
         return
@@ -219,8 +223,20 @@ const handleAction = async (action: string, row?: AdminItem) => {
   }
 }
 
-// 角色分布饼图配置
-const rolePieOption = computed(() => ({
+// 角色分布饼图配置（数据来自统计接口全量聚合）
+const rolePieOption = computed(() => {
+  const roleMeta: Record<string, { label: string; color: string }> = {
+    super: { label: '超级管理员', color: BRAND_COLORS.purple },
+    park: { label: '园区管理员', color: BRAND_COLORS.blue },
+    property: { label: '物业管理员', color: BRAND_COLORS.orange },
+  }
+  const pieData = distribution.value.roles.map(item => ({
+    value: item.count,
+    name: roleMeta[item.role]?.label ?? item.role,
+    itemStyle: { color: roleMeta[item.role]?.color ?? '#94a3b8' },
+  }))
+
+  return {
   backgroundColor: 'transparent',
   tooltip: {
     trigger: 'item',
@@ -254,22 +270,15 @@ const rolePieOption = computed(() => ({
       scaleSize: 8,
       label: { show: false },
     },
-    data: [
-      { value: 2, name: '超级管理员', itemStyle: { color: BRAND_COLORS.purple } },
-      { value: 4, name: '园区管理员', itemStyle: { color: BRAND_COLORS.blue } },
-      { value: 4, name: '物业管理员', itemStyle: { color: BRAND_COLORS.orange } },
-    ],
+    data: pieData,
   }],
-}))
-
-// 部门人员分布柱状图配置
-const deptBarOption = computed(() => {
-  const deptData = {
-    '园区运营中心': admins.value.filter(a => a.department === '园区运营中心').length,
-    '物业管理处': admins.value.filter(a => a.department === '物业管理处').length,
-    '安保部': admins.value.filter(a => a.department === '安保部').length,
-    '财务部': admins.value.filter(a => a.department === '财务部').length,
   }
+})
+
+// 部门人员分布柱状图配置（数据来自统计接口全量聚合）
+const deptBarOption = computed(() => {
+  const deptLabels = distribution.value.departments.map(item => item.department)
+  const deptValues = distribution.value.departments.map(item => item.count)
 
   return {
     backgroundColor: 'transparent',
@@ -283,7 +292,7 @@ const deptBarOption = computed(() => {
     grid: { left: '3%', right: '4%', bottom: '3%', top: '8%', containLabel: true },
     xAxis: {
       type: 'category',
-      data: Object.keys(deptData),
+      data: deptLabels,
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: { color: 'var(--text-muted)', fontSize: 11 },
@@ -309,13 +318,22 @@ const deptBarOption = computed(() => {
           ],
         },
       },
-      data: Object.values(deptData),
+      data: deptValues,
     }],
   }
 })
 
+const loadDistribution = async () => {
+  try {
+    distribution.value = await getAdminDistribution()
+  } catch (error) {
+    console.error(error)
+  }
+}
+
 onMounted(() => {
   void loadAdmins()
+  void loadDistribution()
 })
 </script>
 

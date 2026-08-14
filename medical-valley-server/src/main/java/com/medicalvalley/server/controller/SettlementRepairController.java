@@ -1,16 +1,17 @@
 package com.medicalvalley.server.controller;
 
 import com.medicalvalley.server.common.ApiResponse;
+import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.modules.settlement.SettlementRepairItem;
 import com.medicalvalley.server.modules.settlement.SettlementRepairRequest;
 import com.medicalvalley.server.service.SettlementService;
 import jakarta.validation.Valid;
-import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -31,16 +32,20 @@ public class SettlementRepairController {
 
     /**
      * 获取报修列表
-     * 查询当前用户所属企业的所有报修记录
+     * 分页查询当前用户所属企业的报修记录
      *
      * @param token 用户授权令牌，格式为"Bearer {token}"
-     * @return ApiResponse 包含报修项列表
+     * @param page 页码，默认第1页
+     * @param pageSize 每页记录数，默认500条
+     * @return ApiResponse 包含报修分页列表数据
      */
     @GetMapping("/list")
-    public ApiResponse<List<SettlementRepairItem>> list(
-            @RequestHeader("Authorization") String token) {
+    public ApiResponse<PageResponse<SettlementRepairItem>> list(
+            @RequestHeader("Authorization") String token,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "500") int pageSize) {
         String actualToken = token.replace("Bearer ", "");
-        var result = settlementService.listRepairs(actualToken);
+        var result = settlementService.listRepairs(actualToken, page, pageSize);
         return ApiResponse.success(result);
     }
 

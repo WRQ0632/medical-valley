@@ -36,7 +36,7 @@ const contractTypeMap: Record<string, string> = {
 const loadContracts = async () => {
   loading.value = true
   try {
-    contractRecords.value = await getSettlementContractList()
+    contractRecords.value = (await getSettlementContractList()).records
   } catch (error) {
     console.error(error)
     ElMessage({ message: '加载合同数据失败', type: 'error', plain: true })

@@ -52,6 +52,7 @@ CREATE TABLE mv_apply_record (
     id BIGINT PRIMARY KEY,
     apply_no VARCHAR(32) NOT NULL,
     enterprise_name VARCHAR(128) NOT NULL,
+    enterprise_id BIGINT NULL,
     contact_name VARCHAR(32) NOT NULL,
     contact_phone VARCHAR(20) NOT NULL,
     apply_date DATE NOT NULL,
@@ -60,6 +61,7 @@ CREATE TABLE mv_apply_record (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uk_mv_apply_record_no (apply_no),
+    KEY idx_mv_apply_record_enterprise_id (enterprise_id),
     KEY idx_mv_apply_record_status (status),
     KEY idx_mv_apply_record_date (apply_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -114,13 +116,15 @@ CREATE TABLE mv_repair_order (
     handler_name VARCHAR(32) NULL,
     progress INT NOT NULL DEFAULT 0,
     enterprise_name VARCHAR(128) NULL,
+    enterprise_id BIGINT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uk_mv_repair_order_no (repair_no),
     KEY idx_mv_repair_order_status (status),
     KEY idx_mv_repair_order_type (repair_type),
     KEY idx_mv_repair_order_submit_time (submit_time),
-    KEY idx_mv_repair_order_enterprise_name (enterprise_name)
+    KEY idx_mv_repair_order_enterprise_name (enterprise_name),
+    KEY idx_mv_repair_order_enterprise_id (enterprise_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE mv_notice (
@@ -160,6 +164,7 @@ CREATE TABLE mv_admin_user (
 CREATE TABLE mv_feedback (
     id VARCHAR(32) PRIMARY KEY,
     user_name VARCHAR(32) NOT NULL,
+    enterprise_id BIGINT NULL,
     feedback_type VARCHAR(16) NOT NULL,
     content VARCHAR(255) NOT NULL,
     submit_time DATETIME NOT NULL,
@@ -167,6 +172,7 @@ CREATE TABLE mv_feedback (
     process_time INT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_mv_feedback_enterprise_id (enterprise_id),
     KEY idx_mv_feedback_type (feedback_type),
     KEY idx_mv_feedback_status (status),
     KEY idx_mv_feedback_submit_time (submit_time)
@@ -237,7 +243,7 @@ FROM (
 LEFT JOIN mv_enterprise ent ON ent.id = base.enterprise_ref;
 
 INSERT INTO mv_apply_record (
-    id, apply_no, enterprise_name, contact_name, contact_phone, apply_date, status, reason
+    id, apply_no, enterprise_name, enterprise_id, contact_name, contact_phone, apply_date, status, reason
 )
 WITH RECURSIVE seq AS (
     SELECT 1 AS n
@@ -248,6 +254,7 @@ SELECT
     n,
     CONCAT('SQ', DATE_FORMAT(DATE_ADD('2026-01-01', INTERVAL MOD(n, 80) DAY), '%Y%m'), LPAD(n, 4, '0')),
     ent.name,
+    ent.id,
     ent.contact_name,
     ent.contact_phone,
     DATE_ADD('2026-01-01', INTERVAL n DAY),

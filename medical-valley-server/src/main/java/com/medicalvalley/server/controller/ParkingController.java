@@ -39,15 +39,19 @@ public class ParkingController {
      *
      * @param area 区域筛选条件，可选（如：A区、B区）
      * @param keyword 搜索关键字，用于匹配车位编号或其他字段，可选
+     * @param page 页码，默认第1页
+     * @param pageSize 每页记录数，默认500条（对齐前端全量展示现状）
      * @return ApiResponse 包含车位分页列表数据
      */
     @GetMapping
     @RequirePermission("parking:view")
     public ApiResponse<PageResponse<ParkingSpaceItem>> list(
         @RequestParam(required = false) String area,
-        @RequestParam(required = false) String keyword
+        @RequestParam(required = false) String keyword,
+        @RequestParam(defaultValue = "1") int page,
+        @RequestParam(defaultValue = "500") int pageSize
     ) {
-        return ApiResponse.success(parkingService.listParking(area, keyword));
+        return ApiResponse.success(parkingService.listParking(area, keyword, page, pageSize));
     }
 
     /**
