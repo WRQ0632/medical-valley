@@ -4,7 +4,7 @@
 
 ## 文件
 
-- `mysql_bootstrap.sql` — 全新安装唯一脚本：13 张表结构（含 `mv_dict` 字典、`mv_enterprise_user` 企业端用户、`mv_id_generator` 发号器、`mv_session` 会话）+ 15 类字典数据 + 种子数据。原 `dict_data.sql` / `optimization_v2.sql` / `settlement_enterprise_user.sql` 已并入本脚本并删除（2026-08-14，git 历史可溯）。
+- `mysql_bootstrap.sql` — 全新安装唯一脚本：15 张表结构（含 `mv_dict` 字典、`mv_enterprise_user` 企业端用户、`mv_id_generator` 发号器、`mv_session` 会话）+ 15 类字典数据 + 种子数据。原 `dict_data.sql` / `optimization_v2.sql` / `settlement_enterprise_user.sql` 已并入本脚本并删除（2026-08-14，git 历史可溯）。种子数据的日期字段（合同签订/到期日、报修与反馈提交时间、公告发布时间、入驻/申请日期等）均基于执行当天的 `CURDATE()`/`NOW()` 相对生成：合同按已过期/30 天内临期/远期三组分布，pending/processing 工单提交时间控制在 48h 内，公告散布近两个月且近一周有数条，保证仪表盘与状态流转定时任务演示效果。
 - `init.sh` — 一键初始化：检查 mysql 客户端、读取环境变量或交互输入连接信息、建库并执行 bootstrap、校验表数量与数据量。
 - `migration_*.sql` — 存量库升级脚本（新装库无需执行，内容已并入 bootstrap）。
 

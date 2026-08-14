@@ -204,7 +204,7 @@ SELECT
     CONCAT(ELT((n MOD 12) + 1, '张', '李', '王', '刘', '陈', '赵', '周', '吴', '孙', '郑', '钱', '冯'), ELT(((n * 5) MOD 6) + 1, '经理', '总监', '总', '主任', '主管', '负责人')),
     CONCAT('13', LPAD(100000000 + n * 3791, 9, '0')),
     ELT((n MOD 10) + 1, 'active', 'active', 'active', 'active', 'active', 'pending', 'active', 'active', 'expired', 'pending'),
-    DATE_ADD('2023-01-01', INTERVAL (n * 11) DAY)
+    DATE_SUB(CURDATE(), INTERVAL (n * 11) DAY)
 FROM seq;
 
 INSERT INTO mv_space (
@@ -257,12 +257,12 @@ WITH RECURSIVE seq AS (
 )
 SELECT
     n,
-    CONCAT('SQ', DATE_FORMAT(DATE_ADD('2026-01-01', INTERVAL MOD(n, 80) DAY), '%Y%m'), LPAD(n, 4, '0')),
+    CONCAT('SQ', DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL MOD(n * 3, 90) DAY), '%Y%m'), LPAD(n, 4, '0')),
     ent.name,
     ent.id,
     ent.contact_name,
     ent.contact_phone,
-    DATE_ADD('2026-01-01', INTERVAL n DAY),
+    DATE_SUB(CURDATE(), INTERVAL MOD(n * 3, 90) DAY),
     ELT((n MOD 10) + 1, 'pending', 'processing', 'approved', 'approved', 'pending', 'rejected', 'processing', 'approved', 'pending', 'approved'),
     CASE
         WHEN MOD(n, 10) = 5 THEN '资质材料不完整'
@@ -282,17 +282,23 @@ WITH RECURSIVE seq AS (
 )
 SELECT
     n,
-    CONCAT('CT-', YEAR(DATE_ADD('2024-01-01', INTERVAL n DAY)), '-', LPAD(n, 4, '0')),
+    CONCAT('CT-', YEAR(CURDATE()), '-', LPAD(n, 4, '0')),
     ent.id,
     ent.name,
     ELT((n MOD 4) + 1, 'lease', 'service', 'management', 'other'),
-    DATE_ADD('2024-01-01', INTERVAL n * 3 DAY),
-    DATE_ADD(DATE_ADD('2024-01-01', INTERVAL n * 3 DAY), INTERVAL (240 + MOD(n * 17, 420)) DAY),
-    CASE
-        WHEN MOD(n, 9) IN (0, 1, 2, 3, 4) THEN 'active'
-        WHEN MOD(n, 9) IN (5, 6) THEN 'expiring'
-        ELSE 'expired'
+    -- 签订日期散布在过去 12 个月内；到期日按三组分布：已过期 / 未来 30 天内（临期）/ 远期
+    CASE MOD(n, 3)
+        WHEN 0 THEN DATE_SUB(CURDATE(), INTERVAL (200 + MOD(n * 13, 160)) DAY)
+        WHEN 1 THEN DATE_SUB(CURDATE(), INTERVAL (180 + MOD(n * 13, 180)) DAY)
+        ELSE DATE_SUB(CURDATE(), INTERVAL MOD(n * 29, 300) DAY)
     END,
+    CASE MOD(n, 3)
+        WHEN 0 THEN DATE_SUB(CURDATE(), INTERVAL (10 + MOD(n * 7, 170)) DAY)
+        WHEN 1 THEN DATE_ADD(CURDATE(), INTERVAL (2 + MOD(n * 7, 27)) DAY)
+        ELSE DATE_ADD(CURDATE(), INTERVAL (60 + MOD(n * 37, 300)) DAY)
+    END,
+    -- 种子统一置 active，expired / expiring 由启动时的状态流转定时任务按到期日收敛
+    'active',
     180000 + MOD(n * 97123, 1380000)
 FROM seq
 JOIN mv_enterprise ent ON ent.id = ((n - 1) MOD 60) + 1;
@@ -319,7 +325,7 @@ SELECT
         ELSE NULL
     END,
     base.parking_status,
-    CASE WHEN base.parking_status = 'occupied' THEN DATE_ADD('2026-03-01 08:00:00', INTERVAL base.n * 5 HOUR) ELSE NULL END
+    CASE WHEN base.parking_status = 'occupied' THEN DATE_SUB(NOW(), INTERVAL MOD(base.n * 5, 72) HOUR) ELSE NULL END
 FROM (
     SELECT
         n,
@@ -342,7 +348,7 @@ WITH RECURSIVE seq AS (
 )
 SELECT
     n,
-    CONCAT('BX', DATE_FORMAT(DATE_ADD('2026-03-01', INTERVAL MOD(n, 28) DAY), '%Y%m%d'), LPAD(n, 4, '0')),
+    CONCAT('BX', DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL MOD(n, 28) DAY), '%Y%m%d'), LPAD(n, 4, '0')),
     ELT((n MOD 4) + 1, 'water', 'ac', 'fire', 'access'),
     CONCAT(
         ELT((n MOD 6) + 1, '园区主楼', '综合楼', '地下车库', 'A栋办公区', 'B栋实验区', '公共区域'),
@@ -350,7 +356,12 @@ SELECT
     ),
     CONCAT(ELT((n MOD 10) + 1, '张', '李', '王', '刘', '陈', '赵', '周', '吴', '孙', '郑'), ELT(((n * 5) MOD 5) + 1, '先生', '女士', '经理', '主管', '老师')),
     CONCAT('13', LPAD(200000000 + n * 4517, 9, '0')),
-    DATE_ADD('2026-03-01 08:00:00', INTERVAL n * 3 HOUR),
+    -- pending/processing 的提交时间控制在 48h 内，避免超时定时任务一跑全部转 timeout；
+    -- completed/timeout 散布在近四周
+    CASE
+        WHEN MOD(n, 10) IN (0, 1, 3, 4, 7, 9) THEN DATE_SUB(NOW(), INTERVAL MOD(n * 37, 40) HOUR)
+        ELSE DATE_SUB(NOW(), INTERVAL (3 + MOD(n * 11, 25)) DAY)
+    END,
     ELT((n MOD 10) + 1, 'pending', 'processing', 'completed', 'pending', 'processing', 'completed', 'timeout', 'processing', 'completed', 'pending'),
     CASE WHEN MOD(n, 10) IN (1, 4, 7) THEN NULL ELSE ELT((n MOD 6) + 1, '王师傅', '李师傅', '张师傅', '赵师傅', '陈师傅', '刘师傅') END,
     ELT((n MOD 10) + 1, 0, 35, 100, 0, 65, 100, 0, 80, 100, 10)
@@ -369,7 +380,7 @@ SELECT
     CONCAT(
         ELT((n MOD 6) + 1, '园区服务公告', '安全管理通知', '系统维护公告', '企业活动邀约', '政策申报提醒', '物业服务提示'),
         ' ',
-        DATE_FORMAT(DATE_ADD('2026-01-01', INTERVAL n * 5 DAY), '%m月%d日')
+        DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL FLOOR((n - 1) * 12 / 7) DAY), '%m月%d日')
     ),
     ELT((n MOD 4) + 1, 'park', 'activity', 'system', 'tips'),
     CONCAT(
@@ -377,8 +388,9 @@ SELECT
         ELT((n MOD 5) + 1, '请各企业及时查看并做好相关安排。', '本次活动名额有限，请尽快报名。', '请在规定时间窗口内完成系统操作。', '园区将持续优化企业服务能力。', '如有问题请联系园区运营中心。')
     ),
     ELT((n MOD 8) + 1, 'published', 'published', 'published', 'published', 'draft', 'published', 'offline', 'published'),
-    DATE_ADD('2026-01-01 09:00:00', INTERVAL n * 5 DAY),
-    DATE_ADD('2026-01-01', INTERVAL n * 5 DAY),
+    -- 发布日期相对当天散布在近两个月（约每 1.7 天一条），最近一周内有数条
+    DATE_ADD(DATE_SUB(CURDATE(), INTERVAL FLOOR((n - 1) * 12 / 7) DAY), INTERVAL 9 HOUR),
+    DATE_SUB(CURDATE(), INTERVAL FLOOR((n - 1) * 12 / 7) DAY),
     ELT((n MOD 4) + 1, '园区管理处', '园区运营部', '技术支持部', '物业服务部'),
     120 + MOD(n * 137, 3500)
 FROM seq;
@@ -399,7 +411,7 @@ SELECT
     ELT((n MOD 6) + 1, 'super', 'park', 'park', 'property', 'property', 'park'),
     ELT((n MOD 5) + 1, '园区运营中心', '物业管理处', '安保部', '财务部', '企业服务部'),
     CONCAT('13', LPAD(300000000 + n * 6119, 9, '0')),
-    DATE_ADD('2026-03-01 08:00:00', INTERVAL n * 7 HOUR),
+    DATE_SUB(NOW(), INTERVAL n * 7 HOUR),
     ELT((n MOD 8) + 1, 'enabled', 'enabled', 'enabled', 'enabled', 'disabled', 'enabled', 'enabled', 'disabled')
 FROM seq;
 
@@ -412,7 +424,7 @@ WITH RECURSIVE seq AS (
     SELECT n + 1 FROM seq WHERE n < 100
 )
 SELECT
-    CONCAT('FB', DATE_FORMAT(DATE_ADD('2026-03-01', INTERVAL MOD(n, 28) DAY), '%Y%m%d'), LPAD(n, 4, '0')),
+    CONCAT('FB', DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL MOD(n, 28) DAY), '%Y%m%d'), LPAD(n, 4, '0')),
     CONCAT(ELT((n MOD 10) + 1, '张', '李', '王', '刘', '陈', '赵', '周', '吴', '孙', '郑'), ELT(((n * 7) MOD 5) + 1, '先生', '女士', '经理', '主管', '老师')),
     ELT((n MOD 4) + 1, 'facility', 'service', 'feature', 'other'),
     CONCAT(
@@ -420,7 +432,7 @@ SELECT
         ' 编号 ',
         n
     ),
-    DATE_ADD('2026-03-01 09:00:00', INTERVAL n * 4 HOUR),
+    DATE_SUB(NOW(), INTERVAL n * 7 HOUR),
     ELT((n MOD 10) + 1, 'pending', 'processing', 'replied', 'closed', 'replied', 'processing', 'pending', 'closed', 'replied', 'processing'),
     ELT((n MOD 10) + 1, 0, 12, 24, 48, 36, 18, 0, 72, 30, 20)
 FROM seq;

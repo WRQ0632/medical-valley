@@ -14,7 +14,7 @@
 | `migration_enterprise_isolation.sql` | 存量库迁移：`mv_enterprise_user` / `mv_apply_record` / `mv_repair_order` / `mv_feedback` 增加 `enterprise_id` 列（BIGINT NULL + 索引），并按企业名匹配回填（幂等，可重复执行；匹配不上的保留 NULL，查询端按名称兜底） |
 | `migration_ai.sql` | 存量库迁移：新增 `mv_model_config` AI 模型配置表、`mv_ai_chat_record` AI 对话记录表（幂等，可重复执行） |
 
-种子数据量：企业 60、场地 120、入驻申请 80、合同 90、车位 180、报修 100、公告 36、管理员 18、反馈 100、字典 53；`mv_enterprise_user` / `mv_session` 无种子数据。入驻申请种子随 `enterprise_id` 一并生成（申请与企业按 ID 关联）；报修/反馈种子无企业归属，`enterprise_id` 为 NULL。
+种子数据量：企业 60、场地 120、入驻申请 80、合同 90、车位 180、报修 100、公告 36、管理员 18、反馈 100、字典 53；`mv_enterprise_user` / `mv_session` 无种子数据。入驻申请种子随 `enterprise_id` 一并生成（申请与企业按 ID 关联）；报修/反馈种子无企业归属，`enterprise_id` 为 NULL。**种子数据的日期字段（合同签订/到期日、报修与反馈提交时间、公告发布时间、企业入驻与申请日期等）均相对初始化当天（`CURDATE()`/`NOW()` 加减间隔）生成**：合同到期日按已过期 / 未来 30 天内（临期）/ 远期三组各约 1/3 分布，pending/processing 工单提交时间控制在 48h 内，公告散布近两个月且近一周内有数条——合同/工单种子状态统一写合理初值，expired/expiring/timeout 由启动时的状态流转定时任务按日期收敛。
 
 ## 数据表
 
