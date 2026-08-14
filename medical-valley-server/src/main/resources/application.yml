@@ -23,4 +23,9 @@ app:
       - http://127.0.0.1:5173
     # 生产环境请替换为实际域名，如:
     # - https://medical-valley.example.com
+  jobs:
+    # 合同到期日前多少天内标记为「即将到期（expiring）」
+    contract-expiring-days: 30
+    # 工单提交超过多少小时未完成标记为「超时（timeout）」
+    repair-timeout-hours: 48
 

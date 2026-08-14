@@ -19,7 +19,7 @@
 ### 设计局限
 
 - ~~**内存会话**：Token 存于 `ConcurrentHashMap`，重启即全员掉线，不支持多实例。`SessionService` 接口已预留替换空间（如 Redis）。~~ **已修复（2026-08-14）**：新增 `mv_session` 表 + `SessionMapper` + `DbSessionService`（`@Primary`），会话持久化到 MySQL（用户信息 JSON 存 `payload` 列，TTL 8 小时不变，读写时顺带清理过期行），重启后登录态不失效，多实例可共享会话；`InMemorySessionService` 保留作回退/测试；存量库执行 `sql/migration_session.sql` 迁移。
-- **无定时任务**：合同「即将到期」（`expiring`）与工单「超时」（`timeout`）均靠状态字段手工维护，无自动流转。
+- ~~**无定时任务**：合同「即将到期」（`expiring`）与工单「超时」（`timeout`）均靠状态字段手工维护，无自动流转。~~ **已修复（2026-08-14）**：启动类加 `@EnableScheduling`，新增 `job/StatusScheduler` + `mapper/StatusJobMapper` + `config/AppJobsProperties`（`app.jobs` 前缀）；合同每天 01:17 流转（过期置 `expired`、30 天内到期置 `expiring`，阈值 `app.jobs.contract-expiring-days`），工单每小时第 23 分钟流转（超 48 小时未完成置 `timeout`，阈值 `app.jobs.repair-timeout-hours`），启动后经 `ApplicationRunner` 立即执行一遍收敛存量数据；管理端手工改状态能力保留。
 - ~~**ID 生成**：全部 `SELECT MAX(id)+1` 应用层取号，高并发下有主键冲突风险。~~ **已修复（2026-08-11）**：改为 `mv_id_generator` 发号器表取号（行锁 + `LAST_INSERT_ID`），并发安全；存量库执行 `sql/migration_id_generator.sql` 迁移。
 - **「伪分页」**：除企业列表外，所有列表接口全量返回后包分页壳，数据量大时有性能隐患。
 - **弱关联**：企业端数据隔离依赖 `enterprise_name` 字符串匹配，企业改名会导致数据断联。

@@ -67,6 +67,17 @@ app:
 
 前端地址变更时需同步修改此处（支持 `allowed-origin-patterns` 模式匹配）。
 
+### 定时任务（`application.yml`）
+
+```yaml
+app:
+  jobs:
+    contract-expiring-days: 30   # 合同到期日前多少天内标记为 expiring
+    repair-timeout-hours: 48     # 工单提交超过多少小时未完成标记为 timeout
+```
+
+由 `AppJobsProperties`（`app.jobs` 前缀）绑定，供 `job/StatusScheduler` 使用：合同流转每天 01:17 执行，工单超时流转每小时第 23 分钟执行，应用启动后立即执行一遍收敛存量数据。
+
 ### 后端地址（前端 `medical-valley-web/.env`）
 
 ```bash

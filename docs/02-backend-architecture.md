@@ -30,12 +30,14 @@
 ## 包结构（`com.medicalvalley.server`）
 
 ```
-├── MedicalValleyServerApplication.java   # 启动类（仅 @SpringBootApplication）
+├── MedicalValleyServerApplication.java   # 启动类（@SpringBootApplication + @EnableScheduling）
 ├── common/        # ApiResponse、PageResponse、GlobalExceptionHandler、OperationLogAspect
-├── config/        # WebConfig（CORS + 拦截器注册）、AppCorsProperties
+├── config/        # WebConfig（CORS + 拦截器注册）、AppCorsProperties、AppJobsProperties
 ├── controller/    # 20 个 REST 控制器（公共 3 + 管理端 10 + 企业端 7）
 ├── data/          # ParkDataStore（硬编码演示数据，未被业务链路引用，遗留代码）
-├── mapper/        # ParkQueryMapper（业务查询，约 1700 行纯注解 SQL）、SessionMapper（会话持久化）
+├── job/           # StatusScheduler（合同到期 / 工单超时状态自动流转定时任务）
+├── mapper/        # ParkQueryMapper（业务查询，约 1700 行纯注解 SQL）、SessionMapper（会话持久化）、
+│                  #   StatusJobMapper（定时任务状态流转）
 ├── modules/       # 按领域分子包的 record DTO：
 │                  #   admin / apply / auth / contract / dashboard / dict /
 │                  #   enterprise / feedback / notice / parking / repair / settlement / space
@@ -105,5 +107,5 @@
 - **CORS**：`WebConfig` 对 `/api/**` 配置跨域，允许凭证，`maxAge=3600`，来源从 `AppCorsProperties`（`app.cors` 前缀，支持精确匹配与模式匹配）读取。
 - **拦截器**：`AuthInterceptor` 注册到 `/api/**`，排除 `/api/health`、`/api/auth/login`、`/api/dicts/**`；详见 [05-安全与权限](./05-security-and-permissions.md)。
 - **文件上传 / 静态资源**：无相关实现（全库无 `MultipartFile` / `ResourceHandler`）。
-- **定时任务**：无（无 `@Scheduled` / `@EnableScheduling`）；合同到期、工单超时均靠状态字段手工维护。
+- **定时任务**：`job/StatusScheduler`（启动类已加 `@EnableScheduling`）。合同每天 01:17 流转：`expire_date` 已过置 `expired`，未来 30 天内到期的 `active` 合同置 `expiring`（阈值 `app.jobs.contract-expiring-days`）；工单每小时第 23 分钟流转：`pending` / `processing` 且提交超 48 小时置 `timeout`（阈值 `app.jobs.repair-timeout-hours`），`completed` 不动。启动后经 `ApplicationRunner` 立即执行一遍，让存量数据状态收敛。管理端手工 PUT 改状态能力保留。
 - **测试**：仅有脚手架 `MedicalValleyServerApplicationTests`（`contextLoads`）。
