@@ -15,6 +15,14 @@ export interface RouteMeta {
   roles?: RoleCode[]       // 允许访问该路由的角色列表
 }
 
+// 扩展 vue-router 的路由元信息类型，使 to.meta.roles 获得类型推导
+declare module 'vue-router' {
+  interface RouteMeta {
+    title?: string
+    roles?: RoleCode[]
+  }
+}
+
 /**
  * 应用路由配置
  * 包含首页、帮助页、登录注册、企业端和园区管理端的路由
@@ -80,6 +88,16 @@ export const routes: RouteRecordRaw[] = [
         path: 'repair',
         name: 'settlement-repair',
         component: () => import('../views/settlement/repair/index.vue'),
+      },
+      {
+        path: 'feedback',
+        name: 'settlement-feedback',
+        component: () => import('../views/settlement/feedback/index.vue'),
+      },
+      {
+        path: 'profile',
+        name: 'settlement-profile',
+        component: () => import('../views/settlement/profile/index.vue'),
       },
       {
         path: 'notice',

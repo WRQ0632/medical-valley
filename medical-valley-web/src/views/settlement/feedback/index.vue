@@ -1,0 +1,382 @@
+<script setup lang="ts">
+import { ref, computed, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
+import {
+  Plus,
+  Clock,
+  CircleCheck,
+  ChatLineRound,
+  CircleClose,
+} from '@element-plus/icons-vue'
+import { getSettlementFeedbackList, submitSettlementFeedback, type SettlementFeedbackItem } from '@/services/settlement'
+
+const feedbackRecords = ref<SettlementFeedbackItem[]>([])
+const dialogVisible = ref(false)
+const submitting = ref(false)
+const loading = ref(false)
+
+const feedbackForm = ref({
+  feedbackType: '',
+  content: '',
+})
+
+const statusMap: Record<string, { label: string; color: string; icon: typeof Clock }> = {
+  pending: { label: '待处理', color: 'var(--warning)', icon: Clock },
+  processing: { label: '处理中', color: 'var(--accent)', icon: Clock },
+  replied: { label: '已回复', color: 'var(--success)', icon: CircleCheck },
+  closed: { label: '已关闭', color: 'var(--text-muted)', icon: CircleClose },
+}
+
+const typeOptions = [
+  { label: '设施环境', value: 'facility' },
+  { label: '园区服务', value: 'service' },
+  { label: '功能建议', value: 'feature' },
+  { label: '其他', value: 'other' },
+]
+
+const stats = computed(() => [
+  { label: '全部反馈', value: feedbackRecords.value.length, color: 'var(--accent)' },
+  { label: '待处理', value: feedbackRecords.value.filter(r => r.status === 'pending').length, color: 'var(--warning)' },
+  { label: '处理中', value: feedbackRecords.value.filter(r => r.status === 'processing').length, color: 'var(--accent)' },
+  { label: '已回复', value: feedbackRecords.value.filter(r => r.status === 'replied').length, color: 'var(--success)' },
+])
+
+const typeMap: Record<string, string> = {
+  facility: '设施环境',
+  service: '园区服务',
+  feature: '功能建议',
+  other: '其他',
+}
+
+const loadFeedbacks = async () => {
+  loading.value = true
+  try {
+    feedbackRecords.value = await getSettlementFeedbackList()
+  } catch (error) {
+    console.error(error)
+    ElMessage({ message: '加载反馈数据失败', type: 'error', plain: true })
+  } finally {
+    loading.value = false
+  }
+}
+
+const openFeedbackDialog = () => {
+  feedbackForm.value = {
+    feedbackType: '',
+    content: '',
+  }
+  dialogVisible.value = true
+}
+
+const submitFeedback = async () => {
+  if (!feedbackForm.value.feedbackType || !feedbackForm.value.content.trim()) {
+    ElMessage({ message: '请填写必填项', type: 'warning', plain: true })
+    return
+  }
+
+  submitting.value = true
+  try {
+    await submitSettlementFeedback({
+      feedbackType: feedbackForm.value.feedbackType,
+      content: feedbackForm.value.content,
+    })
+    ElMessage({ message: '反馈提交成功', type: 'success', plain: true })
+    dialogVisible.value = false
+    await loadFeedbacks()
+  } catch (error) {
+    ElMessage({ message: error instanceof Error ? error.message : '反馈提交失败', type: 'error', plain: true })
+  } finally {
+    submitting.value = false
+  }
+}
+
+onMounted(() => {
+  void loadFeedbacks()
+})
+</script>
+
+<template>
+  <div class="apply">
+    <header class="apply-header">
+      <div class="apply-header__left">
+        <h1>意见反馈</h1>
+        <p>提交意见与建议，查看园区处理回复</p>
+      </div>
+      <div class="apply-header__actions">
+        <button class="btn btn--primary" @click="openFeedbackDialog">
+          <el-icon :size="14"><Plus /></el-icon>
+          提交反馈
+        </button>
+      </div>
+    </header>
+
+    <section class="stats-row">
+      <div
+        v-for="stat in stats"
+        :key="stat.label"
+        class="stat-card"
+        :style="{ '--stat-color': stat.color }"
+      >
+        <div class="stat-card__value">{{ stat.value }}</div>
+        <div class="stat-card__label">{{ stat.label }}</div>
+      </div>
+    </section>
+
+    <section class="apply-list">
+      <div class="list-header">
+        <h3>反馈记录</h3>
+      </div>
+
+      <div class="apply-table">
+        <table>
+          <thead>
+            <tr>
+              <th>反馈编号</th>
+              <th>反馈类型</th>
+              <th>反馈内容</th>
+              <th>提交时间</th>
+              <th>状态</th>
+              <th>处理时长</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in feedbackRecords" :key="item.id">
+              <td>
+                <span class="apply-no">{{ item.id }}</span>
+              </td>
+              <td>{{ typeMap[item.type] || item.type }}</td>
+              <td>{{ item.content }}</td>
+              <td>{{ item.submitTime }}</td>
+              <td>
+                <span class="status-tag" :style="{ '--tag-color': statusMap[item.status]?.color }">
+                  <el-icon :size="12"><component :is="statusMap[item.status]?.icon" /></el-icon>
+                  {{ statusMap[item.status]?.label || item.status }}
+                </span>
+              </td>
+              <td>{{ item.status === 'pending' ? '-' : `${item.processTime} 小时` }}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div v-if="feedbackRecords.length === 0" class="empty-state">
+          <el-icon :size="48"><ChatLineRound /></el-icon>
+          <p>暂无反馈记录</p>
+        </div>
+      </div>
+    </section>
+
+    <el-dialog
+      v-model="dialogVisible"
+      title="提交反馈"
+      width="560px"
+      destroy-on-close
+    >
+      <el-form label-width="100px">
+        <el-form-item label="反馈类型" required>
+          <el-select v-model="feedbackForm.feedbackType" style="width: 100%">
+            <el-option v-for="t in typeOptions" :key="t.value" :label="t.label" :value="t.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="反馈内容" required>
+          <el-input v-model="feedbackForm.content" type="textarea" :rows="4" placeholder="请描述您的意见或建议" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitFeedback">提交反馈</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<style scoped>
+.apply {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 10px;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.apply-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.apply-header__left h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.apply-header__left p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.apply-header__actions {
+  display: flex;
+  gap: 10px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out);
+}
+
+.btn--primary {
+  border: none;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.3);
+}
+
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.stat-card {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--stat-color);
+}
+
+.stat-card__value {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-top: 6px;
+}
+
+.stat-card__label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+.apply-list {
+  flex: 1;
+  min-height: 0;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.list-header {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.list-header h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.apply-table {
+  flex: 1;
+  overflow: auto;
+}
+
+.apply-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.apply-table th,
+.apply-table td {
+  padding: 12px 14px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.apply-table th {
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-size: 12px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+}
+
+.apply-table td {
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border);
+}
+
+.apply-no {
+  font-family: monospace;
+  font-size: 12px;
+  padding: 2px 6px;
+  background: var(--bg-secondary);
+  border-radius: 4px;
+  color: var(--text-secondary);
+}
+
+.status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--tag-color) 15%, transparent);
+  color: var(--tag-color);
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 0;
+  color: var(--text-muted);
+  gap: 8px;
+}
+
+.empty-state p {
+  margin: 0;
+  font-size: 13px;
+}
+</style>

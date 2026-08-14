@@ -6,8 +6,9 @@ import {
   Document,
   Bell,
   ChatDotSquare,
+  ChatLineRound,
   House,
-  DataAnalysis,
+  User,
 } from '@element-plus/icons-vue'
 
 const route = useRoute()
@@ -23,15 +24,9 @@ const currentUser = ref({
 
 provide('currentUser', currentUser)
 
-const pageTitle = computed(() => String(route.meta.title ?? '企业服务平台'))
-
 const applyTheme = (value: 'light' | 'dark') => {
   theme.value = value
   localStorage.setItem('settlement-theme', value)
-}
-
-const toggleTheme = () => {
-  applyTheme(theme.value === 'light' ? 'dark' : 'light')
 }
 
 onMounted(() => {
@@ -52,6 +47,7 @@ const menuGroups = computed(() => [
     title: '工作台',
     items: [
       { label: '工作台首页', path: '/settlement/portal', icon: House },
+      { label: '企业资料', path: '/settlement/profile', icon: User },
     ],
   },
   {
@@ -65,6 +61,7 @@ const menuGroups = computed(() => [
     title: '服务支持',
     items: [
       { label: '报修服务', path: '/settlement/repair', icon: ChatDotSquare },
+      { label: '意见反馈', path: '/settlement/feedback', icon: ChatLineRound },
       { label: '公告通知', path: '/settlement/notice', icon: Bell },
     ],
   },

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, reactive } from 'vue'
+import type { Component } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import VChart from 'vue-echarts'
 import {
@@ -195,7 +196,7 @@ const getStatusInfo = (status: RepairItem['status']) => {
     completed: '#22c55e',
     timeout: '#ef4444',
   }
-  const iconMap: Record<string, any> = {
+  const iconMap: Record<string, Component> = {
     pending: Clock,
     processing: Clock,
     completed: Check,

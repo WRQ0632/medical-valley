@@ -16,7 +16,7 @@
 - **Java 21** + **Spring Boot 3.4.5**
 - **MyBatis 3.0.4** (MyBatis Spring Boot Starter)
 - **MySQL** 数据库
-- **JWT** Token 认证（PBKDF2 密码加密）
+- **Token 会话认证**（UUID 随机 Token + 服务端会话，PBKDF2 密码加密）
 
 ### 前端
 
@@ -92,8 +92,11 @@ medical-valley/
 ```bash
 cd medical-valley-server
 
-# 创建数据库
-mysql -u root -p < scripts/init.sql
+# 创建数据库（建库建表 + 种子数据 + 字典 + 企业端用户表）
+mysql -u root -p < sql/mysql_bootstrap.sql
+mysql -u root -p medical_valley < sql/dict_data.sql
+mysql -u root -p medical_valley < sql/optimization_v2.sql
+mysql -u root -p medical_valley < sql/settlement_enterprise_user.sql
 
 # 启动服务
 ./mvnw spring-boot:run

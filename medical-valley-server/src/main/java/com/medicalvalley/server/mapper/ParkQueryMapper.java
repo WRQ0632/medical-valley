@@ -30,53 +30,90 @@ public interface ParkQueryMapper {
     // ==================== ID生成相关 ====================
 
     /**
+     * 递增指定名称的ID序列。
+     * 通过行锁 + LAST_INSERT_ID 保证并发安全（需在事务内与 currentIdSequence 配合调用）。
+     * @param name 序列名称
+     * @return 影响行数
+     */
+    @Insert("""
+        INSERT INTO mv_id_generator (name, value)
+        VALUES (#{name}, LAST_INSERT_ID(1))
+        ON DUPLICATE KEY UPDATE value = LAST_INSERT_ID(value + 1)
+        """)
+    int bumpIdSequence(@Param("name") String name);
+
+    /**
+     * 读取当前连接最近一次生成的序列值。
+     * @return 当前序列值
+     */
+    @Select("SELECT LAST_INSERT_ID()")
+    long currentIdSequence();
+
+    /**
+     * 获取指定名称的下一个序列值。
+     * @param name 序列名称
+     * @return 下一个序列值
+     */
+    private long nextSequence(String name) {
+        bumpIdSequence(name);
+        return currentIdSequence();
+    }
+
+    /**
      * 获取下一个公告ID。
      * @return 下一个可用的公告ID
      */
-    @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_notice")
-    long nextNoticeId();
+    default long nextNoticeId() {
+        return nextSequence("notice");
+    }
 
     /**
      * 获取下一个管理员用户ID。
      * @return 下一个可用的管理员ID
      */
-    @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_admin_user")
-    long nextAdminId();
+    default long nextAdminId() {
+        return nextSequence("admin");
+    }
 
     /**
      * 获取下一个反馈序列号。
      * @return 下一个可用的反馈序列号
      */
-    @Select("SELECT COALESCE(MAX(CAST(RIGHT(id, 4) AS UNSIGNED)), 0) + 1 FROM mv_feedback")
-    long nextFeedbackSequence();
+    default long nextFeedbackSequence() {
+        return nextSequence("feedback");
+    }
 
     /**
      * 获取下一个申请记录ID。
      * @return 下一个可用的申请ID
      */
-    @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_apply_record")
-    long nextApplyId();
+    default long nextApplyId() {
+        return nextSequence("apply");
+    }
 
     /**
      * 获取下一个维修工单ID。
      * @return 下一个可用的维修工单ID
      */
-    @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_repair_order")
-    long nextRepairId();
+    default long nextRepairId() {
+        return nextSequence("repair");
+    }
 
     /**
      * 获取下一个场地ID。
      * @return 下一个可用的场地ID
      */
-    @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_space")
-    long nextSpaceId();
+    default long nextSpaceId() {
+        return nextSequence("space");
+    }
 
     /**
      * 获取下一个企业ID。
      * @return 下一个可用的企业ID
      */
-    @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_enterprise")
-    long nextEnterpriseId();
+    default long nextEnterpriseId() {
+        return nextSequence("enterprise");
+    }
 
     // ==================== 管理员认证相关 ====================
 
@@ -218,8 +255,9 @@ public interface ParkQueryMapper {
      * 获取下一个合同ID。
      * @return 下一个可用的合同ID
      */
-    @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_contract")
-    long nextContractId();
+    default long nextContractId() {
+        return nextSequence("contract");
+    }
 
     /**
      * 统计指定合同编号的数量（排除指定ID）。
@@ -826,8 +864,9 @@ public interface ParkQueryMapper {
      * 获取下一个车位ID。
      * @return 下一个可用的车位ID
      */
-    @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_parking_space")
-    long nextParkingId();
+    default long nextParkingId() {
+        return nextSequence("parking");
+    }
 
     /**
      * 统计指定车位编号的数量（排除指定ID）。
@@ -974,9 +1013,9 @@ public interface ParkQueryMapper {
      */
     @Insert("""
         INSERT INTO mv_repair_order (
-          id, repair_no, repair_type, content, reporter, phone, submit_time, status, handler_name, progress
+          id, repair_no, repair_type, content, reporter, phone, submit_time, status, handler_name, progress, enterprise_name
         ) VALUES (
-          #{id}, #{repairNo}, #{type}, #{content}, #{reporter}, #{phone}, #{submitTime}, #{status}, #{handler}, #{progress}
+          #{id}, #{repairNo}, #{type}, #{content}, #{reporter}, #{phone}, #{submitTime}, #{status}, #{handler}, #{progress}, #{enterpriseName}
         )
         """)
     int insertRepair(
@@ -989,7 +1028,8 @@ public interface ParkQueryMapper {
         @Param("submitTime") String submitTime,
         @Param("status") String status,
         @Param("handler") String handler,
-        @Param("progress") int progress
+        @Param("progress") int progress,
+        @Param("enterpriseName") String enterpriseName
     );
 
     /**
@@ -1389,8 +1429,9 @@ public interface ParkQueryMapper {
      * 获取下一个企业用户ID。
      * @return 下一个可用的企业用户ID
      */
-    @Select("SELECT COALESCE(MAX(id), 0) + 1 FROM mv_enterprise_user")
-    long nextEnterpriseUserId();
+    default long nextEnterpriseUserId() {
+        return nextSequence("enterprise_user");
+    }
 
     /**
      * 统计指定账号的企业用户数量。
@@ -1472,6 +1513,25 @@ public interface ParkQueryMapper {
      */
     @Update("UPDATE mv_enterprise_user SET last_login = NOW() WHERE id = #{id}")
     int updateEnterpriseUserLastLogin(@Param("id") long id);
+
+    /**
+     * 更新企业用户的登录密码哈希。
+     * @param id 企业用户ID
+     * @param passwordHash 新的密码哈希
+     * @return 更新行数
+     */
+    @Update("UPDATE mv_enterprise_user SET login_password = #{passwordHash} WHERE id = #{id}")
+    int updateEnterpriseUserPassword(@Param("id") long id, @Param("passwordHash") String passwordHash);
+
+    /**
+     * 更新企业用户的联系资料。
+     * @param id 企业用户ID
+     * @param contactName 联系人姓名
+     * @param phone 联系电话
+     * @return 更新行数
+     */
+    @Update("UPDATE mv_enterprise_user SET contact_name = #{contactName}, phone = #{phone} WHERE id = #{id}")
+    int updateEnterpriseUserProfile(@Param("id") long id, @Param("contactName") String contactName, @Param("phone") String phone);
 
     /**
      * 更新企业用户的申请状态和申请ID。
@@ -1593,6 +1653,25 @@ public interface ParkQueryMapper {
         ORDER BY publish_date DESC, id DESC
         """)
     List<com.medicalvalley.server.modules.settlement.SettlementNoticeItem> listSettlementNotices();
+
+    /**
+     * 查询入驻企业的意见反馈列表。
+     * @param userName 用户名（企业端以企业名称作为反馈人）
+     * @return 意见反馈列表
+     */
+    @Select("""
+        SELECT
+          id,
+          feedback_type AS type,
+          content,
+          DATE_FORMAT(submit_time, '%Y-%m-%d %H:%i') AS submitTime,
+          status,
+          process_time AS processTime
+        FROM mv_feedback
+        WHERE user_name = #{userName}
+        ORDER BY submit_time DESC, id DESC
+        """)
+    List<com.medicalvalley.server.modules.settlement.SettlementFeedbackItem> listSettlementFeedbacks(@Param("userName") String userName);
 
     // ==================== Dashboard 统计查询 ====================
 

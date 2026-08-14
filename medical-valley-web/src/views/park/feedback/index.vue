@@ -9,7 +9,6 @@ import {
   Search,
   Download,
   Edit,
-  Delete,
   View,
   ChatRound,
   Clock,

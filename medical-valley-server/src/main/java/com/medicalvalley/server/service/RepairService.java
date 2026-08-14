@@ -57,7 +57,8 @@ public class RepairService {
         parkQueryMapper.insertRepair(
             id, repairNo, request.type().trim(), request.content().trim(),
             request.reporter().trim(), request.phone().trim(), request.submitTime().trim(),
-            request.status().trim(), blankToNull(request.handler()), request.progress() == null ? 0 : request.progress()
+            request.status().trim(), blankToNull(request.handler()), request.progress() == null ? 0 : request.progress(),
+            blankToNull(request.enterpriseName())
         );
         return parkQueryMapper.getRepair(id);
     }

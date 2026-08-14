@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, inject } from 'vue'
+import { ref, computed, inject, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   OfficeBuilding,
@@ -10,6 +10,7 @@ import {
   CircleCheck,
   ArrowRight,
 } from '@element-plus/icons-vue'
+import { getSettlementApplyList, getSettlementNoticeList } from '@/services/settlement'
 
 const router = useRouter()
 
@@ -34,14 +35,11 @@ const quickActions: QuickAction[] = [
 interface NoticeItem {
   title: string
   date: string
-  type: string
 }
 
-const notices = ref<NoticeItem[]>([
-  { title: '关于2026年度园区企业年检工作的通知', date: '2026-03-25', type: '园区通知' },
-  { title: '五一劳动节假期园区服务安排公告', date: '2026-03-20', type: '活动公告' },
-  { title: '园区消防设施例行检修通知', date: '2026-03-15', type: '系统公告' },
-])
+const notices = ref<NoticeItem[]>([])
+
+const applyCounts = ref({ pending: 0, processing: 0, approved: 0 })
 
 interface ApplyStatus {
   label: string
@@ -50,14 +48,36 @@ interface ApplyStatus {
 }
 
 const applyStatuses = computed<ApplyStatus[]>(() => [
-  { label: '待审核', value: 1, color: 'var(--warning)' },
-  { label: '审核中', value: 0, color: 'var(--accent)' },
-  { label: '已通过', value: 2, color: 'var(--success)' },
+  { label: '待审核', value: applyCounts.value.pending, color: 'var(--warning)' },
+  { label: '审核中', value: applyCounts.value.processing, color: 'var(--accent)' },
+  { label: '已通过', value: applyCounts.value.approved, color: 'var(--success)' },
 ])
+
+const loadPortalData = async () => {
+  try {
+    const [applyPage, noticeList] = await Promise.all([
+      getSettlementApplyList(),
+      getSettlementNoticeList(),
+    ])
+    const records = applyPage.records
+    applyCounts.value = {
+      pending: records.filter(r => r.status === 'pending').length,
+      processing: records.filter(r => r.status === 'processing').length,
+      approved: records.filter(r => r.status === 'approved').length,
+    }
+    notices.value = noticeList.slice(0, 3).map(n => ({ title: n.title, date: n.publishDate }))
+  } catch (error) {
+    console.error(error)
+  }
+}
 
 const goPage = (path: string) => {
   void router.push(path)
 }
+
+onMounted(() => {
+  void loadPortalData()
+})
 </script>
 
 <template>

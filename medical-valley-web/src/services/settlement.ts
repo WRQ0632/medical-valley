@@ -89,9 +89,7 @@ export const settlementRegister = (data: {
  */
 export const getSettlementApplyList = () =>
   requestData<ApplyPageResponse>('/api/settlement/apply/list', {
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem('settlement-token')}`,
-    },
+    tokenKey: 'settlement-token',
   })
 
 /**
@@ -103,9 +101,7 @@ export const submitSettlementApply = (payload: SettlementApplyPayload) =>
   requestData<SettlementLoginResponse>('/api/settlement/apply/submit', {
     method: 'POST',
     body: JSON.stringify(payload),
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem('settlement-token')}`,
-    },
+    tokenKey: 'settlement-token',
   })
 
 // ==================== 合同 ====================
@@ -130,9 +126,7 @@ export interface SettlementContractItem {
  */
 export const getSettlementContractList = () =>
   requestData<SettlementContractItem[]>('/api/settlement/contracts/list', {
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem('settlement-token')}`,
-    },
+    tokenKey: 'settlement-token',
   })
 
 // ==================== 报修 ====================
@@ -169,9 +163,7 @@ export interface SettlementRepairPayload {
  */
 export const getSettlementRepairList = () =>
   requestData<SettlementRepairItem[]>('/api/settlement/repairs/list', {
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem('settlement-token')}`,
-    },
+    tokenKey: 'settlement-token',
   })
 
 /**
@@ -183,13 +175,99 @@ export const submitSettlementRepair = (payload: SettlementRepairPayload) =>
   requestData<SettlementRepairItem>('/api/settlement/repairs/submit', {
     method: 'POST',
     body: JSON.stringify(payload),
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem('settlement-token')}`,
-    },
+    tokenKey: 'settlement-token',
+  })
+
+// ==================== 意见反馈 ====================
+
+/**
+ * 反馈记录结构（企业端）
+ */
+export interface SettlementFeedbackItem {
+  id: string                                // 反馈ID
+  type: string                               // 反馈类型
+  content: string                            // 反馈内容
+  submitTime: string                         // 提交时间
+  status: string                             // 处理状态
+  processTime: number                        // 处理时长（小时）
+}
+
+/**
+ * 反馈请求载荷（企业端）
+ */
+export interface SettlementFeedbackPayload {
+  feedbackType: string                       // 反馈类型
+  content: string                            // 反馈内容
+}
+
+/**
+ * 获取企业端反馈列表
+ * @returns 反馈列表
+ */
+export const getSettlementFeedbackList = () =>
+  requestData<SettlementFeedbackItem[]>('/api/settlement/feedbacks/list', {
+    tokenKey: 'settlement-token',
+  })
+
+/**
+ * 提交意见反馈
+ * @param payload - 反馈信息
+ * @returns 反馈记录
+ */
+export const submitSettlementFeedback = (payload: SettlementFeedbackPayload) =>
+  requestData<SettlementFeedbackItem>('/api/settlement/feedbacks/submit', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    tokenKey: 'settlement-token',
+  })
+
+// ==================== 企业资料 ====================
+
+/**
+ * 企业资料结构（企业端）
+ */
+export interface SettlementProfile {
+  account: string                            // 账号
+  enterpriseName: string                     // 企业名称
+  contactName: string                        // 联系人
+  phone: string                              // 联系电话
+  status: string                             // 状态
+  lastLogin: string                          // 最后登录时间
+}
+
+/**
+ * 获取企业资料
+ * @returns 企业资料
+ */
+export const getSettlementProfile = () =>
+  requestData<SettlementProfile>('/api/settlement/profile', {
+    tokenKey: 'settlement-token',
+  })
+
+/**
+ * 更新企业联系资料
+ * @param payload - 联系人、联系电话
+ * @returns 更新后的企业资料
+ */
+export const updateSettlementProfile = (payload: { contactName: string; phone: string }) =>
+  requestData<SettlementProfile>('/api/settlement/profile', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+    tokenKey: 'settlement-token',
+  })
+
+/**
+ * 修改登录密码
+ * @param payload - 原密码、新密码
+ */
+export const changeSettlementPassword = (payload: { oldPassword: string; newPassword: string }) =>
+  requestData<null>('/api/settlement/profile/password', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+    tokenKey: 'settlement-token',
   })
 
 // ==================== 公告 ====================
-
 /**
  * 公告记录结构（企业端）
  */
@@ -211,7 +289,5 @@ export interface SettlementNoticeItem {
  */
 export const getSettlementNoticeList = () =>
   requestData<SettlementNoticeItem[]>('/api/settlement/notices/list', {
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem('settlement-token')}`,
-    },
+    tokenKey: 'settlement-token',
   })

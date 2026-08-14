@@ -113,12 +113,14 @@ CREATE TABLE mv_repair_order (
     status VARCHAR(16) NOT NULL,
     handler_name VARCHAR(32) NULL,
     progress INT NOT NULL DEFAULT 0,
+    enterprise_name VARCHAR(128) NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uk_mv_repair_order_no (repair_no),
     KEY idx_mv_repair_order_status (status),
     KEY idx_mv_repair_order_type (repair_type),
-    KEY idx_mv_repair_order_submit_time (submit_time)
+    KEY idx_mv_repair_order_submit_time (submit_time),
+    KEY idx_mv_repair_order_enterprise_name (enterprise_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE mv_notice (
@@ -410,5 +412,24 @@ SELECT
     ELT((n MOD 10) + 1, 'pending', 'processing', 'replied', 'closed', 'replied', 'processing', 'pending', 'closed', 'replied', 'processing'),
     ELT((n MOD 10) + 1, 0, 12, 24, 48, 36, 18, 0, 72, 30, 20)
 FROM seq;
+
+-- ID 发号器表：替代 SELECT MAX(id)+1 的应用层取号，行锁 + LAST_INSERT_ID 保证并发安全
+CREATE TABLE mv_id_generator (
+    name VARCHAR(64) PRIMARY KEY,
+    value BIGINT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 发号器初始值与种子数据的最大ID对齐
+INSERT INTO mv_id_generator (name, value)
+SELECT 'notice', COALESCE(MAX(id), 0) FROM mv_notice
+UNION ALL SELECT 'admin', COALESCE(MAX(id), 0) FROM mv_admin_user
+UNION ALL SELECT 'apply', COALESCE(MAX(id), 0) FROM mv_apply_record
+UNION ALL SELECT 'repair', COALESCE(MAX(id), 0) FROM mv_repair_order
+UNION ALL SELECT 'space', COALESCE(MAX(id), 0) FROM mv_space
+UNION ALL SELECT 'enterprise', COALESCE(MAX(id), 0) FROM mv_enterprise
+UNION ALL SELECT 'contract', COALESCE(MAX(id), 0) FROM mv_contract
+UNION ALL SELECT 'parking', COALESCE(MAX(id), 0) FROM mv_parking_space
+UNION ALL SELECT 'feedback', COALESCE(MAX(CAST(RIGHT(id, 4) AS UNSIGNED)), 0) FROM mv_feedback
+UNION ALL SELECT 'enterprise_user', 0;
 
 SET FOREIGN_KEY_CHECKS = 1;

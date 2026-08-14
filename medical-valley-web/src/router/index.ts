@@ -4,6 +4,7 @@
  */
 import { createRouter, createWebHistory } from 'vue-router'
 import { routes } from './routes'
+import type { RoleCode } from './routes'
 import { useAuthStore } from '@/stores/auth'
 
 /**
@@ -42,6 +43,14 @@ router.beforeEach((to, from, next) => {
   } else if (requiresParkAuth && !authStore.isLoggedIn) {
     // 园区管理端路由未登录，跳转至园区管理端登录页
     next('/park/login')
+  } else if (requiresParkAuth && to.meta.roles) {
+    // 已登录时校验角色权限，无权访问则回到仪表盘
+    const role = (authStore.userInfo?.role as RoleCode | undefined) || 'park'
+    if (to.meta.roles.includes(role)) {
+      next()
+    } else {
+      next('/park/dashboard')
+    }
   } else {
     // 已认证或路由不需要认证，允许通过
     next()

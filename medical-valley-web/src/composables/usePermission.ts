@@ -95,21 +95,11 @@ export function usePermission() {
     return allowedRoles.includes(currentRole.value)
   }
 
-  /**
-   * 检查是否具有任意一个指定权限
-   * @param permissions - 权限标识数组
-   * @returns 是否具有任意一个权限
-   */
-  const hasAnyPermission = (permissions: string[]): boolean => {
-    return permissions.some(p => hasPermission(p))
-  }
-
   return {
     currentRole,        // 当前用户角色
     isSuperAdmin,       // 是否超级管理员
     isParkAdmin,        // 是否园区管理员
     isPropertyAdmin,    // 是否物业管理员
     hasPermission,      // 检查单个权限
-    hasAnyPermission,   // 检查多个权限（任一）
   }
 }

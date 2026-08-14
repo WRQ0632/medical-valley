@@ -32,8 +32,8 @@ const handleRegister = async (e: Event) => {
     localStorage.setItem('settlement-user-company', res.user.enterpriseName)
     ElMessage({ message: '注册成功，已自动登录', type: 'success' })
     router.push('/settlement/portal')
-  } catch (err: any) {
-    ElMessage({ message: err.message || '注册失败', type: 'error' })
+  } catch (err) {
+    ElMessage({ message: err instanceof Error ? err.message : '注册失败', type: 'error' })
   }
 }
 

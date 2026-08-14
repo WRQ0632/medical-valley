@@ -25,13 +25,9 @@ const handleLogin = async (e: Event) => {
     localStorage.setItem('settlement-user', JSON.stringify(res.user))
     ElMessage({ message: '登录成功', type: 'success' })
     router.push('/settlement/portal')
-  } catch (err: any) {
-    ElMessage({ message: err.message || '登录失败', type: 'error' })
+  } catch (err) {
+    ElMessage({ message: err instanceof Error ? err.message : '登录失败', type: 'error' })
   }
-}
-
-const goBack = () => {
-  router.push('/portal')
 }
 
 const goParkLogin = () => {

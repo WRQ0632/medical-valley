@@ -27,6 +27,7 @@ export interface RequestOptions extends RequestInit {
   loadingText?: string   // 加载提示文本
   retry?: number         // 请求失败重试次数
   retryDelay?: number    // 重试延迟（毫秒）
+  tokenKey?: string      // 认证令牌存储键名，默认 'park-token'，企业端传 'settlement-token'
 }
 
 /**
@@ -44,28 +45,45 @@ export interface ApiEnvelope<T> {
  */
 const resolveBaseUrl = () => import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
 
-/** 认证相关存储键名列表 */
-const AUTH_STORAGE_KEYS = ['park-token', 'park-user-name', 'park-user-role'] as const
+/** 园区管理端认证相关存储键名列表 */
+const PARK_AUTH_STORAGE_KEYS = ['park-token', 'park-user-name', 'park-user-role'] as const
+
+/** 企业入驻端认证相关存储键名列表 */
+const SETTLEMENT_AUTH_STORAGE_KEYS = [
+  'settlement-token',
+  'settlement-user-name',
+  'settlement-user-company',
+  'settlement-user',
+] as const
+
+/**
+ * 判断当前页面是否属于企业入驻端
+ */
+const isSettlementPage = () =>
+  typeof window !== 'undefined' && window.location.pathname.startsWith('/settlement')
 
 /**
  * 清除认证相关的 localStorage 数据
+ * 按当前页面所属系统清除对应的会话
  */
 const clearAuthStorage = () => {
-  AUTH_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key))
+  const keys = isSettlementPage() ? SETTLEMENT_AUTH_STORAGE_KEYS : PARK_AUTH_STORAGE_KEYS
+  keys.forEach((key) => localStorage.removeItem(key))
 }
 
 /**
  * 跳转到登录页
- * 如果当前已经在登录页则不跳转
+ * 按当前页面所属系统跳转对应登录页；已在登录页则不跳转
  */
 const redirectToLogin = () => {
   if (typeof window === 'undefined') {
     return
   }
-  if (window.location.pathname === '/park/login') {
+  const loginPath = isSettlementPage() ? '/settlement/login' : '/park/login'
+  if (window.location.pathname === loginPath) {
     return
   }
-  window.location.replace('/park/login')
+  window.location.replace(loginPath)
 }
 
 /** 当前显示的加载提示数量 */
@@ -103,9 +121,6 @@ export async function request<T>(
   path: string,
   options: RequestOptions = {}
 ): Promise<T> {
-  // 从 localStorage 获取认证令牌
-  const token = localStorage.getItem('park-token')
-
   // 解构请求配置
   const {
     baseUrl = resolveBaseUrl(),
@@ -114,8 +129,12 @@ export async function request<T>(
     loadingText,
     retry = 0,
     retryDelay = 1000,
+    tokenKey = 'park-token',
     ...init
   } = options
+
+  // 从 localStorage 获取认证令牌
+  const token = localStorage.getItem(tokenKey)
 
   // 需要显示加载提示时调用
   if (needLoading) {

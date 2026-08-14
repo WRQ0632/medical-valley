@@ -3,11 +3,15 @@ package com.medicalvalley.server.service;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.apply.ApplyUpsertRequest;
+import com.medicalvalley.server.modules.feedback.FeedbackItem;
+import com.medicalvalley.server.modules.feedback.FeedbackUpsertRequest;
 import com.medicalvalley.server.modules.repair.RepairItem;
 import com.medicalvalley.server.modules.repair.RepairUpsertRequest;
 import com.medicalvalley.server.modules.settlement.*;
 import com.medicalvalley.server.security.PasswordHasher;
 import com.medicalvalley.server.service.session.SessionService;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -24,6 +28,7 @@ public class SettlementService {
     private final PasswordHasher passwordHasher;
     private final ApplyService applyService;
     private final RepairService repairService;
+    private final FeedbackService feedbackService;
     private final SessionService sessionService;
 
     public SettlementService(
@@ -31,11 +36,13 @@ public class SettlementService {
             PasswordHasher passwordHasher,
             ApplyService applyService,
             RepairService repairService,
+            FeedbackService feedbackService,
             SessionService sessionService) {
         this.parkQueryMapper = parkQueryMapper;
         this.passwordHasher = passwordHasher;
         this.applyService = applyService;
         this.repairService = repairService;
+        this.feedbackService = feedbackService;
         this.sessionService = sessionService;
     }
 
@@ -101,6 +108,11 @@ public class SettlementService {
         }
         if (!"active".equalsIgnoreCase(enterpriseUser.status())) {
             throw new IllegalArgumentException("账号已被禁用");
+        }
+
+        // 明文或旧格式密码在登录成功时自动升级为 PBKDF2 哈希
+        if (passwordHasher.needsUpgrade(enterpriseUser.passwordHash())) {
+            parkQueryMapper.updateEnterpriseUserPassword(enterpriseUser.id(), passwordHasher.hash(password));
         }
 
         String token = "settlement-" + UUID.randomUUID();
@@ -232,12 +244,14 @@ public class SettlementService {
             throw new IllegalArgumentException("请先登录");
         }
 
+        String submitTime = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
         RepairUpsertRequest repairRequest = new RepairUpsertRequest(
             currentUser.enterpriseName(),
             request.repairType(),
             request.content(),
             request.reporter(),
             request.phone(),
+            submitTime,
             "pending",
             null,
             0
@@ -271,6 +285,120 @@ public class SettlementService {
             throw new IllegalArgumentException("请先登录");
         }
         return parkQueryMapper.listSettlementRepairs(currentUser.enterpriseName());
+    }
+
+    // ==================== 意见反馈相关 ====================
+
+    /**
+     * 提交意见反馈
+     * 入驻企业通过此方法提交意见或建议，以企业名称作为反馈人
+     *
+     * @param token 登录凭证
+     * @param request 反馈请求，包含反馈类型、内容
+     * @return 创建的反馈记录
+     * @throws IllegalArgumentException 未登录时抛出
+     */
+    @Transactional
+    public SettlementFeedbackItem submitFeedback(String token, SettlementFeedbackRequest request) {
+        SettlementAuthUser currentUser = getCurrentUser(token);
+        if (currentUser == null) {
+            throw new IllegalArgumentException("请先登录");
+        }
+
+        String submitTime = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        FeedbackUpsertRequest feedbackRequest = new FeedbackUpsertRequest(
+            currentUser.enterpriseName(),
+            request.feedbackType(),
+            request.content(),
+            submitTime,
+            "pending",
+            0
+        );
+
+        FeedbackItem result = feedbackService.createFeedback(feedbackRequest);
+        return new SettlementFeedbackItem(
+            result.id(),
+            result.type(),
+            result.content(),
+            result.submitTime(),
+            result.status(),
+            result.processTime()
+        );
+    }
+
+    /**
+     * 查看入驻企业的意见反馈列表
+     *
+     * @param token 登录凭证
+     * @return 当前企业的所有反馈记录
+     * @throws IllegalArgumentException 未登录时抛出
+     */
+    public List<SettlementFeedbackItem> listFeedbacks(String token) {
+        SettlementAuthUser currentUser = getCurrentUser(token);
+        if (currentUser == null) {
+            throw new IllegalArgumentException("请先登录");
+        }
+        return parkQueryMapper.listSettlementFeedbacks(currentUser.enterpriseName());
+    }
+
+    // ==================== 企业资料相关 ====================
+
+    /**
+     * 查看当前企业的资料信息
+     *
+     * @param token 登录凭证
+     * @return 企业资料
+     * @throws IllegalArgumentException 未登录时抛出
+     */
+    public SettlementProfileItem getProfile(String token) {
+        SettlementAuthUser currentUser = getCurrentUser(token);
+        return toProfileItem(parkQueryMapper.getEnterpriseUserById(currentUser.enterpriseUserId()));
+    }
+
+    /**
+     * 更新当前企业的联系资料（联系人、电话）
+     *
+     * @param token 登录凭证
+     * @param request 资料更新请求
+     * @return 更新后的企业资料
+     * @throws IllegalArgumentException 未登录时抛出
+     */
+    @Transactional
+    public SettlementProfileItem updateProfile(String token, SettlementProfileUpdateRequest request) {
+        SettlementAuthUser currentUser = getCurrentUser(token);
+        parkQueryMapper.updateEnterpriseUserProfile(
+            currentUser.enterpriseUserId(), request.contactName().trim(), request.phone().trim()
+        );
+        return toProfileItem(parkQueryMapper.getEnterpriseUserById(currentUser.enterpriseUserId()));
+    }
+
+    /**
+     * 修改当前企业用户的登录密码
+     *
+     * @param token 登录凭证
+     * @param request 修改密码请求，包含原密码和新密码
+     * @throws IllegalArgumentException 未登录或原密码错误时抛出
+     */
+    @Transactional
+    public void changePassword(String token, SettlementPasswordUpdateRequest request) {
+        SettlementAuthUser currentUser = getCurrentUser(token);
+        EnterpriseUserItem enterpriseUser = parkQueryMapper.getEnterpriseUserById(currentUser.enterpriseUserId());
+        if (enterpriseUser == null || !passwordHasher.matches(request.oldPassword(), enterpriseUser.passwordHash())) {
+            throw new IllegalArgumentException("原密码错误");
+        }
+        parkQueryMapper.updateEnterpriseUserPassword(enterpriseUser.id(), passwordHasher.hash(request.newPassword()));
+    }
+
+    /**
+     * 将企业用户实体转换为资料视图。
+     */
+    private SettlementProfileItem toProfileItem(EnterpriseUserItem user) {
+        if (user == null) {
+            throw new IllegalArgumentException("用户不存在");
+        }
+        return new SettlementProfileItem(
+            user.account(), user.enterpriseName(), user.contactName(), user.phone(), user.status(), user.lastLogin()
+        );
     }
 
     // ==================== 公告相关 ====================
