@@ -11,6 +11,8 @@
 - `spring-boot-starter-aop` — 权限切面与操作日志切面
 - `spring-boot-starter-validation` — `@Valid` 参数校验
 - `mybatis-spring-boot-starter:3.0.4` + `mysql-connector-j`（runtime）
+- `langchain4j:1.0.1` + `langchain4j-open-ai:1.0.1` — AI Agent 底座（AiServices 流式 + 工具调用 + RAG）；
+  仅用核心库手动构建模型，**不使用其 spring-boot starter**（starter 强制 yml 静态配置 api-key，与「模型配置入库、运行时动态构建」冲突）
 - `lombok`（optional）、`spring-boot-devtools`（runtime/optional）
 - `spring-boot-starter-test`（test）
 
@@ -24,6 +26,8 @@
 | `mybatis.configuration.map-underscore-to-camel-case` | `true`，下划线列名自动转驼峰 |
 | `spring.jackson.default-property-inclusion` | `non_null`，null 字段不参与序列化 |
 | `app.cors.allowed-origins` | `http://localhost:5173`、`http://127.0.0.1:5173`（Vite 前端） |
+| `app.jobs.contract-expiring-days` / `app.jobs.repair-timeout-hours` | 定时任务阈值（合同临期 30 天 / 工单超时 48 小时） |
+| `app.ai.enabled` / `app.ai.mock` / `app.ai.store-file` | AI 总开关 / mock 流式回复（无 Key 环境联调用，可 `APP_AI_MOCK=true` 覆盖）/ 向量库序列化文件路径 |
 
 另有 `application-mysql.example.yml` 作为参考示例（其中配置了 `mapper-locations`，但项目实际无 XML Mapper 目录）。
 
@@ -31,6 +35,15 @@
 
 ```
 ├── MedicalValleyServerApplication.java   # 启动类（@SpringBootApplication + @EnableScheduling）
+├── ai/            # AI Agent 模块（可拔插，app.ai.enabled 总开关；删除本包 + 配置即还原为纯后台系统）
+│   ├── config/    #   AiProperties（app.ai.*）、AiChatModelFactory（按 mv_model_config 启用行动态构建/缓存模型）
+│   ├── controller/#   AiChatController（管理端 SSE）、SettlementAiChatController（企业端 SSE）、
+│   │              #   AiConfigController（模型配置 CRUD + 连通性测试，仅 super）
+│   ├── mapper/    #   AiModelConfigMapper、AiChatRecordMapper、AiKnowledgeMapper（纯注解 SQL）
+│   ├── modules/   #   record DTO（ChatRequest、ModelConfig*、ChatRecordRow 等）
+│   ├── service/   #   AiChatService（SSE 流式编排）、KnowledgeService（RAG）、
+│   │              #   ModelConfigService、ChatRecordService、AiChatMemoryStore、Park/SettlementAssistant
+│   └── tool/      #   SettlementTools（@Tool：查本企业申请/合同/工单）
 ├── common/        # ApiResponse、PageResponse、GlobalExceptionHandler、OperationLogAspect
 ├── config/        # WebConfig（CORS + 拦截器注册）、AppCorsProperties、AppJobsProperties
 ├── controller/    # 20 个 REST 控制器（公共 3 + 管理端 10 + 企业端 7）

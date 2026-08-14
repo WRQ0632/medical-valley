@@ -10,6 +10,7 @@ import {
   House,
   User,
 } from '@element-plus/icons-vue'
+import ChatWidget from '@/components/ai/ChatWidget.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -165,6 +166,9 @@ const handleLogout = () => {
         </router-view>
       </main>
     </div>
+
+    <!-- AI 助手悬浮聊天窗 -->
+    <ChatWidget scope="settlement" />
   </div>
 </template>
 

@@ -3,6 +3,8 @@ SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS mv_dict;
 DROP TABLE IF EXISTS mv_enterprise_user;
+DROP TABLE IF EXISTS mv_ai_chat_record;
+DROP TABLE IF EXISTS mv_model_config;
 DROP TABLE IF EXISTS mv_feedback;
 DROP TABLE IF EXISTS mv_admin_user;
 DROP TABLE IF EXISTS mv_notice;
@@ -451,6 +453,33 @@ CREATE TABLE mv_session (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     expires_at DATETIME NOT NULL,
     KEY idx_mv_session_expires_at (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- AI 模型配置表：base_url / api_key / chat_model / embedding_model 入库，交付时换模型不改代码
+-- 允许多行配置，enabled=1 唯一生效（同时只启用一条由后端 ModelConfigService 保证）
+CREATE TABLE mv_model_config (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(64) NOT NULL,
+    base_url VARCHAR(255) NOT NULL,
+    api_key VARCHAR(255) NOT NULL DEFAULT '',
+    chat_model VARCHAR(64) NOT NULL,
+    embedding_model VARCHAR(64) NULL,
+    enabled TINYINT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_mv_model_config_enabled (enabled)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- AI 对话记录表：user / assistant 各一条落库，供审计与多轮记忆回放
+CREATE TABLE mv_ai_chat_record (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    session_id VARCHAR(64) NOT NULL,
+    user_type VARCHAR(16) NOT NULL,
+    user_name VARCHAR(64) NOT NULL DEFAULT '',
+    role VARCHAR(16) NOT NULL,
+    content MEDIUMTEXT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_mv_ai_chat_record_session (session_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 数据字典表：统一管理系统中的状态、类型等枚举值

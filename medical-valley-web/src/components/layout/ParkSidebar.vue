@@ -6,6 +6,7 @@ import {
   Document,
   Files,
   House,
+  MagicStick,
   OfficeBuilding,
   Tools,
   User,
@@ -64,6 +65,7 @@ const menuGroups = computed(() => {
       title: '系统管理',
       items: [
         { label: '管理员管理', path: '/park/admin', icon: User, roles: ['super'] as RoleCode[] },
+        { label: 'AI 设置', path: '/park/ai-setting', icon: MagicStick, roles: ['super'] as RoleCode[] },
       ],
     },
   ]

@@ -4,7 +4,7 @@
 
 ## 工程配置
 
-- **依赖**（`package.json`）：`vue ^3.5.29`、`vue-router ^5.0.3`、`pinia ^3.0.4`、`element-plus ^2.11.4`、`echarts ^6.0.0` + `vue-echarts ^8.0.1`。Node 要求 `^20.19.0 || >=22.12.0`。**无 axios**，HTTP 基于原生 `fetch` 封装。
+- **依赖**（`package.json`）：`vue ^3.5.29`、`vue-router ^5.0.3`、`pinia ^3.0.4`、`element-plus ^2.11.4`、`echarts ^6.0.0` + `vue-echarts ^8.0.1`、`markdown-it ^15`（AI 回复 Markdown 渲染，配套 dev 依赖 `@types/markdown-it`）。Node 要求 `^20.19.0 || >=22.12.0`。**无 axios**，HTTP 基于原生 `fetch` 封装。
 - **脚本**：`dev`（vite）、`build`（先 `vue-tsc` 类型检查再构建）、`preview`、`lint`（oxlint + eslint）、`format`。
 - **`vite.config.ts`**：别名 `@` → `./src`；**未配置 `server.proxy`**，后端地址通过环境变量 `VITE_API_BASE_URL` 注入（默认 `http://localhost:8080`），前端直接跨域请求后端。
 - **TS 配置**：`tsconfig.app.json` 继承 `@vue/tsconfig/tsconfig.dom.json`，开启 `noUncheckedIndexedAccess`。
@@ -18,8 +18,8 @@
 
 | 布局 | 用途 | 结构 |
 |------|------|------|
-| `layouts/park/index.vue` | 园区管理端 | `ParkSidebar`（可折叠、按角色过滤菜单）+ `ParkHeader`（标题/主题/通知/用户下拉）+ `<router-view>`（page 过渡动画），主题存 `park-theme` |
-| `layouts/settlement/index.vue` | 企业端 | 内联侧边栏（菜单硬编码：工作台/业务办理/服务支持），主题存 `settlement-theme` |
+| `layouts/park/index.vue` | 园区管理端 | `ParkSidebar`（可折叠、按角色过滤菜单）+ `ParkHeader`（标题/主题/通知/用户下拉）+ `<router-view>`（page 过渡动画）+ `ChatWidget`（AI 助手悬浮窗，`scope="park"`），主题存 `park-theme` |
+| `layouts/settlement/index.vue` | 企业端 | 内联侧边栏（菜单硬编码：工作台/业务办理/服务支持）+ `ChatWidget`（AI 助手悬浮窗，`scope="settlement"`），主题存 `settlement-theme` |
 
 ## 路由（`src/router/`）
 
@@ -62,6 +62,7 @@
 | `/park/notice` | `park-notice` | super / park / property |
 | `/park/feedback` | `park-feedback` | super / park / property |
 | `/park/admin` | `park-admin` | super |
+| `/park/ai-setting` | `park-ai-setting` | super |
 
 ### 路由守卫（`router/index.ts` 的 `beforeEach`）
 
@@ -88,7 +89,7 @@
 - `requestData<T>`：解包 `ApiEnvelope<T>`（`{success, message, data}`），`success=false` 时 ElMessage 报错并抛 `ApiError`。
 - 企业端接口通过 `tokenKey: 'settlement-token'` 请求选项注入企业端 token（`services/settlement.ts` 已统一改造，不再手动拼 `Authorization` 头）。
 
-### 业务服务层（`src/services/`，13 个模块）
+### 业务服务层（`src/services/`，14 个模块）
 
 | 模块 | 主要方法 → 接口 |
 |------|----------------|
@@ -105,6 +106,7 @@
 | `admin.ts` | `getAdminList`、增删改 → `/api/admins` |
 | `dict.ts` | `getAllDicts` / `getDictsByType` → `/api/dicts*`；`loadAllDicts`（模块级 `dictCache` 缓存）、`getDictLabel` / `getDictOptions`（同步读缓存） |
 | `settlement.ts` | 企业端全部接口：`settlementLogin` / `settlementRegister` / `getSettlementApplyList` / `submitSettlementApply` / `getSettlementContractList` / `getSettlementRepairList` / `submitSettlementRepair` / `getSettlementFeedbackList` / `submitSettlementFeedback` / `getSettlementProfile` / `updateSettlementProfile` / `changeSettlementPassword` / `getSettlementNoticeList` |
+| `ai.ts` | 模型配置 CRUD + 启停 + 连通性测试 → `/api/ai/config*`（仅 super，enable/disable 为 POST）；`streamChat(message, sessionId, callbacks, scope, signal)` → `POST /api/ai/chat`（park）/ `POST /api/settlement/ai/chat`（settlement），fetch + ReadableStream 自解析 SSE（不用 EventSource，因需 `Authorization` 头），处理 data 粘包/跨 chunk 半行/心跳注释行，回调 `onDelta`/`onDone`/`onError`，支持 `AbortSignal` 中途停止 |
 
 业务实体类型（`EnterpriseItem`、`SpaceItem`、`ContractItem` 等）就近定义在各 service 文件内并导出。
 
@@ -122,8 +124,12 @@
 
 ### `src/components/layout/`
 
-- `ParkSidebar.vue`：管理端侧边栏，菜单按 `authStore.userInfo.role` 过滤（四组：总览/园区管理/运营服务/系统管理）
+- `ParkSidebar.vue`：管理端侧边栏，菜单按 `authStore.userInfo.role` 过滤（四组：总览/园区管理/运营服务/系统管理，系统管理组含「管理员管理」「AI 设置」，均 `roles: ['super']`）
 - `ParkHeader.vue`：管理端头部（搜索、通知下拉【调 `/api/notices?range=week`，为空时回退最新 5 条已发布公告】、用户下拉、主题切换）
+
+### `src/components/ai/`
+
+- `ChatWidget.vue`：AI 助手悬浮聊天窗（两套布局各挂一个，`scope` prop 区分 park/settlement）。右下角圆形悬浮按钮展开 380×520 对话面板；消息气泡（用户右/AI 左），AI 回复用 `markdown-it`（`html: false` 防 XSS）渲染；SSE 流式追加（打字机光标 + 自动滚底）、Enter 发送 / Shift+Enter 换行、发送中可 `AbortController` 停止、`sessionId` 组件内保存实现多轮上下文、「新对话」清空；样式全部走主题 CSS 变量。
 
 ### `src/composables/`
 

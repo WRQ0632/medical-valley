@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch, provide } from 'vue'
 import { useRoute } from 'vue-router'
 import ParkHeader from '@/components/layout/ParkHeader.vue'
 import ParkSidebar from '@/components/layout/ParkSidebar.vue'
+import ChatWidget from '@/components/ai/ChatWidget.vue'
 
 const route = useRoute()
 const collapsed = ref(false)
@@ -66,6 +67,9 @@ watch(theme, (value) => {
         </router-view>
       </main>
     </div>
+
+    <!-- AI 助手悬浮聊天窗 -->
+    <ChatWidget scope="park" />
   </div>
 </template>
 

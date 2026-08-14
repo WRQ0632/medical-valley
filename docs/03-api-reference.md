@@ -192,6 +192,44 @@
 |------|------|------|
 | GET | `/api/settlement/notices/list?page&pageSize` | 已发布公告分页列表 |
 
+## AI 能力（`ai/` 包，`app.ai.enabled` 总开关）
+
+### AI 模型配置 `AiConfigController` — `/api/ai/config`（管理端，仅 super）
+
+权限说明：`admin:*` 权限仅 super 角色持有，故以 `admin:view` 作为 super 专属门禁。apiKey 在列表/详情中一律打码回显（如 `sk-****1234`），只在新增/修改时写入（修改时传空或打码值表示保持原值）。
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/ai/config` | 配置列表（apiKey 打码） |
+| GET | `/api/ai/config/{id}` | 配置详情（apiKey 打码） |
+| POST | `/api/ai/config` | 新增（默认不启用；body：`{name, baseUrl, apiKey?, chatModel, embeddingModel?}`） |
+| PUT | `/api/ai/config/{id}` | 修改（apiKey 传空或打码值保持原值） |
+| DELETE | `/api/ai/config/{id}` | 删除 |
+| POST | `/api/ai/config/{id}/enable` | 启用（同时禁用其他配置，保证唯一生效） |
+| POST | `/api/ai/config/{id}/disable` | 禁用 |
+| POST | `/api/ai/config/test` | 连通性测试：body `{id?, baseUrl, apiKey?, chatModel}`，实际发一次最小 chat 请求，返回 `{success, message, latencyMs}`；失败收敛为 `success=false` 而非 500 |
+
+### AI 流式聊天（SSE）
+
+管理端 `AiChatController`（园区运营助手，RAG 知识库；登录管理员即可，不加权限注解）与企业端 `SettlementAiChatController`（园区智能客服，RAG + 本企业数据工具：查我的申请/合同/工单）：
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | `/api/ai/chat` | 管理端流式聊天（`park-` token） |
+| POST | `/api/settlement/ai/chat` | 企业端流式聊天（`settlement-` token） |
+
+请求体：`{"sessionId": string|null, "message": string}`（`sessionId` 首轮传 null，多轮传上一轮 `done` 事件返回的值）。
+
+响应：`Content-Type: text/event-stream`，每条事件为 `data: {json}\n\n`，事件类型：
+
+| 事件 | 格式 | 说明 |
+|------|------|------|
+| 流式正文 | `{"type":"delta","content":"文本片段"}` | 逐段/逐字推送 |
+| 结束 | `{"type":"done","sessionId":"..."}` | sessionId 供后续多轮关联 |
+| 失败 | `{"type":"error","message":"..."}` | 含「未配置模型，请先在 AI 设置中配置」等降级提示 |
+
+降级行为：未启用模型配置时返回 error 事件；`app.ai.mock=true`（或环境变量 `APP_AI_MOCK=true`）时无论有无配置都返回逐字 mock 流式回复，供无模型 Key 环境联调前端。每轮对话的 user 消息与 assistant 全文落库 `mv_ai_chat_record`。
+
 ## 参数校验
 
 所有写操作请求体（`*UpsertRequest` record）使用 `jakarta.validation` 注解校验，包括 `@NotBlank` / `@NotNull` / `@Min` / `@Max` / `@Pattern("^1\\d{10}$")`（手机号）等；校验失败返回 400 及首个字段错误信息。

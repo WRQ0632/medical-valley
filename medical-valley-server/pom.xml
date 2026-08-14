@@ -16,6 +16,7 @@
 	<properties>
 		<java.version>21</java.version>
 		<mybatis-spring-boot.version>3.0.4</mybatis-spring-boot.version>
+		<langchain4j.version>1.0.1</langchain4j.version>
 		<start-class>com.medicalvalley.server.MedicalValleyServerApplication</start-class>
 	</properties>
 	<dependencies>
@@ -35,6 +36,20 @@
 			<groupId>org.mybatis.spring.boot</groupId>
 			<artifactId>mybatis-spring-boot-starter</artifactId>
 			<version>${mybatis-spring-boot.version}</version>
+		</dependency>
+
+		<!-- LangChain4j：仅用核心 + OpenAI 兼容客户端，模型在运行时按 mv_model_config 手动构建，
+		     不使用其 spring-boot starter（starter 会强制 yml 静态配置 api-key，与配置入库方案冲突）。
+		     RAG 所需的 InMemoryEmbeddingStore / ContentRetriever 均在 langchain4j-core（随 langchain4j 传递引入）。 -->
+		<dependency>
+			<groupId>dev.langchain4j</groupId>
+			<artifactId>langchain4j</artifactId>
+			<version>${langchain4j.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>dev.langchain4j</groupId>
+			<artifactId>langchain4j-open-ai</artifactId>
+			<version>${langchain4j.version}</version>
 		</dependency>
 
 		<dependency>

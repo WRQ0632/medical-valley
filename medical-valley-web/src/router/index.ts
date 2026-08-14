@@ -24,7 +24,9 @@ router.beforeEach((to, from, next) => {
   const authStore = useAuthStore()
 
   // 初始化认证状态（从 localStorage 恢复会话）
-  if (!authStore.isLoggedIn) {
+  // 注意：store 创建时 token 已从 localStorage 恢复但 userInfo 为 null，
+  // 刷新页面后 isLoggedIn=true 而 userInfo=null，会导致角色校验误判，故此处也要补恢复
+  if (!authStore.isLoggedIn || !authStore.userInfo) {
     authStore.initAuth()
   }
 

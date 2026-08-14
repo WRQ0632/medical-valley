@@ -6,12 +6,13 @@
 
 | 脚本 | 内容 |
 |------|------|
-| `mysql_bootstrap.sql` | **全新安装唯一脚本**：建表（共 13 张，含 `mv_dict` 字典表、`mv_enterprise_user` 企业端用户表、`mv_id_generator` 发号器表、`mv_session` 会话表，`mv_contract` 含 `(enterprise_id, status)` 复合索引）+ 15 类字典数据 + 递归 CTE（`WITH RECURSIVE`）生成种子数据；原 `dict_data.sql` / `optimization_v2.sql` / `settlement_enterprise_user.sql` 及各 migration 脚本内容均已并入本脚本（2026-08-14 合并，旧脚本已删除，git 历史可溯） |
+| `mysql_bootstrap.sql` | **全新安装唯一脚本**：建表（共 15 张，含 `mv_dict` 字典表、`mv_enterprise_user` 企业端用户表、`mv_id_generator` 发号器表、`mv_session` 会话表、`mv_model_config` / `mv_ai_chat_record` AI 表，`mv_contract` 含 `(enterprise_id, status)` 复合索引）+ 15 类字典数据 + 递归 CTE（`WITH RECURSIVE`）生成种子数据；原 `dict_data.sql` / `optimization_v2.sql` / `settlement_enterprise_user.sql` 及各 migration 脚本内容均已并入本脚本（2026-08-14 合并，旧脚本已删除，git 历史可溯） |
 | `init.sh` | 一键初始化：检查 mysql 客户端、读取环境变量/交互输入连接信息、建库并执行 `mysql_bootstrap.sql`、校验表数量与数据量 |
 | `migration_repair_enterprise_name.sql` | 存量库迁移：`mv_repair_order` 补 `enterprise_name` 列 |
 | `migration_id_generator.sql` | 存量库迁移：新增 `mv_id_generator` 发号器表 |
 | `migration_session.sql` | 存量库迁移：新增 `mv_session` 登录会话表 |
 | `migration_enterprise_isolation.sql` | 存量库迁移：`mv_enterprise_user` / `mv_apply_record` / `mv_repair_order` / `mv_feedback` 增加 `enterprise_id` 列（BIGINT NULL + 索引），并按企业名匹配回填（幂等，可重复执行；匹配不上的保留 NULL，查询端按名称兜底） |
+| `migration_ai.sql` | 存量库迁移：新增 `mv_model_config` AI 模型配置表、`mv_ai_chat_record` AI 对话记录表（幂等，可重复执行） |
 
 种子数据量：企业 60、场地 120、入驻申请 80、合同 90、车位 180、报修 100、公告 36、管理员 18、反馈 100、字典 53；`mv_enterprise_user` / `mv_session` 无种子数据。入驻申请种子随 `enterprise_id` 一并生成（申请与企业按 ID 关联）；报修/反馈种子无企业归属，`enterprise_id` 为 NULL。
 
@@ -73,6 +74,14 @@
 
 主键 `token`（`park-{UUID}` / `settlement-{UUID}`），管理端与企业端会话共表，按 `user_type`（`park` / `settlement`）区分；`user_id` 仅企业端会话有值（企业用户 ID），`payload` 为用户信息 JSON（管理端 `{name, role}`，企业端 `{account, enterpriseName, enterpriseUserId}`）；`expires_at` 为过期时间（创建后 8 小时），`idx expires_at` 供过期清理。过期会话由应用在读写时顺带删除，无定时任务；服务重启后登录态不丢失。
 
+### `mv_model_config` — AI 模型配置
+
+自增主键（AI 内部表，不走 `mv_id_generator` 发号），含名称、`base_url`、`api_key`（明文存储，接口回显时打码）、`chat_model`、`embedding_model`（可空，空则 RAG 降级关闭）、`enabled`、`created_at` / `updated_at`；`idx enabled`。允许多行配置，`enabled=1` 唯一生效（同时只启用一条由后端 `ModelConfigService` 保证）。
+
+### `mv_ai_chat_record` — AI 对话记录
+
+自增主键，含 `session_id`（索引）、`user_type`（`park` / `settlement`）、`user_name`、`role`（`user` / `assistant`）、`content`（MEDIUMTEXT）、`created_at`。每轮对话的 user 消息与 assistant 最终全文各落库一条，供审计与多轮记忆回放。
+
 ## 表关系
 
 ```
@@ -85,7 +94,7 @@ mv_enterprise ──┬──< mv_space           (enterprise_id 外键 + enterp
                 └──< mv_enterprise_user (enterprise_id 索引关联，非外键)
 
 mv_apply_record ──< mv_enterprise_user (apply_id 索引关联)
-mv_notice / mv_session 独立存在
+mv_notice / mv_session / mv_model_config / mv_ai_chat_record 独立存在
 ```
 
 - 强关联仅三处外键（`mv_space` / `mv_contract` / `mv_parking_space` → `mv_enterprise`）。
