@@ -1,6 +1,8 @@
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS mv_dict;
+DROP TABLE IF EXISTS mv_enterprise_user;
 DROP TABLE IF EXISTS mv_feedback;
 DROP TABLE IF EXISTS mv_admin_user;
 DROP TABLE IF EXISTS mv_notice;
@@ -82,6 +84,7 @@ CREATE TABLE mv_contract (
     KEY idx_mv_contract_status (status),
     KEY idx_mv_contract_type (contract_type),
     KEY idx_mv_contract_expire_date (expire_date),
+    KEY idx_mv_contract_enterprise_status (enterprise_id, status),
     CONSTRAINT fk_mv_contract_enterprise FOREIGN KEY (enterprise_id) REFERENCES mv_enterprise (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -448,6 +451,136 @@ CREATE TABLE mv_session (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     expires_at DATETIME NOT NULL,
     KEY idx_mv_session_expires_at (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 数据字典表：统一管理系统中的状态、类型等枚举值
+-- 注意：本表以 (type, code) 复合主键为准；optimization_v2.sql 曾给出另一版带
+-- id/status/审计字段的结构，后端仅查询 type/code/label/sort_order 四列，该版已废弃
+CREATE TABLE mv_dict (
+    type VARCHAR(32) NOT NULL,
+    code VARCHAR(32) NOT NULL,
+    label VARCHAR(64) NOT NULL,
+    sort_order INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (type, code),
+    KEY idx_mv_dict_type (type)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 入驻申请状态
+INSERT INTO mv_dict (type, code, label, sort_order) VALUES
+('apply_status', 'pending', '待审核', 1),
+('apply_status', 'processing', '审核中', 2),
+('apply_status', 'approved', '已通过', 3),
+('apply_status', 'rejected', '已拒绝', 4);
+
+-- 场地状态
+INSERT INTO mv_dict (type, code, label, sort_order) VALUES
+('space_status', 'available', '可用', 1),
+('space_status', 'reserved', '已预约', 2),
+('space_status', 'in-use', '使用中', 3),
+('space_status', 'maintenance', '维护中', 4);
+
+-- 合同状态
+INSERT INTO mv_dict (type, code, label, sort_order) VALUES
+('contract_status', 'active', '生效中', 1),
+('contract_status', 'expiring', '即将到期', 2),
+('contract_status', 'expired', '已过期', 3);
+
+-- 合同类型
+INSERT INTO mv_dict (type, code, label, sort_order) VALUES
+('contract_type', 'lease', '租赁合同', 1),
+('contract_type', 'service', '服务合同', 2),
+('contract_type', 'management', '管理合同', 3),
+('contract_type', 'other', '其他', 4);
+
+-- 报修类型
+INSERT INTO mv_dict (type, code, label, sort_order) VALUES
+('repair_type', 'water', '水管维修', 1),
+('repair_type', 'ac', '空调维修', 2),
+('repair_type', 'fire', '消防维修', 3),
+('repair_type', 'access', '门禁维修', 4);
+
+-- 报修状态
+INSERT INTO mv_dict (type, code, label, sort_order) VALUES
+('repair_status', 'pending', '待处理', 1),
+('repair_status', 'processing', '处理中', 2),
+('repair_status', 'completed', '已完成', 3),
+('repair_status', 'timeout', '超时', 4);
+
+-- 公告状态
+INSERT INTO mv_dict (type, code, label, sort_order) VALUES
+('notice_status', 'published', '已发布', 1),
+('notice_status', 'draft', '草稿', 2),
+('notice_status', 'offline', '已下线', 3);
+
+-- 公告类型
+INSERT INTO mv_dict (type, code, label, sort_order) VALUES
+('notice_type', 'park', '园区通知', 1),
+('notice_type', 'activity', '活动公告', 2),
+('notice_type', 'system', '系统公告', 3),
+('notice_type', 'tips', '温馨提示', 4);
+
+-- 反馈状态
+INSERT INTO mv_dict (type, code, label, sort_order) VALUES
+('feedback_status', 'pending', '待处理', 1),
+('feedback_status', 'processing', '处理中', 2),
+('feedback_status', 'replied', '已回复', 3),
+('feedback_status', 'closed', '已关闭', 4);
+
+-- 反馈类型
+INSERT INTO mv_dict (type, code, label, sort_order) VALUES
+('feedback_type', 'facility', '设施问题', 1),
+('feedback_type', 'service', '服务投诉', 2),
+('feedback_type', 'feature', '功能建议', 3),
+('feedback_type', 'other', '其他', 4);
+
+-- 车位状态
+INSERT INTO mv_dict (type, code, label, sort_order) VALUES
+('parking_status', 'occupied', '已占用', 1),
+('parking_status', 'idle', '空闲', 2),
+('parking_status', 'reserved', '已预约', 3);
+
+-- 企业状态
+INSERT INTO mv_dict (type, code, label, sort_order) VALUES
+('enterprise_status', 'active', '正常', 1),
+('enterprise_status', 'pending', '待入驻', 2),
+('enterprise_status', 'expired', '已到期', 3);
+
+-- 企业规模（对应 mv_enterprise.scale_value 1-4）
+INSERT INTO mv_dict (type, code, label, sort_order) VALUES
+('enterprise_scale', 'small', '50人以下', 1),
+('enterprise_scale', 'medium', '50-200人', 2),
+('enterprise_scale', 'large', '200-500人', 3),
+('enterprise_scale', 'xlarge', '500人以上', 4);
+
+-- 管理员角色（对应 mv_admin_user.role_code）
+INSERT INTO mv_dict (type, code, label, sort_order) VALUES
+('admin_role', 'super', '超级管理员', 1),
+('admin_role', 'park', '园区管理员', 2),
+('admin_role', 'property', '物业管理员', 3);
+
+-- 管理员状态（对应 mv_admin_user.status）
+INSERT INTO mv_dict (type, code, label, sort_order) VALUES
+('admin_status', 'enabled', '启用', 1),
+('admin_status', 'disabled', '禁用', 2);
+
+-- 企业入驻用户表：企业端登录账号，与入驻申请（apply_id）和企业（enterprise_id）关联
+CREATE TABLE mv_enterprise_user (
+    id BIGINT PRIMARY KEY,
+    account VARCHAR(64) NOT NULL,
+    login_password VARCHAR(128) NOT NULL,
+    enterprise_name VARCHAR(128) NOT NULL,
+    enterprise_id BIGINT NULL,
+    contact_name VARCHAR(32) NOT NULL,
+    phone VARCHAR(20) NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'pending',
+    apply_id BIGINT NULL,
+    last_login DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_mv_enterprise_user_account (account),
+    KEY idx_mv_enterprise_user_enterprise_id (enterprise_id),
+    KEY idx_mv_enterprise_user_status (status),
+    KEY idx_mv_enterprise_user_apply_id (apply_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

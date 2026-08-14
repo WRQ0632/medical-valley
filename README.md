@@ -92,17 +92,18 @@ medical-valley/
 ```bash
 cd medical-valley-server
 
-# 创建数据库（建库建表 + 种子数据 + 字典 + 企业端用户表）
-mysql -u root -p < sql/mysql_bootstrap.sql
-mysql -u root -p medical_valley < sql/dict_data.sql
-mysql -u root -p medical_valley < sql/optimization_v2.sql
-mysql -u root -p medical_valley < sql/settlement_enterprise_user.sql
+# 一键初始化数据库（建库 + 建表 + 种子数据 + 字典，默认 127.0.0.1:3306 root，交互输入密码）
+./sql/init.sh
+# 或用环境变量指定连接信息：
+# DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=root DB_PASSWORD=123456 DB_NAME=medical_valley ./sql/init.sh
 
 # 启动服务
 ./mvnw spring-boot:run
 # 或
 mvn spring-boot:run
 ```
+
+> 手动备选：先 `CREATE DATABASE medical_valley DEFAULT CHARACTER SET utf8mb4 DEFAULT COLLATE utf8mb4_unicode_ci;`，再执行 `mysql -u root -p medical_valley < sql/mysql_bootstrap.sql`（全部表结构与数据已合并到这一个脚本；`dict_data.sql` / `optimization_v2.sql` / `settlement_enterprise_user.sql` 已并入并删除）。有 Docker 的话也可以直接用根目录 `docker compose up -d` 起一个已初始化的 MySQL 8.0。
 
 后端服务默认运行在 `http://localhost:8080`
 
@@ -136,14 +137,18 @@ npm run build
 
 ### 数据库配置
 
-修改 `medical-valley-server/src/main/resources/application.yml`：
+修改 `medical-valley-server/src/main/resources/application.yml`，或用环境变量覆盖（默认值不变，无需改文件）：
 
 ```yaml
 spring:
   datasource:
-    url: jdbc:mysql://127.0.0.1:3306/medical_valley
-    username: root
-    password: your_password
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/medical_valley?...}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:123456}
+```
+
+```bash
+DB_URL=jdbc:mysql://host:3306/medical_valley?... DB_USERNAME=app DB_PASSWORD=secret ./mvnw spring-boot:run
 ```
 
 ### CORS 配置

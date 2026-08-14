@@ -1,0 +1,42 @@
+# medical-valley 本地开发/部署编排
+#
+# 当前仅提供 MySQL 服务：首次启动自动执行 mysql_bootstrap.sql 完成建库建表 + 种子数据。
+# （只挂载 bootstrap 单文件——sql/ 目录下的 migration_*.sql 面向存量库升级，
+#   不能被 docker-entrypoint-initdb.d 自动执行。）
+#
+# 用法：
+#   docker compose up -d          # 启动 MySQL（首启自动初始化 medical_valley 库）
+#   docker compose down           # 停止
+#   docker compose down -v        # 停止并删除数据卷（彻底重置）
+#
+# 后端与前端暂以本地方式启动（未提供镜像，避免交付未验证的 Dockerfile）：
+#   后端：cd medical-valley-server && ./mvnw spring-boot:run
+#        默认连接 127.0.0.1:3306/medical_valley（root/123456），与本 compose 服务匹配；
+#        如需覆盖：DB_URL=... DB_USERNAME=... DB_PASSWORD=... ./mvnw spring-boot:run
+#   前端：cd medical-valley-web && npm install && npm run dev
+#        生产构建 npm run build 产出 dist/ 静态文件，由任意静态服务器（nginx 等）托管，
+#        并将 /api 反向代理到后端 8080 端口。
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: medical-valley-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-123456}
+      MYSQL_DATABASE: medical_valley
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./medical-valley-server/sql/mysql_bootstrap.sql:/docker-entrypoint-initdb.d/01_bootstrap.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p$${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  mysql-data:

@@ -12,7 +12,7 @@
 ### SQL 脚本与代码不一致
 
 - ~~`mapper/ParkQueryMapper.listSettlementRepairs` 查询 `mv_repair_order.enterprise_name` 列，但 `mysql_bootstrap.sql` 的建表语句中 `mv_repair_order` **没有该列**；企业端提交报修时 `RepairUpsertRequest` 第一个参数是企业名，但 insert SQL 也未写入该列。~~ **已修复（2026-08-11）**：建表脚本补充 `enterprise_name` 列及索引，新增迁移脚本 `sql/migration_repair_enterprise_name.sql` 供存量库执行；`RepairUpsertRequest` 增加 `enterpriseName` 字段并打通 insert 链路；同时修复了 `SettlementService.submitRepair` 构造参数错位（企业名被当作报修类型、手机号被当作提交时间）的问题，提交时间改为服务端自动生成。
-- `dict_data.sql` 与 `optimization_v2.sql` 中 `mv_dict` 表结构不一致（后者多 `id`/`status`/审计字段），执行顺序不当可能冲突。
+- ~~`dict_data.sql` 与 `optimization_v2.sql` 中 `mv_dict` 表结构不一致（后者多 `id`/`status`/审计字段），执行顺序不当可能冲突。~~ **已修复（2026-08-14）**：后端仅查询 `type`/`code`/`label`/`sort_order` 四列，故保留 `dict_data.sql` 的 `(type, code)` 复合主键版结构，舍弃 optimization_v2 版的 `id`/`status`/审计字段；字典数据以现网 12 类为准，另并入 optimization_v2 独有的 `enterprise_scale`/`admin_role`/`admin_status` 三类（共 15 类 53 行）；`mv_contract(enterprise_id, status)` 复合索引并入建表语句，`mv_dict`、`mv_enterprise_user` 全部合并进 `mysql_bootstrap.sql`（新装只需这一个脚本），`dict_data.sql` / `optimization_v2.sql` / `settlement_enterprise_user.sql` 已删除（git 历史可溯）。
 
 ### 设计局限
 
@@ -53,5 +53,5 @@
 
 - ~~根目录 `README.md` 称使用「JWT Token 认证」，实际为 UUID 随机 Token + 内存会话，无 JWT 依赖。~~ **已修复（2026-08-11）**：README 技术栈描述已改为「Token 会话认证（UUID 随机 Token + 服务端会话，PBKDF2 密码加密）」。
 - ~~`README.md` 中的初始化脚本路径 `scripts/init.sql` 已过时，实际位于 `sql/` 目录。~~ **已修复（2026-08-11）**：README 启动步骤已改为 `sql/` 目录下四个脚本的完整初始化命令。
-- `application-mysql.example.yml` 配置了 `mapper-locations: classpath:/mapper/**/*.xml`，但项目无 XML Mapper 目录，该配置不生效。
+- ~~`application-mysql.example.yml` 配置了 `mapper-locations: classpath:/mapper/**/*.xml`，但项目无 XML Mapper 目录，该配置不生效。~~ **已修复（2026-08-14）**：示例文件删除 `mapper-locations`（及未被使用的 `type-aliases-package`），改为与 `application.yml` 一致的 `mybatis.configuration.map-underscore-to-camel-case: true`；项目 SQL 全部走注解，无 XML Mapper。
 - ~~前端 `npm run lint` 存在 9 个历史错误（未使用变量、`any` 类型）。~~ **已修复（2026-08-11）**：已全部清理，lint 与 `vue-tsc` 类型检查均通过。

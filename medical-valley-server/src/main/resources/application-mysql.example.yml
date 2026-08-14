@@ -11,8 +11,8 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
 
 mybatis:
-  mapper-locations: classpath:/mapper/**/*.xml
-  type-aliases-package: com.medicalvalley.server.modules
+  configuration:
+    map-underscore-to-camel-case: true
 
 logging:
   level:

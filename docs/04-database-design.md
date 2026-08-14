@@ -6,16 +6,14 @@
 
 | 脚本 | 内容 |
 |------|------|
-| `mysql_bootstrap.sql` | 建库建表（共 11 张，含 `mv_id_generator` 发号器表、`mv_session` 会话表，`mv_repair_order` 已含 `enterprise_name` 列）+ 递归 CTE（`WITH RECURSIVE`）生成种子数据；各 migration 脚本内容已并入本脚本 |
-| `dict_data.sql` | `mv_dict` 字典表及 12 类字典数据 |
-| `optimization_v2.sql` | `mv_contract(enterprise_id, status)` 复合索引 + 另一版 `mv_dict`（含 id/status/审计字段） |
-| `settlement_enterprise_user.sql` | `mv_enterprise_user` 企业端用户表 |
+| `mysql_bootstrap.sql` | **全新安装唯一脚本**：建表（共 13 张，含 `mv_dict` 字典表、`mv_enterprise_user` 企业端用户表、`mv_id_generator` 发号器表、`mv_session` 会话表，`mv_contract` 含 `(enterprise_id, status)` 复合索引）+ 15 类字典数据 + 递归 CTE（`WITH RECURSIVE`）生成种子数据；原 `dict_data.sql` / `optimization_v2.sql` / `settlement_enterprise_user.sql` 及各 migration 脚本内容均已并入本脚本（2026-08-14 合并，旧脚本已删除，git 历史可溯） |
+| `init.sh` | 一键初始化：检查 mysql 客户端、读取环境变量/交互输入连接信息、建库并执行 `mysql_bootstrap.sql`、校验表数量与数据量 |
 | `migration_repair_enterprise_name.sql` | 存量库迁移：`mv_repair_order` 补 `enterprise_name` 列 |
 | `migration_id_generator.sql` | 存量库迁移：新增 `mv_id_generator` 发号器表 |
 | `migration_session.sql` | 存量库迁移：新增 `mv_session` 登录会话表 |
 | `migration_enterprise_isolation.sql` | 存量库迁移：`mv_enterprise_user` / `mv_apply_record` / `mv_repair_order` / `mv_feedback` 增加 `enterprise_id` 列（BIGINT NULL + 索引），并按企业名匹配回填（幂等，可重复执行；匹配不上的保留 NULL，查询端按名称兜底） |
 
-种子数据量：企业 60、场地 120、入驻申请 80、合同 90、车位 180、报修 100、公告 36、管理员 18、反馈 100。入驻申请种子随 `enterprise_id` 一并生成（申请与企业按 ID 关联）；报修/反馈种子无企业归属，`enterprise_id` 为 NULL。
+种子数据量：企业 60、场地 120、入驻申请 80、合同 90、车位 180、报修 100、公告 36、管理员 18、反馈 100、字典 53；`mv_enterprise_user` / `mv_session` 无种子数据。入驻申请种子随 `enterprise_id` 一并生成（申请与企业按 ID 关联）；报修/反馈种子无企业归属，`enterprise_id` 为 NULL。
 
 ## 数据表
 
@@ -57,11 +55,11 @@
 
 ### `mv_dict` — 字典
 
-主键 `(type, code)`，含 `label`、`sort_order`。字典类型共 12 类：
+主键 `(type, code)`，含 `label`、`sort_order`。字典类型共 15 类：
 
-`apply_status`、`space_status`、`contract_status`、`contract_type`、`repair_type`、`repair_status`、`notice_status`、`notice_type`、`feedback_status`、`feedback_type`、`parking_status`、`enterprise_status`。
+`apply_status`、`space_status`、`contract_status`、`contract_type`、`repair_type`、`repair_status`、`notice_status`、`notice_type`、`feedback_status`、`feedback_type`、`parking_status`、`enterprise_status`、`enterprise_scale`、`admin_role`、`admin_status`。
 
-> 注意：`dict_data.sql` 与 `optimization_v2.sql` 中 `mv_dict` 的表结构不一致（后者多 id/status/审计字段），详见 [08-已知问题与遗留代码](./08-known-issues.md)。
+> 说明：历史上 `optimization_v2.sql` 曾给出另一版 `mv_dict` 结构（多 `id`/`status`/审计字段），后端仅查询 `type/code/label/sort_order` 四列，该版已废弃；2026-08-14 起字典表与数据统一并入 `mysql_bootstrap.sql`，以 `(type, code)` 复合主键版为准。
 
 ### `mv_enterprise_user` — 企业端用户
 
