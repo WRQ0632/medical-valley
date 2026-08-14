@@ -33,11 +33,11 @@
 
 | 角色 | 说明 | 权限范围 |
 |------|------|----------|
-| `super` | 超级管理员 | 全部 39 项权限（含 `admin:*`） |
+| `super` | 超级管理员 | 全部 38 项权限（含 `admin:*`） |
 | `park` | 园区运营人员 | 与 super 相同但**无 `admin:*`** |
 | `property` | 物业人员 | 只读场地/申请/企业/合同/公告；车位增改（无删）；报修创建与处理（无删）；反馈创建与回复（无删） |
 
-已定义但未挂到端点的权限：`apply:approve`、`repair:process`、`feedback:reply`（仅存在于权限集与前端 `usePermission` 配置中，后端 Controller 未使用对应注解值）。
+细粒度权限的挂载方式：`repair:process`、`feedback:reply` 与对应 `*:update` 以逗号组合挂在更新端点上（满足其一即放行）——物业角色无 `repair:update` / `feedback:update`，通过 `repair:process` / `feedback:reply` 获得工单处理与反馈回复能力。申请审批统一走 `apply:update`（审批与编辑共用 `PUT /api/applies/{id}`，角色集合相同，不单设 `apply:approve`）。
 
 ## 方法级鉴权（`@RequirePermission` + `PermissionAspect`）
 

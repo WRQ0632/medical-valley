@@ -12,7 +12,7 @@ public record AuthUser(String name, String role) {
 
     private static final Set<String> SUPER_PERMISSIONS = Set.of(
         "space:view", "space:create", "space:update", "space:delete", "space:allocate",
-        "apply:view", "apply:create", "apply:update", "apply:delete", "apply:approve",
+        "apply:view", "apply:create", "apply:update", "apply:delete",
         "enterprise:view", "enterprise:create", "enterprise:update", "enterprise:delete",
         "contract:view", "contract:create", "contract:update", "contract:delete",
         "parking:view", "parking:create", "parking:update", "parking:delete", "parking:assign",
@@ -24,7 +24,7 @@ public record AuthUser(String name, String role) {
 
     private static final Set<String> PARK_PERMISSIONS = Set.of(
         "space:view", "space:create", "space:update", "space:delete", "space:allocate",
-        "apply:view", "apply:create", "apply:update", "apply:delete", "apply:approve",
+        "apply:view", "apply:create", "apply:update", "apply:delete",
         "enterprise:view", "enterprise:create", "enterprise:update", "enterprise:delete",
         "contract:view", "contract:create", "contract:update", "contract:delete",
         "parking:view", "parking:create", "parking:update", "parking:delete", "parking:assign",

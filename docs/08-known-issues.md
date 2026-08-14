@@ -21,7 +21,7 @@
 - ~~**ID 生成**：全部 `SELECT MAX(id)+1` 应用层取号，高并发下有主键冲突风险。~~ **已修复（2026-08-11）**：改为 `mv_id_generator` 发号器表取号（行锁 + `LAST_INSERT_ID`），并发安全；存量库执行 `sql/migration_id_generator.sql` 迁移。
 - ~~**「伪分页」**：除企业列表外，所有列表接口全量返回后包分页壳，数据量大时有性能隐患。~~ **已修复（2026-08-14）**：管理端 spaces/applies/contracts/parkings/repairs/notices/feedbacks/admins 与企业端 5 个 list 全部改为服务端真分页（`LIMIT/OFFSET` + 独立 `COUNT`，筛选条件下推 `WHERE`），`PageResponse` 结构不变；各列表新增可选 `page`/`pageSize` 参数（默认 1/500，企业列表保持 1/10），对齐前端无分页 UI、全量展示的现状；企业页行业/规模分布、管理员页角色/部门分布两处「前端聚合当前页数据」的图表改由新增统计接口供数（`GET /api/enterprises/stats/distribution`、`GET /api/admins/stats/distribution`）。
 - ~~**弱关联**：企业端数据隔离依赖 `enterprise_name` 字符串匹配，企业改名会导致数据断联。~~ **已修复（2026-08-14）**：`mv_enterprise_user` / `mv_apply_record` / `mv_repair_order` / `mv_feedback` 增加 `enterprise_id` 列（索引，非外键），存量数据按企业名回填（存量库执行 `sql/migration_enterprise_isolation.sql`）；审批通过时自动创建 `mv_enterprise` 档案并回写申请单与企业用户的 `enterprise_id`，企业端提交报修/反馈时写入 `enterprise_id`；企业端各列表以 `enterprise_id` 过滤为主、企业名匹配兜底，企业改名后数据不断联。**已知边界**：回填时企业名匹配不上 `mv_enterprise` 的历史数据（如种子用户 test1 的「康泰医疗器械有限公司」报修/反馈）`enterprise_id` 保持 NULL，仅靠名称兜底匹配可见——此类数据在企业改名后仍按旧名匹配，若企业用户表中的 `enterprise_name` 与数据行上的名称同时被改则断联；另管理端改企业名不会同步 `mv_enterprise_user.enterprise_name`（展示名以企业用户表为准）。
-- 权限模型中 `apply:approve`、`repair:process`、`feedback:reply` 已定义但未挂到任何后端端点。
+- ~~权限模型中 `apply:approve`、`repair:process`、`feedback:reply` 已定义但未挂到任何后端端点。~~ **已修复（2026-08-14）**：`repair:process` / `feedback:reply` 以逗号组合方式挂到 `PUT /api/repairs/{id}` / `PUT /api/feedbacks/{id}`（顺带修复物业角色处理工单/回复反馈被 403 的真实 bug——该角色有 `repair:process`/`feedback:reply` 但无 `*:update`）；`apply:approve` 与前端冗余的 `apply:reject` 已删除（角色集合与 `apply:update`/`apply:delete` 完全相同），前端按钮判断同步改为 `apply:update`/`apply:delete`，并在 `usePermission` 配置中补上了缺失的这两个键（此前配置无此键会导致按钮恒隐藏）。
 
 ## 前端
 

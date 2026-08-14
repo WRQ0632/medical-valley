@@ -84,7 +84,7 @@
 1. 企业端 `SettlementService.submitApply` 提交：创建 `mv_apply_record`（status=`pending`，编号 `SQ+yyyyMMdd+4位序号`，申请日期取服务端当天；企业已建档时同步写入 `enterprise_id`），回写 `mv_enterprise_user.status='pending'` 与 `apply_id`；
 2. 管理端无独立审批端点，通过 `PUT /api/applies/{id}` 更新 `status`（`approved` / `rejected` + `reason`）完成审批；
 3. **审批通过自动建档**（`ApplyService.linkEnterpriseOnApproval`）：`status` 变为 `approved` 时按企业名查 `mv_enterprise`，不存在则以申请单字段（行业/规模/联系人/电话/申请日期）自动创建企业档案；随后回写 `mv_apply_record.enterprise_id`，并按 `apply_id` 回写 `mv_enterprise_user.enterprise_id`、将其状态激活为 `active`（否则审批后企业用户无法登录）。企业端后续提交报修/反馈时一并写入 `enterprise_id`；
-4. 权限模型中预留了 `apply:approve` 权限，但未挂到任何端点。
+4. 细粒度权限：`repair:process` / `feedback:reply` 与 `*:update` 以逗号组合挂在更新端点上（满足其一即放行），物业角色据此获得工单处理与反馈回复能力。
 
 ### 报修工单流转
 

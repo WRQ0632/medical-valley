@@ -105,7 +105,7 @@ public class RepairController {
      * @return ApiResponse 包含更新后的报修信息
      */
     @PutMapping("/{id}")
-    @RequirePermission("repair:update")
+    @RequirePermission("repair:update,repair:process")
     public ApiResponse<RepairItem> update(@PathVariable long id, @Valid @RequestBody RepairUpsertRequest request) {
         return ApiResponse.success("更新成功", repairService.updateRepair(id, request));
     }

@@ -104,7 +104,7 @@ public class FeedbackController {
      * @return ApiResponse 包含更新后的反馈信息
      */
     @PutMapping("/{id}")
-    @RequirePermission("feedback:update")
+    @RequirePermission("feedback:update,feedback:reply")
     public ApiResponse<FeedbackItem> update(@PathVariable String id, @Valid @RequestBody FeedbackUpsertRequest request) {
         return ApiResponse.success("反馈更新成功", feedbackService.updateFeedback(id, request));
     }

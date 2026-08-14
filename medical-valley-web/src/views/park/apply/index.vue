@@ -386,23 +386,23 @@ onMounted(() => {
         <div class="detail-actions">
           <button class="btn btn--secondary" @click="drawerVisible = false">关闭</button>
           <button v-if="hasPermission('apply:update')" class="btn btn--secondary" @click="handleEditCurrent">编辑</button>
-          <button v-if="hasPermission('apply:reject')" class="btn btn--secondary" @click="handleDeleteCurrent">删除</button>
+          <button v-if="hasPermission('apply:delete')" class="btn btn--secondary" @click="handleDeleteCurrent">删除</button>
           <button
-            v-if="hasPermission('apply:approve') && (currentRecord.status === 'pending' || currentRecord.status === 'processing')"
+            v-if="hasPermission('apply:update') && (currentRecord.status === 'pending' || currentRecord.status === 'processing')"
             class="btn btn--secondary"
             @click="updateApplyStatus('processing')"
           >
             标记审核中
           </button>
           <button
-            v-if="hasPermission('apply:approve') && currentRecord.status !== 'approved'"
+            v-if="hasPermission('apply:update') && currentRecord.status !== 'approved'"
             class="btn btn--secondary"
             @click="updateApplyStatus('approved')"
           >
             通过
           </button>
           <button
-            v-if="hasPermission('apply:reject') && currentRecord.status !== 'rejected'"
+            v-if="hasPermission('apply:delete') && currentRecord.status !== 'rejected'"
             class="btn btn--primary"
             @click="updateApplyStatus('rejected', '人工审核拒绝')"
           >

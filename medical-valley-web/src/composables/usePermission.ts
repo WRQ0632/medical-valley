@@ -28,8 +28,8 @@ const permissionConfig: Record<string, RoleCode[]> = {
 
   // 入驻申请权限
   'apply:create': ['super', 'park'],         // 创建申请
-  'apply:approve': ['super', 'park'],        // 审批申请
-  'apply:reject': ['super', 'park'],         // 拒绝申请
+  'apply:update': ['super', 'park'],         // 更新/审批申请
+  'apply:delete': ['super', 'park'],         // 删除申请
 
   // 合同管理权限
   'contract:create': ['super', 'park'],      // 创建合同
