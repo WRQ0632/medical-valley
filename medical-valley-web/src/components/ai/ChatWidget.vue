@@ -385,7 +385,7 @@ const cancelRepair = (card: RepairCardState) => {
 .chat-widget__mask {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.32);
+  background: rgba(15, 23, 42, 0.2);
   z-index: 1998;
 }
 
@@ -399,19 +399,18 @@ const cancelRepair = (card: RepairCardState) => {
   opacity: 0;
 }
 
-/* 右侧抽屉式对话面板 */
+/* 右侧浮动卡片式对话面板：三边留白 + 圆角 + 实色背景，与系统卡片语言一致 */
 .chat-widget__panel {
   position: fixed;
-  top: 0;
-  right: 0;
-  width: 400px;
-  max-width: 100vw;
-  height: 100vh;
-  height: 100dvh;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: min(420px, calc(100vw - 24px));
   display: flex;
   flex-direction: column;
-  background: var(--bg-card);
-  border-left: 1px solid var(--border);
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 16px;
   box-shadow: var(--shadow-lg);
   overflow: hidden;
   z-index: 1999;
@@ -424,7 +423,7 @@ const cancelRepair = (card: RepairCardState) => {
 
 .chat-drawer-enter-from,
 .chat-drawer-leave-to {
-  transform: translateX(100%);
+  transform: translateX(calc(100% + 12px));
 }
 
 /* 头部 */
