@@ -16,11 +16,14 @@ import {
 } from '@element-plus/icons-vue'
 
 import { useEcharts } from '@/composables/useEcharts'
+import { getChartTheme } from '@/utils/chartTheme'
 import { usePermission } from '@/composables/usePermission'
 import { createRepair, deleteRepair, getRepairList, getRepairStats, updateRepair, type RepairItem, type RepairPayload, type RepairStats } from '@/services/repair'
 import { getDictLabel, getDictOptions } from '@/services/dict'
 
 const { isDark } = useEcharts()
+// 图表主题色（canvas 无法解析 CSS 变量，需按主题取实色）
+const chartTheme = computed(() => getChartTheme(isDark.value))
 const { hasPermission } = usePermission()
 
 const searchQuery = ref('')
@@ -105,15 +108,15 @@ const pieOption = computed(() => ({
   backgroundColor: 'transparent',
   tooltip: {
     trigger: 'item',
-    backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-    borderColor: 'var(--border)',
-    textStyle: { color: 'var(--text-primary)' },
+    backgroundColor: chartTheme.value.tooltipBg,
+    borderColor: chartTheme.value.tooltipBorder,
+    textStyle: { color: chartTheme.value.tooltipText },
   },
   legend: {
     orient: 'vertical',
     right: '5%',
     top: 'center',
-    textStyle: { color: 'var(--text-secondary)', fontSize: 11 },
+    textStyle: { color: chartTheme.value.textSecondary, fontSize: 11 },
   },
   series: [{
     type: 'pie',
@@ -122,7 +125,7 @@ const pieOption = computed(() => ({
     avoidLabelOverlap: false,
     itemStyle: {
       borderRadius: 6,
-      borderColor: isDark.value ? '#1e293b' : '#fff',
+      borderColor: chartTheme.value.cardBg,
       borderWidth: 2,
     },
     label: { show: false },
@@ -151,9 +154,9 @@ const statusStatsOption = computed(() => ({
   backgroundColor: 'transparent',
   tooltip: {
     trigger: 'axis',
-    backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-    borderColor: 'var(--border)',
-    textStyle: { color: 'var(--text-primary)' },
+    backgroundColor: chartTheme.value.tooltipBg,
+    borderColor: chartTheme.value.tooltipBorder,
+    textStyle: { color: chartTheme.value.tooltipText },
     formatter: '{b}: {c} 单'
   },
   grid: { left: '3%', right: '4%', bottom: '3%', top: '15%', containLabel: true },
@@ -167,15 +170,15 @@ const statusStatsOption = computed(() => ({
     ],
     axisLine: { show: false },
     axisTick: { show: false },
-    axisLabel: { color: 'var(--text-secondary)', fontSize: 11 },
+    axisLabel: { color: chartTheme.value.textSecondary, fontSize: 11 },
   },
   yAxis: {
     type: 'value',
     minInterval: 1,
     axisLine: { show: false },
     axisTick: { show: false },
-    axisLabel: { color: 'var(--text-muted)', fontSize: 10 },
-    splitLine: { lineStyle: { color: 'var(--border)', type: 'dashed' } },
+    axisLabel: { color: chartTheme.value.textMuted, fontSize: 10 },
+    splitLine: { lineStyle: { color: chartTheme.value.splitLine, type: 'dashed' } },
   },
   series: [
     {
@@ -191,7 +194,7 @@ const statusStatsOption = computed(() => ({
         show: true,
         position: 'top',
         formatter: '{c}',
-        color: 'var(--text-primary)',
+        color: chartTheme.value.text,
         fontSize: 12,
         fontWeight: 'bold',
       },

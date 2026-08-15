@@ -19,11 +19,14 @@ import {
 
 import { StatCard, ChartCard } from '@/components/common'
 import { useEcharts } from '@/composables/useEcharts'
+import { getChartTheme } from '@/utils/chartTheme'
 import { usePermission } from '@/composables/usePermission'
 import { createFeedback, deleteFeedback, getFeedbackList, getFeedbackProcessTimeStats, updateFeedback, type FeedbackItem, type FeedbackProcessTimeStats } from '@/services/feedback'
 import { getDictLabel, getDictOptions } from '@/services/dict'
 
 const { isDark } = useEcharts()
+// 图表主题色（canvas 无法解析 CSS 变量，需按主题取实色）
+const chartTheme = computed(() => getChartTheme(isDark.value))
 const { hasPermission } = usePermission()
 
 const searchQuery = ref('')
@@ -76,9 +79,9 @@ const BRAND_COLORS = {
 
 // 图表配置
 const tooltipStyle = computed(() => ({
-  backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-  borderColor: 'var(--border)',
-  textStyle: { color: 'var(--text-primary)' },
+  backgroundColor: chartTheme.value.tooltipBg,
+  borderColor: chartTheme.value.tooltipBorder,
+  textStyle: { color: chartTheme.value.tooltipText },
 }))
 
 // 反馈类型分布饼图
@@ -105,7 +108,7 @@ const feedbackTypePieOption = computed(() => {
       itemHeight: 10,
       itemGap: 10,
       textStyle: {
-        color: 'var(--text-secondary)',
+        color: chartTheme.value.textSecondary,
         fontSize: 12
       }
     },
@@ -116,7 +119,7 @@ const feedbackTypePieOption = computed(() => {
       avoidLabelOverlap: true,
       itemStyle: {
         borderRadius: 6,
-        borderColor: 'var(--bg-card)',
+        borderColor: chartTheme.value.cardBg,
         borderWidth: 3
       },
       label: { show: false },
@@ -157,7 +160,7 @@ const processTimeBarOption = computed(() => ({
     axisLine: { show: false },
     axisTick: { show: false },
     axisLabel: {
-      color: 'var(--text-muted)',
+      color: chartTheme.value.textMuted,
       fontSize: 11
     }
   },
@@ -165,17 +168,17 @@ const processTimeBarOption = computed(() => ({
     type: 'value',
     name: '平均处理时长（小时）',
     nameTextStyle: {
-      color: 'var(--text-muted)',
+      color: chartTheme.value.textMuted,
       fontSize: 10,
       padding: [0, 0, 0, -20]
     },
     axisLine: { show: false },
     axisTick: { show: false },
     splitLine: {
-      lineStyle: { color: 'var(--border)' }
+      lineStyle: { color: chartTheme.value.splitLine }
     },
     axisLabel: {
-      color: 'var(--text-muted)',
+      color: chartTheme.value.textMuted,
       fontSize: 11
     }
   },

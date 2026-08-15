@@ -16,6 +16,7 @@ import {
 
 import { StatCard, ChartCard } from '@/components/common'
 import { useEcharts } from '@/composables/useEcharts'
+import { getChartTheme } from '@/utils/chartTheme'
 import {
   createContract,
   deleteContract,
@@ -31,6 +32,8 @@ import { usePermission } from '@/composables/usePermission'
 import { getDictLabel, getDictOptions } from '@/services/dict'
 
 const { isDark } = useEcharts()
+// 图表主题色（canvas 无法解析 CSS 变量，需按主题取实色）
+const chartTheme = computed(() => getChartTheme(isDark.value))
 const { hasPermission } = usePermission()
 
 type GradientType = 'blue' | 'cyan' | 'purple' | 'orange'
@@ -312,9 +315,9 @@ const goToPage = (page: number) => {
 }
 
 const tooltipStyle = computed(() => ({
-  backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-  borderColor: 'var(--border)',
-  textStyle: { color: 'var(--text-primary)' },
+  backgroundColor: chartTheme.value.tooltipBg,
+  borderColor: chartTheme.value.tooltipBorder,
+  textStyle: { color: chartTheme.value.tooltipText },
 }))
 
 const baseGrid = { left: 8, right: 10, bottom: 8, top: 14, containLabel: true }
@@ -322,7 +325,7 @@ const baseGrid = { left: 8, right: 10, bottom: 8, top: 14, containLabel: true }
 const getBaseAxis = () => ({
   axisLine: { show: false },
   axisTick: { show: false },
-  axisLabel: { color: 'var(--text-muted)', fontSize: 10 },
+  axisLabel: { color: chartTheme.value.textMuted, fontSize: 10 },
 })
 
 const monthlyTrendOption = computed(() => ({
@@ -340,7 +343,7 @@ const monthlyTrendOption = computed(() => ({
     type: 'category',
     boundaryGap: false,
     axisLabel: {
-      color: 'var(--text-muted)',
+      color: chartTheme.value.textMuted,
       fontSize: 10,
       margin: 12,
     },
@@ -356,7 +359,7 @@ const monthlyTrendOption = computed(() => ({
         width: 1,
       },
     },
-    axisLabel: { color: 'var(--text-muted)', fontSize: 10, formatter: '{value}万', margin: 10 },
+    axisLabel: { color: chartTheme.value.textMuted, fontSize: 10, formatter: '{value}万', margin: 10 },
   },
   series: [{
     name: '合同金额',
@@ -410,14 +413,14 @@ const contractTypePieOption = computed(() => {
       itemWidth: 10,
       itemHeight: 10,
       itemGap: 10,
-      textStyle: { color: 'var(--text-secondary)', fontSize: 12 },
+      textStyle: { color: chartTheme.value.textSecondary, fontSize: 12 },
     },
     series: [{
       type: 'pie',
       radius: ['56%', '78%'],
       center: ['32%', '52%'],
       avoidLabelOverlap: true,
-      itemStyle: { borderRadius: 6, borderColor: 'var(--bg-card)', borderWidth: 2 },
+      itemStyle: { borderRadius: 6, borderColor: chartTheme.value.cardBg, borderWidth: 2 },
       label: { show: false },
       emphasis: { scale: true, scaleSize: 8, label: { show: false } },
       data: [

@@ -14,10 +14,13 @@ import {
 
 import { ChartCard } from '@/components/common'
 import { useEcharts } from '@/composables/useEcharts'
+import { getChartTheme } from '@/utils/chartTheme'
 import { usePermission } from '@/composables/usePermission'
 import { createAdmin, deleteAdmin, getAdminDistribution, getAdminList, updateAdmin, type AdminDistribution, type AdminItem } from '@/services/admin'
 
 const { isDark } = useEcharts()
+// 图表主题色（canvas 无法解析 CSS 变量，需按主题取实色）
+const chartTheme = computed(() => getChartTheme(isDark.value))
 const { hasPermission } = usePermission()
 
 const searchQuery = ref('')
@@ -240,9 +243,9 @@ const rolePieOption = computed(() => {
   backgroundColor: 'transparent',
   tooltip: {
     trigger: 'item',
-    backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-    borderColor: 'var(--border)',
-    textStyle: { color: 'var(--text-primary)' },
+    backgroundColor: chartTheme.value.tooltipBg,
+    borderColor: chartTheme.value.tooltipBorder,
+    textStyle: { color: chartTheme.value.tooltipText },
     formatter: '{b}: {c} ({d}%)',
   },
   legend: {
@@ -252,7 +255,7 @@ const rolePieOption = computed(() => {
     itemWidth: 10,
     itemHeight: 10,
     itemGap: 10,
-    textStyle: { color: 'var(--text-secondary)', fontSize: 12 },
+    textStyle: { color: chartTheme.value.textSecondary, fontSize: 12 },
   },
   series: [{
     type: 'pie',
@@ -261,7 +264,7 @@ const rolePieOption = computed(() => {
     avoidLabelOverlap: true,
     itemStyle: {
       borderRadius: 6,
-      borderColor: 'var(--bg-card)',
+      borderColor: chartTheme.value.cardBg,
       borderWidth: 3,
     },
     label: { show: false },
@@ -284,9 +287,9 @@ const deptBarOption = computed(() => {
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
-      backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-      borderColor: 'var(--border)',
-      textStyle: { color: 'var(--text-primary)' },
+      backgroundColor: chartTheme.value.tooltipBg,
+      borderColor: chartTheme.value.tooltipBorder,
+      textStyle: { color: chartTheme.value.tooltipText },
       axisPointer: { type: 'shadow' },
     },
     grid: { left: '3%', right: '4%', bottom: '3%', top: '8%', containLabel: true },
@@ -295,14 +298,14 @@ const deptBarOption = computed(() => {
       data: deptLabels,
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: 'var(--text-muted)', fontSize: 11 },
+      axisLabel: { color: chartTheme.value.textMuted, fontSize: 11 },
     },
     yAxis: {
       type: 'value',
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: 'var(--text-muted)', fontSize: 11 },
-      splitLine: { lineStyle: { color: 'var(--border)' } },
+      axisLabel: { color: chartTheme.value.textMuted, fontSize: 11 },
+      splitLine: { lineStyle: { color: chartTheme.value.splitLine } },
     },
     series: [{
       type: 'bar',

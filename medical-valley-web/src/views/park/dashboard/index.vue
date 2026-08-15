@@ -15,11 +15,14 @@ import {
 
 import { StatCard, ChartCard } from '@/components/common'
 import { useEcharts } from '@/composables/useEcharts'
+import { getChartTheme } from '@/utils/chartTheme'
 import { useRouter } from 'vue-router'
 import { getDashboardOverview, getDashboardChartData } from '@/services/dashboard'
 
 // ECharts 注册（只在首次调用时注册）
 const { isDark } = useEcharts()
+// 图表主题色（canvas 无法解析 CSS 变量，需按主题取实色）
+const chartTheme = computed(() => getChartTheme(isDark.value))
 const router = useRouter()
 
 // 注入用户信息
@@ -91,13 +94,13 @@ const baseGrid = { left: '3%', right: '4%', bottom: '3%', top: '8%', containLabe
 const getBaseAxis = () => ({
   axisLine: { show: false },
   axisTick: { show: false },
-  axisLabel: { color: 'var(--text-muted)', fontSize: 11 },
+  axisLabel: { color: chartTheme.value.textMuted, fontSize: 11 },
 })
 
 const tooltipStyle = computed(() => ({
-  backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-  borderColor: 'var(--border)',
-  textStyle: { color: 'var(--text-primary)' },
+  backgroundColor: chartTheme.value.tooltipBg,
+  borderColor: chartTheme.value.tooltipBorder,
+  textStyle: { color: chartTheme.value.tooltipText },
 }))
 
 const spaceTrendOption = computed(() => ({
@@ -116,13 +119,13 @@ const spaceTrendOption = computed(() => ({
     min: 50,
     max: 100,
     splitNumber: 5,
-    splitLine: { lineStyle: { color: 'var(--border)' } },
-    axisLabel: { color: 'var(--text-muted)', fontSize: 11, formatter: '{value}%' },
+    splitLine: { lineStyle: { color: chartTheme.value.splitLine } },
+    axisLabel: { color: chartTheme.value.textMuted, fontSize: 11, formatter: '{value}%' },
   },
   series: [{
     name: '使用率', type: 'line', smooth: true, symbol: 'circle', symbolSize: 6,
     lineStyle: { color: BRAND_COLORS.blue, width: 2.5 },
-    itemStyle: { color: BRAND_COLORS.blue, borderWidth: 2, borderColor: 'var(--bg-card)' },
+    itemStyle: { color: BRAND_COLORS.blue, borderWidth: 2, borderColor: chartTheme.value.cardBg },
     areaStyle: {
       color: {
         type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
@@ -148,7 +151,7 @@ const enterpriseBarOption = computed(() => ({
   yAxis: {
     ...getBaseAxis(),
     type: 'value',
-    splitLine: { lineStyle: { color: 'var(--border)' } },
+    splitLine: { lineStyle: { color: chartTheme.value.splitLine } },
   },
   series: [{
     type: 'bar', barWidth: '45%',
@@ -160,10 +163,10 @@ const enterpriseBarOption = computed(() => ({
 const repairPieOption = computed(() => ({
   backgroundColor: 'transparent',
   tooltip: { trigger: 'item', ...tooltipStyle.value, formatter: '{b}: {c} ({d}%)' },
-  legend: { orient: 'vertical', right: '2%', top: 'center', itemWidth: 10, itemHeight: 10, itemGap: 8, textStyle: { color: 'var(--text-secondary)', fontSize: 12 } },
+  legend: { orient: 'vertical', right: '2%', top: 'center', itemWidth: 10, itemHeight: 10, itemGap: 8, textStyle: { color: chartTheme.value.textSecondary, fontSize: 12 } },
   series: [{
     type: 'pie', radius: ['40%', '65%'], center: ['28%', '50%'], avoidLabelOverlap: true,
-    itemStyle: { borderRadius: 6, borderColor: 'var(--bg-card)', borderWidth: 2 },
+    itemStyle: { borderRadius: 6, borderColor: chartTheme.value.cardBg, borderWidth: 2 },
     label: { show: false },
     emphasis: { scale: true, scaleSize: 8, label: { show: false } },
     data: [
@@ -180,13 +183,13 @@ const parkingGaugeOption = computed(() => ({
   backgroundColor: 'transparent',
   series: [{
     type: 'gauge', startAngle: 200, endAngle: -20, min: 0, max: 100, splitNumber: 5, radius: '80%', center: ['50%', '55%'],
-    axisLine: { lineStyle: { width: 10, color: [[0.6, '#cbd5e1'], [0.75, BRAND_COLORS.blue], [0.85, BRAND_COLORS.cyan], [1, '#ef4444']] } },
+    axisLine: { lineStyle: { width: 10, color: [[0.6, isDark.value ? '#334155' : '#cbd5e1'], [0.75, BRAND_COLORS.blue], [0.85, BRAND_COLORS.cyan], [1, '#ef4444']] } },
     pointer: { icon: 'path://M12.8,0.7l12,40.1H0.7L12.8,0.7z', length: '50%', width: 6, offsetCenter: [0, '-10%'], itemStyle: { color: BRAND_COLORS.blue } },
     axisTick: { show: false },
     splitLine: { show: false },
     axisLabel: { show: false },
-    title: { offsetCenter: [0, '70%'], fontSize: 12, color: '#64748b', fontWeight: 400 },
-    detail: { valueAnimation: true, offsetCenter: [0, '30%'], fontSize: 28, fontWeight: 700, formatter: '{value}%', color: '#1e293b' },
+    title: { offsetCenter: [0, '70%'], fontSize: 12, color: chartTheme.value.textSecondary, fontWeight: 400 },
+    detail: { valueAnimation: true, offsetCenter: [0, '30%'], fontSize: 28, fontWeight: 700, formatter: '{value}%', color: chartTheme.value.text },
     data: [{ value: parkingUsageRate.value, name: '使用率' }],
   }],
 }))

@@ -14,6 +14,7 @@ import {
 
 import { StatCard, ChartCard } from '@/components/common'
 import { useEcharts } from '@/composables/useEcharts'
+import { getChartTheme } from '@/utils/chartTheme'
 import { usePermission } from '@/composables/usePermission'
 import {
   createEnterprise,
@@ -32,6 +33,8 @@ const { hasPermission } = usePermission()
 
 // ECharts 注册
 const { isDark } = useEcharts()
+// 图表主题色（canvas 无法解析 CSS 变量，需按主题取实色）
+const chartTheme = computed(() => getChartTheme(isDark.value))
 
 const searchQuery = ref('')
 const statusFilter = ref<string>('all')
@@ -118,9 +121,9 @@ const industryPieOption = computed(() => ({
   backgroundColor: 'transparent',
   tooltip: {
     trigger: 'item',
-    backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-    borderColor: 'var(--border)',
-    textStyle: { color: 'var(--text-primary)', fontSize: 12 },
+    backgroundColor: chartTheme.value.tooltipBg,
+    borderColor: chartTheme.value.tooltipBorder,
+    textStyle: { color: chartTheme.value.tooltipText, fontSize: 12 },
     formatter: '{b}: {c} ({d}%)'
   },
   legend: {
@@ -130,7 +133,7 @@ const industryPieOption = computed(() => ({
     itemWidth: 10,
     itemHeight: 10,
     itemGap: 10,
-    textStyle: { color: 'var(--text-secondary)', fontSize: 11 },
+    textStyle: { color: chartTheme.value.textSecondary, fontSize: 11 },
   },
   series: [{
     type: 'pie',
@@ -139,7 +142,7 @@ const industryPieOption = computed(() => ({
     avoidLabelOverlap: true,
     itemStyle: {
       borderRadius: 6,
-      borderColor: 'var(--bg-card)',
+      borderColor: chartTheme.value.cardBg,
       borderWidth: 2
     },
     label: { show: false },
@@ -159,9 +162,9 @@ const scaleBarOption = computed(() => {
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
-      backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-      borderColor: 'var(--border)',
-      textStyle: { color: 'var(--text-primary)', fontSize: 12 },
+      backgroundColor: chartTheme.value.tooltipBg,
+      borderColor: chartTheme.value.tooltipBorder,
+      textStyle: { color: chartTheme.value.tooltipText, fontSize: 12 },
       axisPointer: { type: 'shadow' }
     },
     grid: { left: '3%', right: '8%', bottom: '3%', top: '8%', containLabel: true },
@@ -170,14 +173,14 @@ const scaleBarOption = computed(() => {
       data: labels,
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: 'var(--text-muted)', fontSize: 10, interval: 0 },
+      axisLabel: { color: chartTheme.value.textMuted, fontSize: 10, interval: 0 },
     },
     yAxis: {
       type: 'value',
       axisLine: { show: false },
       axisTick: { show: false },
-      splitLine: { lineStyle: { color: 'var(--border)', type: 'dashed' } },
-      axisLabel: { color: 'var(--text-muted)', fontSize: 10 },
+      splitLine: { lineStyle: { color: chartTheme.value.splitLine, type: 'dashed' } },
+      axisLabel: { color: chartTheme.value.textMuted, fontSize: 10 },
     },
     series: [{
       type: 'bar',
