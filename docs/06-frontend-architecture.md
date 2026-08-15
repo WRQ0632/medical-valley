@@ -18,8 +18,8 @@
 
 | 布局 | 用途 | 结构 |
 |------|------|------|
-| `layouts/park/index.vue` | 园区管理端 | `ParkSidebar`（可折叠、按角色过滤菜单）+ `ParkHeader`（标题/主题/通知/用户下拉）+ `<router-view>`（page 过渡动画）+ `ChatWidget`（AI 助手悬浮窗，`scope="park"`），主题存 `park-theme` |
-| `layouts/settlement/index.vue` | 企业端 | 内联侧边栏（菜单硬编码：工作台/业务办理/服务支持）+ `ChatWidget`（AI 助手悬浮窗，`scope="settlement"`），主题存 `settlement-theme` |
+| `layouts/park/index.vue` | 园区管理端 | `ParkSidebar`（可折叠、按角色过滤菜单）+ `ParkHeader`（标题/主题/通知/用户下拉 + **AI 助手入口图标**）+ `<router-view>`（page 过渡动画）+ `ChatWidget`（AI 助手右侧抽屉，`v-model:open`，`scope="park"`），主题存 `park-theme` |
+| `layouts/settlement/index.vue` | 企业端 | 内联侧边栏（菜单硬编码：工作台/业务办理/服务支持，**服务支持组含「AI 助手」入口**，无 path 条目点击开抽屉）+ `ChatWidget`（AI 助手右侧抽屉，`v-model:open`，`scope="settlement"`），主题存 `settlement-theme` |
 
 ## 路由（`src/router/`）
 
@@ -129,7 +129,7 @@
 
 ### `src/components/ai/`
 
-- `ChatWidget.vue`：AI 助手悬浮聊天窗（两套布局各挂一个，`scope` prop 区分 park/settlement）。右下角圆形悬浮按钮展开 380×520 对话面板；**点击面板外空白处自动收起**（document 级 click 监听，组件卸载时移除），FAB 与面板带呼应的过渡动画（面板关闭后 FAB 延迟淡入，避免闪现）；消息气泡（用户右/AI 左），AI 回复用 `markdown-it`（`html: false` 防 XSS）渲染；SSE 流式追加（打字机光标 + 自动滚底）、Enter 发送 / Shift+Enter 换行、发送中可 `AbortController` 停止、`sessionId` 组件内保存实现多轮上下文、「新对话」清空；样式全部走主题 CSS 变量。**报修确认卡片**（仅 settlement 端）：收到 `confirm` 事件（`repair:create`）先暂存，流结束（done）后追加卡片展示类型（`getDictLabel('repair_type', code)` 转中文）/内容/位置/联系人/电话；「确认提交」走 `submitSettlementRepair`（成功后卡片显示工单号并追加 system 消息，失败保持可重试），「取消」置灰，两操作均为一次性。
+- `ChatWidget.vue`：AI 助手聊天抽屉（两套布局各挂一个，`scope` prop 区分 park/settlement，开关由布局通过 `v-model:open` 控制——park 端入口在 `ParkHeader` 顶栏图标，settlement 端入口在侧边栏「服务支持 → AI 助手」）。右侧滑出 400px 全高面板 + 遮罩，**点遮罩或头部关闭按钮收起**（滑入滑出过渡动画）；消息气泡（用户右/AI 左），AI 回复用 `markdown-it`（`html: false` 防 XSS）渲染；SSE 流式追加（打字机光标 + 自动滚底）、Enter 发送 / Shift+Enter 换行、发送中可 `AbortController` 停止、`sessionId` 组件内保存实现多轮上下文、「新对话」清空；样式全部走主题 CSS 变量。**报修确认卡片**（仅 settlement 端）：收到 `confirm` 事件（`repair:create`）先暂存，流结束（done）后追加卡片展示类型（`getDictLabel('repair_type', code)` 转中文）/内容/位置/联系人/电话；「确认提交」走 `submitSettlementRepair`（成功后卡片显示工单号并追加 system 消息，失败保持可重试），「取消」置灰，两操作均为一次性。
 
 ### `src/composables/`
 

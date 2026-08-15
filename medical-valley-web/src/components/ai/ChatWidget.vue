@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import MarkdownIt from 'markdown-it'
 import {
   ChatDotRound,
@@ -44,25 +44,25 @@ const md = new MarkdownIt({
 
 const renderMarkdown = (content: string) => md.render(content)
 
-const open = ref(false)
+// 抽屉开关由父级（布局顶栏/侧边栏入口）控制
+const open = defineModel<boolean>('open', { required: true })
 const input = ref('')
 const messages = ref<ChatMessage[]>([])
 const streaming = ref(false)
 const sessionId = ref<string | null>(null)
 const listRef = ref<HTMLElement | null>(null)
-const rootRef = ref<HTMLElement | null>(null)
 
-/** 点击组件外部空白处时收起面板 */
-const handleClickOutside = (event: MouseEvent) => {
-  if (!open.value) return
-  const target = event.target as Node | null
-  if (rootRef.value && target && !rootRef.value.contains(target)) {
-    open.value = false
-  }
+/** 关闭抽屉 */
+const close = () => {
+  open.value = false
 }
 
-onMounted(() => document.addEventListener('click', handleClickOutside))
-onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
+// 打开抽屉时滚动到最新消息
+watch(open, (value) => {
+  if (value) {
+    void scrollToBottom()
+  }
+})
 // 本轮流式期间收到的待确认报修（confirm 可能与 delta 交错，先存起来，done 后再展示卡片）
 let pendingRepair: RepairConfirmPayload | null = null
 
@@ -74,13 +74,6 @@ const scrollToBottom = async () => {
   const el = listRef.value
   if (el) {
     el.scrollTop = el.scrollHeight
-  }
-}
-
-const toggleOpen = () => {
-  open.value = !open.value
-  if (open.value) {
-    void scrollToBottom()
   }
 }
 
@@ -226,22 +219,15 @@ const cancelRepair = (card: RepairCardState) => {
 </script>
 
 <template>
-  <div ref="rootRef" class="chat-widget">
-    <!-- 悬浮按钮与对话面板互斥切换：mode="out-in" 保证一者完全离场后另一者才入场，杜绝重叠闪烁 -->
-    <transition name="chat-toggle" mode="out-in">
-      <button
-        v-if="!open"
-        key="fab"
-        type="button"
-        class="chat-widget__fab"
-        title="AI 助手"
-        @click="toggleOpen"
-      >
-        <el-icon :size="24"><ChatDotRound /></el-icon>
-      </button>
+  <div class="chat-widget">
+    <!-- 遮罩：点击空白处关闭抽屉 -->
+    <transition name="chat-mask">
+      <div v-if="open" class="chat-widget__mask" @click="close"></div>
+    </transition>
 
-      <!-- 对话面板 -->
-      <div v-else key="panel" class="chat-widget__panel">
+    <!-- 右侧抽屉式对话面板 -->
+    <transition name="chat-drawer">
+      <div v-if="open" class="chat-widget__panel">
         <!-- 头部 -->
         <header class="chat-widget__header">
           <div class="chat-widget__title">
@@ -257,7 +243,7 @@ const cancelRepair = (card: RepairCardState) => {
             <button type="button" class="chat-widget__icon-btn" title="新对话" @click="resetChat">
               <el-icon :size="15"><Delete /></el-icon>
             </button>
-            <button type="button" class="chat-widget__icon-btn" title="收起" @click="toggleOpen">
+            <button type="button" class="chat-widget__icon-btn" title="关闭" @click="close">
               <el-icon :size="15"><Close /></el-icon>
             </button>
           </div>
@@ -395,61 +381,50 @@ const cancelRepair = (card: RepairCardState) => {
   </div>
 </template>
 <style scoped>
-.chat-widget {
+/* 遮罩 */
+.chat-widget__mask {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 2000;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.32);
+  z-index: 1998;
 }
 
-/* 悬浮按钮 */
-.chat-widget__fab {
-  width: 52px;
-  height: 52px;
-  border: none;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
-  color: #fff;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: var(--shadow-lg);
-  transition: transform 0.2s var(--ease-spring), box-shadow 0.2s var(--ease-out);
+.chat-mask-enter-active,
+.chat-mask-leave-active {
+  transition: opacity 0.25s var(--ease-out);
 }
 
-.chat-widget__fab:hover {
-  transform: scale(1.06);
+.chat-mask-enter-from,
+.chat-mask-leave-to {
+  opacity: 0;
 }
 
-/* 对话面板 */
+/* 右侧抽屉式对话面板 */
 .chat-widget__panel {
-  width: 380px;
-  height: 520px;
-  max-width: calc(100vw - 48px);
-  max-height: calc(100vh - 48px);
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 400px;
+  max-width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border-left: 1px solid var(--border);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
-  backdrop-filter: blur(8px);
+  z-index: 1999;
 }
 
-.chat-toggle-enter-active {
-  transition: all 0.22s var(--ease-out);
+.chat-drawer-enter-active,
+.chat-drawer-leave-active {
+  transition: transform 0.25s var(--ease-out);
 }
 
-.chat-toggle-leave-active {
-  transition: all 0.15s var(--ease-out);
-}
-
-.chat-toggle-enter-from,
-.chat-toggle-leave-to {
-  opacity: 0;
-  transform: translateY(12px) scale(0.96);
+.chat-drawer-enter-from,
+.chat-drawer-leave-to {
+  transform: translateX(100%);
 }
 
 /* 头部 */

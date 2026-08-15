@@ -6,6 +6,7 @@ import {
   ChatDotSquare,
   Expand,
   Fold,
+  Service,
   Sunny,
   User,
   Setting,
@@ -25,6 +26,7 @@ defineProps<{
 defineEmits<{
   toggleMenu: []
   toggleTheme: []
+  toggleAi: []
 }>()
 
 const router = useRouter()
@@ -184,6 +186,16 @@ onUnmounted(() => {
         <el-icon :size="13"><Calendar /></el-icon>
         <span>{{ dateStr }}</span>
       </div>
+
+      <!-- AI 助手入口 -->
+      <button
+        type="button"
+        class="header__icon-btn"
+        title="AI 助手"
+        @click="$emit('toggleAi')"
+      >
+        <el-icon :size="17"><Service /></el-icon>
+      </button>
 
       <!-- 通知 -->
       <div class="header__notice" :class="{ 'is-open': noticeOpen }">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch, provide } from 'vue'
+import { computed, onMounted, ref, watch, provide, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   OfficeBuilding,
@@ -8,6 +8,7 @@ import {
   ChatDotSquare,
   ChatLineRound,
   House,
+  Service,
   User,
 } from '@element-plus/icons-vue'
 import ChatWidget from '@/components/ai/ChatWidget.vue'
@@ -16,6 +17,8 @@ const route = useRoute()
 const router = useRouter()
 const collapsed = ref(false)
 const theme = ref<'light' | 'dark'>('light')
+// AI 助手抽屉开关
+const aiOpen = ref(false)
 
 // 用户信息
 const currentUser = ref({
@@ -43,7 +46,14 @@ watch(theme, (value) => {
   document.documentElement.dataset.theme = value
 })
 
-const menuGroups = computed(() => [
+// 侧边栏菜单条目：path 为空表示点击后打开 AI 助手抽屉而非路由跳转
+interface SettlementMenuItem {
+  label: string
+  path?: string
+  icon: Component
+}
+
+const menuGroups = computed<{ title: string; items: SettlementMenuItem[] }[]>(() => [
   {
     title: '工作台',
     items: [
@@ -64,14 +74,20 @@ const menuGroups = computed(() => [
       { label: '报修服务', path: '/settlement/repair', icon: ChatDotSquare },
       { label: '意见反馈', path: '/settlement/feedback', icon: ChatLineRound },
       { label: '公告通知', path: '/settlement/notice', icon: Bell },
+      // 无 path 的条目点击后打开 AI 助手抽屉，不做路由跳转
+      { label: 'AI 助手', icon: Service },
     ],
   },
 ])
 
 const currentPath = computed(() => route.path)
 
-const goPage = (path: string) => {
-  router.push(path)
+const goPage = (path?: string) => {
+  if (path) {
+    router.push(path)
+    return
+  }
+  aiOpen.value = true
 }
 
 const handleLogout = () => {
@@ -118,10 +134,10 @@ const handleLogout = () => {
           <div class="sidebar__group-items">
             <button
               v-for="item in group.items"
-              :key="item.path"
+              :key="item.label"
               type="button"
               class="sidebar__item"
-              :class="{ 'is-active': currentPath === item.path }"
+              :class="{ 'is-active': item.path && currentPath === item.path }"
               @click="goPage(item.path)"
             >
               <span class="sidebar__item-indicator"></span>
@@ -167,8 +183,8 @@ const handleLogout = () => {
       </main>
     </div>
 
-    <!-- AI 助手悬浮聊天窗 -->
-    <ChatWidget scope="settlement" />
+    <!-- AI 助手抽屉 -->
+    <ChatWidget v-model:open="aiOpen" scope="settlement" />
   </div>
 </template>
 

@@ -8,6 +8,8 @@ import ChatWidget from '@/components/ai/ChatWidget.vue'
 const route = useRoute()
 const collapsed = ref(false)
 const theme = ref<'light' | 'dark'>('light')
+// AI 助手抽屉开关
+const aiOpen = ref(false)
 
 // 用户信息
 const currentUser = ref({
@@ -56,6 +58,7 @@ watch(theme, (value) => {
         :theme="theme"
         @toggle-menu="collapsed = !collapsed"
         @toggle-theme="toggleTheme"
+        @toggle-ai="aiOpen = !aiOpen"
       />
 
       <!-- 页面内容 -->
@@ -68,8 +71,8 @@ watch(theme, (value) => {
       </main>
     </div>
 
-    <!-- AI 助手悬浮聊天窗 -->
-    <ChatWidget scope="park" />
+    <!-- AI 助手抽屉 -->
+    <ChatWidget v-model:open="aiOpen" scope="park" />
   </div>
 </template>
 
