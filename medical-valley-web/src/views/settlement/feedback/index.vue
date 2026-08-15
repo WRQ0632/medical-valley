@@ -122,7 +122,7 @@ onMounted(() => {
       </div>
     </section>
 
-    <section class="apply-list">
+    <section class="apply-list" v-loading="loading">
       <div class="list-header">
         <h3>反馈记录</h3>
       </div>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, reactive } from 'vue'
+import { ref, computed, onMounted, reactive, watch } from 'vue'
 import type { Component } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import VChart from 'vue-echarts'
@@ -29,6 +29,8 @@ const { hasPermission } = usePermission()
 const searchQuery = ref('')
 const statusFilter = ref<string>('all')
 const typeFilter = ref<string>('all')
+const currentPage = ref(1)
+const pageSize = 10
 const repairs = ref<RepairItem[]>([])
 const dialogVisible = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
@@ -90,6 +92,20 @@ const filteredRepairs = computed(() => {
     return matchesSearch && matchesStatus && matchesType
   })
 })
+
+const totalPages = computed(() => Math.max(1, Math.ceil(filteredRepairs.value.length / pageSize)))
+
+const paginatedRepairs = computed(() => {
+  const start = (currentPage.value - 1) * pageSize
+  return filteredRepairs.value.slice(start, start + pageSize)
+})
+
+const goToPage = (page: number) => {
+  if (page < 1 || page > totalPages.value) {
+    return
+  }
+  currentPage.value = page
+}
 
 // 报修类型分布数据
 const typeDistribution = computed(() => {
@@ -340,6 +356,16 @@ onMounted(() => {
   void loadRepairs()
   void loadRepairStats()
 })
+
+watch([searchQuery, statusFilter, typeFilter], () => {
+  currentPage.value = 1
+})
+
+watch(totalPages, (value) => {
+  if (currentPage.value > value) {
+    currentPage.value = value
+  }
+})
 </script>
 
 <template>
@@ -456,7 +482,7 @@ onMounted(() => {
         <!-- 报修卡片列表 -->
         <div class="repair-list">
           <div
-            v-for="item in filteredRepairs"
+            v-for="item in paginatedRepairs"
             :key="item.id"
             class="repair-card"
             :class="{ 'repair-card--timeout': item.status === 'timeout' }"
@@ -523,10 +549,14 @@ onMounted(() => {
         <div class="pagination-bar">
           <span class="pagination-info">共 {{ filteredRepairs.length }} 条数据</span>
           <div class="pagination">
-            <button class="pagination-btn" disabled>&lt;</button>
-            <button class="pagination-btn is-active">1</button>
-            <button class="pagination-btn">2</button>
-            <button class="pagination-btn">&gt;</button>
+            <button class="pagination-btn" :disabled="currentPage === 1" @click="goToPage(currentPage - 1)">
+              &lt;
+            </button>
+            <button class="pagination-btn is-active">{{ currentPage }}</button>
+            <span class="pagination-summary">/ {{ totalPages }}</span>
+            <button class="pagination-btn" :disabled="currentPage === totalPages" @click="goToPage(currentPage + 1)">
+              &gt;
+            </button>
           </div>
         </div>
       </div>
@@ -1086,7 +1116,14 @@ onMounted(() => {
 
 .pagination {
   display: flex;
+  align-items: center;
   gap: 4px;
+}
+
+.pagination-summary {
+  padding: 0 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
 }
 
 .pagination-btn {

@@ -3,7 +3,6 @@ import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   OfficeBuilding,
-  View,
   Clock,
   CircleCheck,
   Warning,
@@ -71,7 +70,7 @@ onMounted(() => {
       </div>
     </section>
 
-    <section class="apply-list">
+    <section class="apply-list" v-loading="loading">
       <div class="list-header">
         <h3>合同记录</h3>
       </div>
@@ -87,7 +86,6 @@ onMounted(() => {
               <th>到期日期</th>
               <th>合同金额</th>
               <th>状态</th>
-              <th>操作</th>
             </tr>
           </thead>
           <tbody>
@@ -105,11 +103,6 @@ onMounted(() => {
                   <el-icon :size="12"><component :is="statusMap[item.status]?.icon" /></el-icon>
                   {{ statusMap[item.status]?.label || item.status }}
                 </span>
-              </td>
-              <td>
-                <button class="action-btn" title="查看">
-                  <el-icon :size="14"><View /></el-icon>
-                </button>
               </td>
             </tr>
           </tbody>

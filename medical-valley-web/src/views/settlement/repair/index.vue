@@ -4,7 +4,6 @@ import { ElMessage } from 'element-plus'
 import {
   ChatDotSquare,
   Plus,
-  View,
   Clock,
   CircleCheck,
   Warning,
@@ -133,7 +132,7 @@ onMounted(() => {
       </div>
     </section>
 
-    <section class="apply-list">
+    <section class="apply-list" v-loading="loading">
       <div class="list-header">
         <h3>报修记录</h3>
       </div>
@@ -149,7 +148,6 @@ onMounted(() => {
               <th>联系电话</th>
               <th>提交时间</th>
               <th>状态</th>
-              <th>操作</th>
             </tr>
           </thead>
           <tbody>
@@ -167,11 +165,6 @@ onMounted(() => {
                   <el-icon :size="12"><component :is="statusMap[item.status]?.icon" /></el-icon>
                   {{ statusMap[item.status]?.label || item.status }}
                 </span>
-              </td>
-              <td>
-                <button class="action-btn" title="查看">
-                  <el-icon :size="14"><View /></el-icon>
-                </button>
               </td>
             </tr>
           </tbody>

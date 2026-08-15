@@ -38,6 +38,8 @@ const chartTheme = computed(() => getChartTheme(isDark.value))
 
 const searchQuery = ref('')
 const statusFilter = ref<string>('all')
+const currentPage = ref(1)
+const pageSize = 10
 const loading = ref(false)
 const dialogVisible = ref(false)
 const dialogMode = ref<'create' | 'edit' | 'view'>('create')
@@ -212,6 +214,20 @@ const filteredEnterprises = computed(() => {
   })
 })
 
+const totalPages = computed(() => Math.max(1, Math.ceil(filteredEnterprises.value.length / pageSize)))
+
+const paginatedEnterprises = computed(() => {
+  const start = (currentPage.value - 1) * pageSize
+  return filteredEnterprises.value.slice(start, start + pageSize)
+})
+
+const goToPage = (page: number) => {
+  if (page < 1 || page > totalPages.value) {
+    return
+  }
+  currentPage.value = page
+}
+
 const getStatusLabel = (status: EnterpriseItem['status']) => {
   return getDictLabel('enterprise_status', status)
 }
@@ -373,6 +389,16 @@ watch(statusFilter, () => {
   void loadEnterprises()
 })
 
+watch([searchQuery, statusFilter], () => {
+  currentPage.value = 1
+})
+
+watch(totalPages, (value) => {
+  if (currentPage.value > value) {
+    currentPage.value = value
+  }
+})
+
 onMounted(() => {
   resetEnterpriseForm()
   void loadEnterprises()
@@ -469,7 +495,7 @@ onMounted(() => {
             </thead>
             <tbody>
               <tr
-                v-for="item in filteredEnterprises"
+                v-for="item in paginatedEnterprises"
                 :key="item.id"
                 @click="handleAction('查看详情', item)"
                 class="table-row--clickable"
@@ -514,11 +540,14 @@ onMounted(() => {
         <div class="pagination-bar">
           <span class="pagination-info">共 {{ filteredEnterprises.length }} 条数据</span>
           <div class="pagination">
-            <button class="pagination-btn" disabled>&lt;</button>
-            <button class="pagination-btn is-active">1</button>
-            <button class="pagination-btn">2</button>
-            <button class="pagination-btn">3</button>
-            <button class="pagination-btn">&gt;</button>
+            <button class="pagination-btn" :disabled="currentPage === 1" @click="goToPage(currentPage - 1)">
+              &lt;
+            </button>
+            <button class="pagination-btn is-active">{{ currentPage }}</button>
+            <span class="pagination-summary">/ {{ totalPages }}</span>
+            <button class="pagination-btn" :disabled="currentPage === totalPages" @click="goToPage(currentPage + 1)">
+              &gt;
+            </button>
           </div>
         </div>
       </div>
@@ -908,7 +937,14 @@ onMounted(() => {
 
 .pagination {
   display: flex;
+  align-items: center;
   gap: 4px;
+}
+
+.pagination-summary {
+  padding: 0 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
 }
 
 .pagination-btn {

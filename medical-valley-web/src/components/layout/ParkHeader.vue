@@ -6,6 +6,8 @@ import {
   ChatDotSquare,
   Expand,
   Fold,
+  Moon,
+  Search,
   Service,
   Sunny,
   User,
@@ -167,7 +169,7 @@ onUnmounted(() => {
     <!-- 搜索区域 -->
     <div class="header__search" :class="{ 'is-focused': searchFocused }">
       <el-icon :size="15" class="header__search-icon">
-        <Setting />
+        <Search />
       </el-icon>
       <input
         v-model="searchQuery"
@@ -250,7 +252,7 @@ onUnmounted(() => {
         :title="theme === 'light' ? '切换深色模式' : '切换浅色模式'"
       >
         <el-icon :size="17">
-          <component :is="theme === 'light' ? 'Moon' : Sunny" />
+          <component :is="theme === 'light' ? Moon : Sunny" />
         </el-icon>
       </button>
 

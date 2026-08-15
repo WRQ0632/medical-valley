@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Van,
   Plus,
@@ -124,11 +124,20 @@ const handleSubmit = async () => {
 
 const handleDelete = async (space: ParkingSpaceItem) => {
   try {
+    await ElMessageBox.confirm(`确认删除车位“${space.spaceNo}”吗？`, '删除确认', {
+      type: 'warning',
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+    })
+
     await deleteParking(space.id)
     ElMessage({ message: '删除成功', type: 'success', plain: true })
     showDetailDialog.value = false
     void loadParkingSpaces()
   } catch (error) {
+    if (error === 'cancel') {
+      return
+    }
     console.error(error)
     ElMessage({ message: (error as Error).message || '删除失败', type: 'error', plain: true })
   }
@@ -886,20 +895,5 @@ onMounted(() => {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
-}
-
-/* 暗色主题支持 */
-@media (prefers-color-scheme: dark) {
-  .parking-space--occupied {
-    background: var(--success);
-  }
-
-  .parking-space--idle {
-    background: var(--bg-secondary);
-  }
-
-  .parking-space--reserved {
-    background: var(--warning-bg);
-  }
 }
 </style>

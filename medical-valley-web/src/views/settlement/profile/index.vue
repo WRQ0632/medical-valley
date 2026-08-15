@@ -110,8 +110,9 @@ onMounted(() => {
         <p>查看和维护企业联系信息，修改登录密码</p>
       </header>
 
-      <!-- 档案头 -->
-      <section class="hero" v-loading="loading" v-if="profile">
+      <!-- 档案头（v-loading 与 v-if 拆开，否则加载态不可见） -->
+      <div class="hero-wrapper" v-loading="loading">
+        <section class="hero" v-if="profile">
         <div class="hero__avatar">{{ profile.enterpriseName.charAt(0) }}</div>
         <div class="hero__main">
           <div class="hero__name-row">
@@ -139,7 +140,8 @@ onMounted(() => {
           </ul>
           <p class="hero__tip">账号与企业名称由园区统一管理，如需变更请联系园区管理人员</p>
         </div>
-      </section>
+        </section>
+      </div>
 
       <!-- 设置区：左导航 + 右内容 -->
       <div class="settings-body">
@@ -240,6 +242,11 @@ onMounted(() => {
 }
 
 /* 档案头 */
+.hero-wrapper {
+  /* 保证 loading 遮罩在内容为空时也有可见高度 */
+  min-height: 160px;
+}
+
 .hero {
   display: flex;
   align-items: center;

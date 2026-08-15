@@ -40,7 +40,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <section class="notice-list">
+    <section class="notice-list" v-loading="loading">
       <div
         v-for="item in notices"
         :key="item.id"

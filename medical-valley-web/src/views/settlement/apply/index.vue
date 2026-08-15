@@ -4,7 +4,6 @@ import { ElMessage } from 'element-plus'
 import {
   Document,
   Plus,
-  View,
   Clock,
   CircleCheck,
   Warning,
@@ -146,7 +145,6 @@ onMounted(() => {
               <th>行业</th>
               <th>申请时间</th>
               <th>状态</th>
-              <th>操作</th>
             </tr>
           </thead>
           <tbody>
@@ -164,11 +162,6 @@ onMounted(() => {
                   <el-icon :size="12"><component :is="statusMap[item.status].icon" /></el-icon>
                   {{ statusMap[item.status].label }}
                 </span>
-              </td>
-              <td>
-                <button class="action-btn" title="查看">
-                  <el-icon :size="14"><View /></el-icon>
-                </button>
               </td>
             </tr>
           </tbody>

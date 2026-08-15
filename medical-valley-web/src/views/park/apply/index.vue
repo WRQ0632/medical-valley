@@ -386,7 +386,7 @@ onMounted(() => {
         <div class="detail-actions">
           <button class="btn btn--secondary" @click="drawerVisible = false">关闭</button>
           <button v-if="hasPermission('apply:update')" class="btn btn--secondary" @click="handleEditCurrent">编辑</button>
-          <button v-if="hasPermission('apply:delete')" class="btn btn--secondary" @click="handleDeleteCurrent">删除</button>
+          <button v-if="hasPermission('apply:delete')" class="btn btn--danger" @click="handleDeleteCurrent">删除</button>
           <button
             v-if="hasPermission('apply:update') && (currentRecord.status === 'pending' || currentRecord.status === 'processing')"
             class="btn btn--secondary"
@@ -396,14 +396,14 @@ onMounted(() => {
           </button>
           <button
             v-if="hasPermission('apply:update') && currentRecord.status !== 'approved'"
-            class="btn btn--secondary"
+            class="btn btn--primary"
             @click="updateApplyStatus('approved')"
           >
             通过
           </button>
           <button
             v-if="hasPermission('apply:delete') && currentRecord.status !== 'rejected'"
-            class="btn btn--primary"
+            class="btn btn--secondary"
             @click="updateApplyStatus('rejected', '人工审核拒绝')"
           >
             拒绝
@@ -766,5 +766,16 @@ onMounted(() => {
 
 .btn--primary:hover {
   box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+}
+
+.btn--danger {
+  border: none;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(239, 68, 68, 0.3);
+}
+
+.btn--danger:hover {
+  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4);
 }
 </style>
