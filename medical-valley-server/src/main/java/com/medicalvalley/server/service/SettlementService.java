@@ -170,13 +170,25 @@ public class SettlementService {
             throw new IllegalArgumentException("请先登录");
         }
 
+        String enterpriseName = request.enterpriseName() != null && !request.enterpriseName().isBlank()
+            ? request.enterpriseName()
+            : currentUser.enterpriseName();
+        String contactName = request.contactName() != null && !request.contactName().isBlank()
+            ? request.contactName()
+            : currentUser.enterpriseName();
+        String contactPhone = request.contactPhone() != null ? request.contactPhone() : "";
+
         ApplyUpsertRequest applyRequest = new ApplyUpsertRequest(
-            currentUser.enterpriseName(),
-            request.contactName() != null ? request.contactName() : currentUser.enterpriseName(),
-            request.phone() != null ? request.phone() : "",
+            enterpriseName,
+            contactName,
+            contactPhone,
             LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")),
             "pending",
-            null
+            null,
+            request.industry(),
+            request.scale(),
+            request.address(),
+            request.description()
         );
 
         var applyItem = applyService.createApply(applyRequest);

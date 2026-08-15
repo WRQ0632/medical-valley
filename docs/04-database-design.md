@@ -28,7 +28,7 @@
 
 ### `mv_apply_record` — 入驻申请
 
-`uk apply_no`（编号规则 `SQ+yyyyMMdd+4位序号`），含企业名、联系人、电话、申请日期、状态、驳回原因；`enterprise_id`（BIGINT NULL，索引）关联 `mv_enterprise`，创建时按企业名匹配写入，审批通过建档后回写；历史数据已按企业名回填，未匹配的保留 NULL。
+`uk apply_no`（编号规则 `SQ+yyyyMMdd+4位序号`），含企业名、联系人、电话、行业、规模、地址、简介、申请日期、提交时间、状态、驳回原因；`enterprise_id`（BIGINT NULL，索引）关联 `mv_enterprise`，创建时按企业名匹配写入，审批通过建档后回写；历史数据已按企业名回填，未匹配的保留 NULL。企业端提交入驻申请时行业/规模/地址/简介一并入库，审批通过自动建档时行业与规模取自申请单（缺省按"其他"/"50人以下"）。
 
 ### `mv_contract` — 合同
 

@@ -63,7 +63,9 @@ public class ApplyService {
         Long enterpriseId = parkQueryMapper.findEnterpriseIdByName(request.name().trim());
         parkQueryMapper.insertApply(
             id, applyNo, request.name().trim(), enterpriseId, request.contact().trim(),
-            request.phone().trim(), request.applyDate().trim(), request.status().trim(), blankToNull(request.reason())
+            request.phone().trim(), blankToNull(request.industry()), blankToNull(request.scale()),
+            blankToNull(request.address()), blankToNull(request.description()),
+            request.applyDate().trim(), request.status().trim(), blankToNull(request.reason())
         );
         return parkQueryMapper.getApply(id);
     }

@@ -59,7 +59,12 @@ CREATE TABLE mv_apply_record (
     enterprise_id BIGINT NULL,
     contact_name VARCHAR(32) NOT NULL,
     contact_phone VARCHAR(20) NOT NULL,
+    industry VARCHAR(64) NULL,
+    scale VARCHAR(32) NULL,
+    address VARCHAR(255) NULL,
+    description VARCHAR(500) NULL,
     apply_date DATE NOT NULL,
+    submit_time DATETIME NULL,
     status VARCHAR(16) NOT NULL,
     reason VARCHAR(255) NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -248,7 +253,8 @@ FROM (
 LEFT JOIN mv_enterprise ent ON ent.id = base.enterprise_ref;
 
 INSERT INTO mv_apply_record (
-    id, apply_no, enterprise_name, enterprise_id, contact_name, contact_phone, apply_date, status, reason
+    id, apply_no, enterprise_name, enterprise_id, contact_name, contact_phone,
+    industry, scale, apply_date, submit_time, status, reason
 )
 WITH RECURSIVE seq AS (
     SELECT 1 AS n
@@ -262,7 +268,10 @@ SELECT
     ent.id,
     ent.contact_name,
     ent.contact_phone,
+    ent.industry,
+    ent.scale_label,
     DATE_SUB(CURDATE(), INTERVAL MOD(n * 3, 90) DAY),
+    DATE_SUB(CURDATE(), INTERVAL MOD(n * 3, 90) DAY) + INTERVAL MOD(n * 7, 540) + 540 MINUTE,
     ELT((n MOD 10) + 1, 'pending', 'processing', 'approved', 'approved', 'pending', 'rejected', 'processing', 'approved', 'pending', 'approved'),
     CASE
         WHEN MOD(n, 10) = 5 THEN '资质材料不完整'

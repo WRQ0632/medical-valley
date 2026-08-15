@@ -381,9 +381,11 @@ public interface ParkQueryMapper {
      */
     @Insert("""
         INSERT INTO mv_apply_record (
-          id, apply_no, enterprise_name, enterprise_id, contact_name, contact_phone, apply_date, status, reason
+          id, apply_no, enterprise_name, enterprise_id, contact_name, contact_phone,
+          industry, scale, address, description, apply_date, submit_time, status, reason
         ) VALUES (
-          #{id}, #{applyNo}, #{name}, #{enterpriseId}, #{contact}, #{phone}, #{applyDate}, #{status}, #{reason}
+          #{id}, #{applyNo}, #{name}, #{enterpriseId}, #{contact}, #{phone},
+          #{industry}, #{scale}, #{address}, #{description}, #{applyDate}, NOW(), #{status}, #{reason}
         )
         """)
     int insertApply(
@@ -393,6 +395,10 @@ public interface ParkQueryMapper {
         @Param("enterpriseId") Long enterpriseId,
         @Param("contact") String contact,
         @Param("phone") String phone,
+        @Param("industry") String industry,
+        @Param("scale") String scale,
+        @Param("address") String address,
+        @Param("description") String description,
         @Param("applyDate") String applyDate,
         @Param("status") String status,
         @Param("reason") String reason

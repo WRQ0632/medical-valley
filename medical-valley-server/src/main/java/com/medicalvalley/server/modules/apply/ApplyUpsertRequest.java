@@ -11,6 +11,10 @@ import jakarta.validation.constraints.Pattern;
  * @param applyDate 申请日期
  * @param status 状态
  * @param reason 申请原因
+ * @param industry 所属行业（企业端提交时携带，管理端表单可不填）
+ * @param scale 企业规模（同上）
+ * @param address 企业地址（同上）
+ * @param description 企业简介（同上）
  */
 public record ApplyUpsertRequest(
     @NotBlank(message = "企业名称不能为空") String name,
@@ -19,6 +23,10 @@ public record ApplyUpsertRequest(
     @Pattern(regexp = "^1\\d{10}$", message = "联系电话格式不正确") String phone,
     @NotBlank(message = "申请日期不能为空") String applyDate,
     @NotBlank(message = "状态不能为空") String status,
-    String reason
+    String reason,
+    String industry,
+    String scale,
+    String address,
+    String description
 ) {
 }
