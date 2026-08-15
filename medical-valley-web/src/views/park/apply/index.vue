@@ -402,7 +402,7 @@ onMounted(() => {
             通过
           </button>
           <button
-            v-if="hasPermission('apply:delete') && currentRecord.status !== 'rejected'"
+            v-if="hasPermission('apply:update') && currentRecord.status !== 'rejected'"
             class="btn btn--secondary"
             @click="updateApplyStatus('rejected', '人工审核拒绝')"
           >

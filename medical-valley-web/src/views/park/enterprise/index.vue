@@ -203,29 +203,23 @@ const scaleBarOption = computed(() => {
   }
 })
 
-const filteredEnterprises = computed(() => {
-  return enterprises.value.filter((e) => {
-    const matchesSearch =
-      e.name.includes(searchQuery.value) ||
-      e.contact.includes(searchQuery.value) ||
-      e.phone.includes(searchQuery.value)
-    const matchesStatus = statusFilter.value === 'all' || e.status === statusFilter.value
-    return matchesSearch && matchesStatus
-  })
-})
+// 服务端分页：总数来自接口，列表不再前端切片（筛选/搜索均走后端参数）
+const total = ref(0)
 
-const totalPages = computed(() => Math.max(1, Math.ceil(filteredEnterprises.value.length / pageSize)))
-
-const paginatedEnterprises = computed(() => {
-  const start = (currentPage.value - 1) * pageSize
-  return filteredEnterprises.value.slice(start, start + pageSize)
-})
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 
 const goToPage = (page: number) => {
   if (page < 1 || page > totalPages.value) {
     return
   }
   currentPage.value = page
+  void loadEnterprises()
+}
+
+/** 搜索/筛选变化时回到第一页再加载 */
+const handleSearch = () => {
+  currentPage.value = 1
+  void loadEnterprises()
 }
 
 const getStatusLabel = (status: EnterpriseItem['status']) => {
@@ -364,8 +358,11 @@ const loadEnterprises = async () => {
     const response = await getEnterpriseList({
       keyword: searchQuery.value.trim(),
       status: statusFilter.value,
+      page: currentPage.value,
+      pageSize,
     })
     enterprises.value = response.records
+    total.value = response.total
   } catch (error) {
     ElMessage({
       message: error instanceof Error ? error.message : '企业数据加载失败',
@@ -386,16 +383,13 @@ const loadDistribution = async () => {
 }
 
 watch(statusFilter, () => {
-  void loadEnterprises()
-})
-
-watch([searchQuery, statusFilter], () => {
-  currentPage.value = 1
+  handleSearch()
 })
 
 watch(totalPages, (value) => {
   if (currentPage.value > value) {
     currentPage.value = value
+    void loadEnterprises()
   }
 })
 
@@ -463,7 +457,7 @@ onMounted(() => {
               v-model="searchQuery"
               type="text"
               placeholder="搜索企业名称、联系人、电话..."
-              @keyup.enter="loadEnterprises"
+              @keyup.enter="handleSearch"
             />
           </div>
           <div class="filter-controls">
@@ -495,7 +489,7 @@ onMounted(() => {
             </thead>
             <tbody>
               <tr
-                v-for="item in paginatedEnterprises"
+                v-for="item in enterprises"
                 :key="item.id"
                 @click="handleAction('查看详情', item)"
                 class="table-row--clickable"
@@ -538,7 +532,7 @@ onMounted(() => {
 
         <!-- 分页 -->
         <div class="pagination-bar">
-          <span class="pagination-info">共 {{ filteredEnterprises.length }} 条数据</span>
+          <span class="pagination-info">共 {{ total }} 条数据</span>
           <div class="pagination">
             <button class="pagination-btn" :disabled="currentPage === 1" @click="goToPage(currentPage - 1)">
               &lt;
