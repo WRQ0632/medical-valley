@@ -24,6 +24,8 @@ const pageTitle = computed(() => String(route.meta.title ?? '园区运营管理�
 const applyTheme = (value: 'light' | 'dark') => {
   theme.value = value
   localStorage.setItem('park-theme', value)
+  // 同步 Element Plus 暗色模式（html.dark）
+  document.documentElement.classList.toggle('dark', value === 'dark')
 }
 
 const toggleTheme = () => {
@@ -41,6 +43,8 @@ onMounted(() => {
 
 watch(theme, (value) => {
   document.documentElement.dataset.theme = value
+  // 同步 Element Plus 暗色模式（html.dark）
+  document.documentElement.classList.toggle('dark', value === 'dark')
 })
 </script>
 

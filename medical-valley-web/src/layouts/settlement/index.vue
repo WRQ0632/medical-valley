@@ -31,6 +31,8 @@ provide('currentUser', currentUser)
 const applyTheme = (value: 'light' | 'dark') => {
   theme.value = value
   localStorage.setItem('settlement-theme', value)
+  // 同步 Element Plus 暗色模式（html.dark）
+  document.documentElement.classList.toggle('dark', value === 'dark')
 }
 
 onMounted(() => {
@@ -44,6 +46,8 @@ onMounted(() => {
 
 watch(theme, (value) => {
   document.documentElement.dataset.theme = value
+  // 同步 Element Plus 暗色模式（html.dark）
+  document.documentElement.classList.toggle('dark', value === 'dark')
 })
 
 // 侧边栏菜单条目：path 为空表示点击后打开 AI 助手抽屉而非路由跳转
