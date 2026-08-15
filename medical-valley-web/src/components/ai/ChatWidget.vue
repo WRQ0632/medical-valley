@@ -347,34 +347,36 @@ const cancelRepair = (card: RepairCardState) => {
           </div>
         </div>
 
-        <!-- 输入区 -->
+        <!-- 输入区：输入框与发送按钮合成一个整体输入条 -->
         <footer class="chat-widget__footer">
-          <textarea
-            v-model="input"
-            class="chat-widget__input"
-            rows="2"
-            placeholder="输入问题，Enter 发送，Shift+Enter 换行"
-            @keydown="handleKeydown"
-          ></textarea>
-          <button
-            v-if="streaming"
-            type="button"
-            class="chat-widget__send chat-widget__send--stop"
-            title="停止生成"
-            @click="stopStreaming"
-          >
-            <el-icon :size="16"><VideoPause /></el-icon>
-          </button>
-          <button
-            v-else
-            type="button"
-            class="chat-widget__send"
-            title="发送"
-            :disabled="!input.trim()"
-            @click="send"
-          >
-            <el-icon :size="16"><Promotion /></el-icon>
-          </button>
+          <div class="chat-widget__composer">
+            <textarea
+              v-model="input"
+              class="chat-widget__input"
+              rows="2"
+              placeholder="输入问题，Enter 发送，Shift+Enter 换行"
+              @keydown="handleKeydown"
+            ></textarea>
+            <button
+              v-if="streaming"
+              type="button"
+              class="chat-widget__send chat-widget__send--stop"
+              title="停止生成"
+              @click="stopStreaming"
+            >
+              <el-icon :size="15"><VideoPause /></el-icon>
+            </button>
+            <button
+              v-else
+              type="button"
+              class="chat-widget__send"
+              title="发送"
+              :disabled="!input.trim()"
+              @click="send"
+            >
+              <el-icon :size="15"><Promotion /></el-icon>
+            </button>
+          </div>
         </footer>
       </div>
     </transition>
@@ -817,34 +819,41 @@ const cancelRepair = (card: RepairCardState) => {
   border: 1px solid var(--border);
 }
 
-/* 输入区 */
+/* 输入区：整体输入条（输入框无边框内嵌，发送按钮圆形收进条内） */
 .chat-widget__footer {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
   padding: 10px 12px;
   border-top: 1px solid var(--border);
   flex-shrink: 0;
 }
 
+.chat-widget__composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-secondary);
+  transition: border-color 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
+}
+
+.chat-widget__composer:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
 .chat-widget__input {
   flex: 1;
   resize: none;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 8px 10px;
+  border: none;
+  padding: 4px 0;
   font-size: 13px;
   line-height: 1.5;
   font-family: inherit;
   color: var(--text-primary);
-  background: var(--bg-secondary);
+  background: transparent;
   outline: none;
-  transition: border-color 0.2s var(--ease-out);
   box-sizing: border-box;
-}
-
-.chat-widget__input:focus {
-  border-color: var(--accent);
 }
 
 .chat-widget__input::placeholder {
@@ -852,10 +861,10 @@ const cancelRepair = (card: RepairCardState) => {
 }
 
 .chat-widget__send {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border: none;
-  border-radius: 10px;
+  border-radius: 50%;
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
   color: #fff;
   cursor: pointer;
@@ -863,7 +872,11 @@ const cancelRepair = (card: RepairCardState) => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: opacity 0.2s var(--ease-out);
+  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+}
+
+.chat-widget__send:hover:not(:disabled) {
+  transform: scale(1.08);
 }
 
 .chat-widget__send:disabled {
