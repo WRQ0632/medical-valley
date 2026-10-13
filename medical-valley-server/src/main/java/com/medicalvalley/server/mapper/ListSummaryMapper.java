@@ -31,7 +31,7 @@ public interface ListSummaryMapper {
                 default -> throw new IllegalArgumentException("不支持的统计资源");
             };
         }
-        private static String where(String resource) { return "notice".equals(resource) ? " WHERE status='published'" : ""; }
+        private static String where(String resource) { return ""; }
         public static String settlementBuckets(Map<String, Object> args) {
             String resource = (String) args.get("resource");
             String condition = switch (resource) {

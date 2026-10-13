@@ -31,14 +31,15 @@ class ListSummaryControllerTest {
         assertEquals(620, data.total()); assertEquals(new BigDecimal("62000"), data.amount());
         assertEquals(620, data.byStatus().get("active")); assertEquals(620, data.byType().get("lease"));
     }
-    @Test void sqlIdentifiersAreWhitelistedAndNoticeScopeMatchesPublishedList() {
+    @Test void sqlIdentifiersAreWhitelistedAndNoticeSummaryCoversAllStatuses() {
         for (String resource : List.of("contract","repair","feedback","admin","apply","notice","space","parking")) {
             assertTrue(ListSummaryMapper.Sql.totals(Map.of("resource", resource)).contains("COUNT(*)"));
             assertTrue(ListSummaryMapper.Sql.buckets(Map.of("resource", resource,"dimension","status")).contains("GROUP BY status"));
             assertDoesNotThrow(() -> ListSummaryMapper.Sql.buckets(Map.of("resource", resource,"dimension","type")));
         }
         assertTrue(ListSummaryMapper.Sql.buckets(Map.of("resource","feedback","dimension","type")).contains("feedback_type"));
-        assertTrue(ListSummaryMapper.Sql.buckets(Map.of("resource","notice","dimension","type")).contains("WHERE status='published'"));
+        // 管理端公告统计覆盖全部状态（草稿/已下线也计入），列表的发布过滤由 status 参数承担
+        assertFalse(ListSummaryMapper.Sql.buckets(Map.of("resource","notice","dimension","type")).contains("published"));
         assertThrows(IllegalArgumentException.class, () -> ListSummaryMapper.Sql.totals(Map.of("resource","mv_admin_user")));
         assertThrows(IllegalArgumentException.class, () -> ListSummaryMapper.Sql.buckets(Map.of("resource","contract","dimension","amount;DROP TABLE")));
     }

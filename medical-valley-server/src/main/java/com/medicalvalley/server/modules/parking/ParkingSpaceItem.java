@@ -6,6 +6,7 @@ package com.medicalvalley.server.modules.parking;
  * @param spaceNo 车位编号
  * @param location 位置
  * @param plate 车牌号
+ * @param enterpriseId 所属企业ID（无关联时为 null）
  * @param enterprise 所属企业
  * @param ownerName 车主姓名
  * @param status 状态
@@ -16,6 +17,7 @@ public record ParkingSpaceItem(
     String spaceNo,
     String location,
     String plate,
+    Long enterpriseId,
     String enterprise,
     String ownerName,
     String status,

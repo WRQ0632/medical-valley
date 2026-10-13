@@ -93,7 +93,8 @@ public class AdminService {
     /**
      * 更新管理员信息
      * 可选择性更新密码（仅当password字段不为空时）；
-     * 改密成功后踢掉该管理员的全部会话（本接口拿不到被改者的 token，一律强制重新登录）
+     * 改密成功后踢掉该管理员的全部会话（本接口拿不到被改者的 token，一律强制重新登录）。
+     * 事务起始锁定该管理员行，与登录共用同一把行锁，避免改密撤销与登录签发并发交错。
      *
      * @param id 管理员ID
      * @param request 新的管理员信息
@@ -102,7 +103,7 @@ public class AdminService {
      */
     @Transactional
     public AdminItem updateAdmin(long id, AdminUpsertRequest request) {
-        AdminItem current = parkQueryMapper.getAdmin(id);
+        AdminItem current = parkQueryMapper.lockAdminById(id);
         if (current == null) {
             throw new IllegalArgumentException("管理员不存在");
         }
@@ -144,6 +145,8 @@ public class AdminService {
 
     /**
      * 规范化密码
+     * 密码保留原文（不做 trim），但拒绝首尾含空白字符的密码，
+     * 避免保存一个用户难以察觉差异的密码。
      * @param password 密码值
      * @param required 是否必填
      */
@@ -154,6 +157,9 @@ public class AdminService {
             }
             return null;
         }
-        return password.trim();
+        if (!password.equals(password.trim())) {
+            throw new IllegalArgumentException("密码首尾不能包含空白字符");
+        }
+        return password;
     }
 }

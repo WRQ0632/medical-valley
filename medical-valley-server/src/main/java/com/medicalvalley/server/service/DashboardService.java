@@ -4,6 +4,9 @@ import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.dashboard.DashboardChartDataResponse;
 import com.medicalvalley.server.modules.dashboard.DashboardOverviewResponse;
 import java.util.List;
+import java.time.YearMonth;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
 /**
@@ -51,62 +54,35 @@ public class DashboardService {
 
     /**
      * 获取仪表盘图表数据
-     * 包含场地趋势、企业增长、报修类型分布、车位使用率等图表数据
+     * 包含合同签订趋势、企业增长、报修类型分布、车位使用率等图表数据
      *
      * @return 图表数据
      */
     public DashboardChartDataResponse getChartData() {
-        int[] spaceTrendData = buildSpaceTrendData();
-        int[] enterpriseGrowthData = buildEnterpriseGrowthData();
+        YearMonth current = YearMonth.now();
+        List<String> months = java.util.stream.IntStream.range(0, 6)
+            .mapToObj(i -> current.minusMonths(5 - i).toString()).toList();
+        var start = current.minusMonths(5).atDay(1);
+        var end = current.plusMonths(1).atDay(1);
+        int[] contractTrendData = alignMonths(months, parkQueryMapper.listContractTrendByMonth(start, end));
+        int[] enterpriseGrowthData = alignMonths(months, parkQueryMapper.listEnterpriseGrowthByMonth(start, end));
         int[] repairTypeDistribution = buildRepairTypeDistribution();
         int parkingUsageRate = calculateParkingUsageRate();
 
         return new DashboardChartDataResponse(
-            spaceTrendData,
+            months,
+            contractTrendData,
             enterpriseGrowthData,
             repairTypeDistribution,
             parkingUsageRate
         );
     }
 
-    /**
-     * 构建场地趋势数据
-     * 基于近6个月合同数量计算场地使用率趋势
-     */
-    private int[] buildSpaceTrendData() {
-        List<Integer> contractTrend = parkQueryMapper.listContractTrendByMonth();
-        int[] data = new int[6];
-
-        if (contractTrend == null || contractTrend.isEmpty()) {
-            return data;
-        }
-        int maxContracts = contractTrend.stream().max(Integer::compareTo).orElse(1);
-        if (maxContracts == 0) maxContracts = 1;
-        for (int i = 0; i < 6; i++) {
-            if (i < contractTrend.size()) {
-                data[i] = Math.round(contractTrend.get(i) * 100.0f / maxContracts);
-            }
-        }
-        return data;
-    }
-
-    /**
-     * 构建企业增长数据
-     * 统计近6个月每月新增企业数量
-     */
-    private int[] buildEnterpriseGrowthData() {
-        List<Integer> growthData = parkQueryMapper.listEnterpriseGrowthByMonth();
-        int[] data = new int[6];
-
-        if (growthData == null || growthData.isEmpty()) {
-            return data;
-        }
-        for (int i = 0; i < 6; i++) {
-            if (i < growthData.size()) {
-                data[i] = growthData.get(i);
-            }
-        }
-        return data;
+    /** 按月份键对齐稀疏聚合，缺失月份补零。 */
+    private int[] alignMonths(List<String> months, List<ParkQueryMapper.MonthlyCount> rows) {
+        Map<String, Integer> counts = rows.stream().collect(Collectors.toMap(
+            ParkQueryMapper.MonthlyCount::month, ParkQueryMapper.MonthlyCount::count));
+        return months.stream().mapToInt(month -> counts.getOrDefault(month, 0)).toArray();
     }
 
     /**

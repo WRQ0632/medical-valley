@@ -137,7 +137,8 @@ public interface ParkQueryMapper {
     // ==================== 管理员认证相关 ====================
 
     /**
-     * 根据账号查询管理员认证信息。
+     * 根据账号锁定查询管理员认证信息（FOR UPDATE）。
+     * 登录与改密共用同一把行锁，串行化密码校验/会话签发与改密撤销。
      * @param account 管理员账号
      * @return 管理员认证记录
      */
@@ -153,8 +154,10 @@ public interface ParkQueryMapper {
         FROM mv_admin_user
         WHERE account = #{account}
         LIMIT 1
+        FOR UPDATE
         """)
-    AdminAuthRecord findAdminAuthByAccount(@Param("account") String account);
+    @Options(useCache = false, flushCache = Options.FlushCachePolicy.TRUE)
+    AdminAuthRecord lockAdminAuthByAccount(@Param("account") String account);
 
     /**
      * 更新管理员最后登录时间。
@@ -1059,6 +1062,7 @@ public interface ParkQueryMapper {
         "  space_no AS spaceNo,",
         "  location,",
         "  IFNULL(plate_no, '-') AS plate,",
+        "  enterprise_id AS enterpriseId,",
         "  IFNULL(enterprise_name, '-') AS enterprise,",
         "  IFNULL(owner_name, '-') AS ownerName,",
         "  status,",
@@ -1115,6 +1119,7 @@ public interface ParkQueryMapper {
           space_no AS spaceNo,
           location,
           IFNULL(plate_no, '-') AS plate,
+          enterprise_id AS enterpriseId,
           IFNULL(enterprise_name, '-') AS enterprise,
           IFNULL(owner_name, '-') AS ownerName,
           status,
@@ -1472,7 +1477,11 @@ public interface ParkQueryMapper {
 
     /**
      * 分页查询公告列表。
+     * status 为空时仅返回已发布公告（供通知铃铛等默认视图）；
+     * status 为 all 时不过滤（管理端可见草稿/已下线）；其余值精确过滤。
      * @param range 时间范围筛选（week-本周、month-本月、older-更早）
+     * @param keyword 关键词（标题、内容）
+     * @param status 状态筛选（空-仅已发布、all-全部、其余-精确匹配）
      * @param offset 偏移量
      * @param pageSize 每页大小
      * @return 公告列表
@@ -1490,7 +1499,16 @@ public interface ParkQueryMapper {
         "  publisher,",
         "  views",
         "FROM mv_notice",
-        "WHERE status = 'published'",
+        "<where>",
+        "  <if test='status == null or status == \"\"'>",
+        "    AND status = 'published'",
+        "  </if>",
+        "  <if test='status != null and status != \"\" and status != \"all\"'>",
+        "    AND status = #{status}",
+        "  </if>",
+        "  <if test='keyword != null and keyword != &quot;&quot;'>",
+        "    AND (LOCATE(#{keyword}, title) &gt; 0 OR LOCATE(#{keyword}, content) &gt; 0)",
+        "  </if>",
         "  <if test='range == \"week\"'>",
         "    AND publish_date &gt;= DATE_SUB(CURDATE(), INTERVAL 7 DAY)",
         "  </if>",
@@ -1500,22 +1518,36 @@ public interface ParkQueryMapper {
         "  <if test='range == \"older\"'>",
         "    AND publish_date &lt; DATE_SUB(CURDATE(), INTERVAL 1 MONTH)",
         "  </if>",
+        "</where>",
         "ORDER BY publish_date DESC, id DESC",
         "LIMIT #{offset}, #{pageSize}",
         "</script>"
     })
-    List<NoticeItem> listNotices(@Param("range") String range,
+    List<NoticeItem> listNotices(@Param("range") String range, @Param("keyword") String keyword,
+                                 @Param("status") String status,
                                  @Param("offset") int offset, @Param("pageSize") int pageSize);
 
     /**
-     * 根据筛选条件统计已发布公告数量。
+     * 根据筛选条件统计公告数量。
+     * status 语义同 listNotices：空-仅已发布，all-全部，其余-精确匹配。
      * @param range 时间范围筛选（week-本周、month-本月、older-更早）
+     * @param keyword 关键词（标题、内容）
+     * @param status 状态筛选
      * @return 符合条件的公告数量
      */
     @Select({
         "<script>",
         "SELECT COUNT(*) FROM mv_notice",
-        "WHERE status = 'published'",
+        "<where>",
+        "  <if test='status == null or status == \"\"'>",
+        "    AND status = 'published'",
+        "  </if>",
+        "  <if test='status != null and status != \"\" and status != \"all\"'>",
+        "    AND status = #{status}",
+        "  </if>",
+        "  <if test='keyword != null and keyword != &quot;&quot;'>",
+        "    AND (LOCATE(#{keyword}, title) &gt; 0 OR LOCATE(#{keyword}, content) &gt; 0)",
+        "  </if>",
         "  <if test='range == \"week\"'>",
         "    AND publish_date &gt;= DATE_SUB(CURDATE(), INTERVAL 7 DAY)",
         "  </if>",
@@ -1525,9 +1557,11 @@ public interface ParkQueryMapper {
         "  <if test='range == \"older\"'>",
         "    AND publish_date &lt; DATE_SUB(CURDATE(), INTERVAL 1 MONTH)",
         "  </if>",
+        "</where>",
         "</script>"
     })
-    long countNoticesByFilter(@Param("range") String range);
+    long countNoticesByFilter(@Param("range") String range, @Param("keyword") String keyword,
+                              @Param("status") String status);
 
     /**
      * 根据ID获取公告详情。
@@ -1676,6 +1710,29 @@ public interface ParkQueryMapper {
         WHERE id = #{id}
         """)
     AdminItem getAdmin(@Param("id") long id);
+
+    /**
+     * 根据ID锁定查询管理员详情（FOR UPDATE）。
+     * 在事务起始持锁，串行化管理员信息/密码更新与并发登录。
+     * @param id 管理员ID
+     * @return 管理员信息
+     */
+    @Select("""
+        SELECT
+          id,
+          account,
+          name,
+          role_code AS role,
+          department,
+          phone,
+          DATE_FORMAT(last_login, '%Y-%m-%d %H:%i') AS lastLogin,
+          status
+        FROM mv_admin_user
+        WHERE id = #{id}
+        FOR UPDATE
+        """)
+    @Options(useCache = false, flushCache = Options.FlushCachePolicy.TRUE)
+    AdminItem lockAdminById(@Param("id") long id);
 
     /**
      * 插入管理员记录。
@@ -1934,7 +1991,8 @@ public interface ParkQueryMapper {
     int countEnterpriseUserByAccount(@Param("account") String account);
 
     /**
-     * 根据账号查询企业用户信息。
+     * 根据账号锁定查询企业用户信息（FOR UPDATE）。
+     * 登录与改密共用同一把行锁，串行化密码校验/会话签发与改密撤销。
      * @param account 企业用户账号
      * @return 企业用户信息
      */
@@ -1954,8 +2012,10 @@ public interface ParkQueryMapper {
         FROM mv_enterprise_user
         WHERE account = #{account}
         LIMIT 1
+        FOR UPDATE
         """)
-    EnterpriseUserItem findEnterpriseUserByAccount(@Param("account") String account);
+    @Options(useCache = false, flushCache = Options.FlushCachePolicy.TRUE)
+    EnterpriseUserItem lockEnterpriseUserByAccount(@Param("account") String account);
 
     /**
      * 根据ID查询企业用户信息。
@@ -2063,6 +2123,7 @@ public interface ParkQueryMapper {
           a.address,
           a.description,
           a.status,
+          a.reason,
           DATE_FORMAT(a.submit_time, '%Y-%m-%d %H:%i') AS submitTime
         FROM mv_apply_record a
         WHERE (#{enterpriseId} IS NOT NULL AND a.enterprise_id = #{enterpriseId})
@@ -2288,29 +2349,31 @@ public interface ParkQueryMapper {
 
     // ==================== Dashboard 统计查询 ====================
 
+    record MonthlyCount(String month, int count) {}
+
     /**
      * 查询近6个月的企业增长趋势。
      * @return 每月企业增长数量列表
      */
     @Select("""
-        SELECT COUNT(*) FROM mv_enterprise
-        WHERE entry_date >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH)
+        SELECT DATE_FORMAT(entry_date, '%Y-%m') AS month, COUNT(*) AS count FROM mv_enterprise
+        WHERE entry_date >= #{start} AND entry_date < #{end}
         GROUP BY DATE_FORMAT(entry_date, '%Y-%m')
         ORDER BY DATE_FORMAT(entry_date, '%Y-%m')
         """)
-    List<Integer> listEnterpriseGrowthByMonth();
+    List<MonthlyCount> listEnterpriseGrowthByMonth(@Param("start") java.time.LocalDate start, @Param("end") java.time.LocalDate end);
 
     /**
      * 查询近6个月的合同签订趋势。
      * @return 每月合同签订数量列表
      */
     @Select("""
-        SELECT COUNT(*) FROM mv_contract
-        WHERE signing_date >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH)
+        SELECT DATE_FORMAT(signing_date, '%Y-%m') AS month, COUNT(*) AS count FROM mv_contract
+        WHERE signing_date >= #{start} AND signing_date < #{end}
         GROUP BY DATE_FORMAT(signing_date, '%Y-%m')
         ORDER BY DATE_FORMAT(signing_date, '%Y-%m')
         """)
-    List<Integer> listContractTrendByMonth();
+    List<MonthlyCount> listContractTrendByMonth(@Param("start") java.time.LocalDate start, @Param("end") java.time.LocalDate end);
 
     @Select("SELECT enterprise_id FROM mv_apply_record WHERE id = #{id}")
     Long getApplyEnterpriseId(long id);

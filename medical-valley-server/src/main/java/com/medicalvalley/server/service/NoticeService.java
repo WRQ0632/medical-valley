@@ -33,10 +33,24 @@ public class NoticeService {
      * @return 分页后的公告列表
      */
     public PageResponse<NoticeItem> listNotices(String range, int page, int pageSize) {
+        return listNotices(range, null, null, page, pageSize);
+    }
+
+    /**
+     * 分页查询公告列表
+     *
+     * @param range 时间范围筛选（week-本周、month-本月、older-更早）
+     * @param keyword 关键词（标题、内容）
+     * @param status 状态筛选（null-仅已发布、all-全部、其余-精确匹配）
+     * @param page 页码
+     * @param pageSize 每页记录数
+     * @return 分页后的公告列表
+     */
+    public PageResponse<NoticeItem> listNotices(String range, String keyword, String status, int page, int pageSize) {
         PageBounds.check(page, pageSize);
         int offset = (page - 1) * pageSize;
-        List<NoticeItem> records = parkQueryMapper.listNotices(range, offset, pageSize);
-        long total = parkQueryMapper.countNoticesByFilter(range);
+        List<NoticeItem> records = parkQueryMapper.listNotices(range, keyword, status, offset, pageSize);
+        long total = parkQueryMapper.countNoticesByFilter(range, keyword, status);
         return PageResponse.of(records, total, page, pageSize);
     }
 

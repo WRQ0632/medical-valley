@@ -59,7 +59,7 @@ public class SettlementService {
     @Transactional
     public SettlementLoginResponse register(SettlementRegisterRequest request) {
         String account = request.account().trim();
-        String password = request.password().trim();
+        String password = requireVerbatimPassword(request.password());
         String enterpriseName = request.enterpriseName().trim();
         String contactName = request.contactName().trim();
         String phone = request.phone().trim();
@@ -97,7 +97,9 @@ public class SettlementService {
 
     /**
      * 入驻企业用户登录
-     * 验证账号密码，成功后创建会话并返回登录凭证
+     * 验证账号密码，成功后创建会话并返回登录凭证。
+     * 全程持有账号行锁并与改密共用，保证密码校验、会话签发与改密撤销串行；
+     * 密码保留原文比对（不做 trim），与注册/改密的存储口径一致。
      *
      * @param request 登录请求，包含账号和密码
      * @return 登录响应，包含token、用户信息和企业申请ID
@@ -106,9 +108,9 @@ public class SettlementService {
     @Transactional
     public SettlementLoginResponse login(SettlementLoginRequest request) {
         String account = request.account().trim();
-        String password = request.password().trim();
+        String password = request.password();
 
-        EnterpriseUserItem enterpriseUser = parkQueryMapper.findEnterpriseUserByAccount(account);
+        EnterpriseUserItem enterpriseUser = parkQueryMapper.lockEnterpriseUserByAccount(account);
         if (enterpriseUser == null) {
             throw new IllegalArgumentException("账号或密码错误");
         }
@@ -148,9 +150,13 @@ public class SettlementService {
             throw new IllegalArgumentException("未登录或登录已过期");
         }
         EnterpriseUserItem current = parkQueryMapper.getEnterpriseUserById(user.enterpriseUserId());
-        if (current == null || !("active".equals(current.status()) || "pending".equals(current.status()))) {
+        if (current == null) {
             sessionService.removeSettlementSession(token);
-            throw new IllegalArgumentException("账号不存在或已被禁用，请重新登录");
+            throw new IllegalArgumentException("账号不存在，请重新登录");
+        }
+        if (!("active".equals(current.status()) || "pending".equals(current.status()))) {
+            sessionService.removeSettlementSession(token);
+            throw new SecurityException("账号已被禁用，请重新登录");
         }
         return new SettlementAuthUser(current.account(), current.enterpriseName(), current.id());
     }
@@ -434,7 +440,9 @@ public class SettlementService {
 
     /**
      * 修改当前企业用户的登录密码
-     * 改密成功后踢掉该账号的其他会话，仅保留当前 token
+     * 改密成功后踢掉该账号的其他会话，仅保留当前 token。
+     * 锁定账号行，与登录共用同一把行锁，避免改密撤销与登录签发并发交错；
+     * 新旧密码均保留原文（不做 trim），与注册/登录口径一致。
      *
      * @param token 登录凭证
      * @param request 修改密码请求，包含原密码和新密码
@@ -443,12 +451,25 @@ public class SettlementService {
     @Transactional
     public void changePassword(String token, SettlementPasswordUpdateRequest request) {
         SettlementAuthUser currentUser = getCurrentUser(token);
-        EnterpriseUserItem enterpriseUser = parkQueryMapper.getEnterpriseUserById(currentUser.enterpriseUserId());
+        EnterpriseUserItem enterpriseUser = parkQueryMapper.lockEnterpriseUser(currentUser.enterpriseUserId());
         if (enterpriseUser == null || !passwordHasher.matches(request.oldPassword(), enterpriseUser.passwordHash())) {
             throw new IllegalArgumentException("原密码错误");
         }
-        parkQueryMapper.updateEnterpriseUserPassword(enterpriseUser.id(), passwordHasher.hash(request.newPassword()));
+        parkQueryMapper.updateEnterpriseUserPassword(enterpriseUser.id(), passwordHasher.hash(requireVerbatimPassword(request.newPassword())));
         sessionService.removeOtherSettlementSessions(enterpriseUser.id(), token);
+    }
+
+    /**
+     * 密码保留原文返回，拒绝首尾含空白字符的密码。
+     */
+    private String requireVerbatimPassword(String password) {
+        if (password == null || password.isBlank()) {
+            throw new IllegalArgumentException("密码不能为空");
+        }
+        if (!password.equals(password.trim())) {
+            throw new IllegalArgumentException("密码首尾不能包含空白字符");
+        }
+        return password;
     }
 
     /**

@@ -73,6 +73,10 @@ class SettlementIsolationTest {
         applies.updateApply(a.id(), new ApplyUpsertRequest(a.name(), a.contact(), a.phone(), a.applyDate(), "rejected", "撤回核验", null, null, null, null));
         assertFalse(mapper.getEnterpriseUserById(first.user().enterpriseUserId()).enterpriseVerified());
         assertEquals(0, service.listContracts(first.token(), 1, 20).total());
+        // 拒绝原因贯通到企业端申请列表（管理端提示“将展示给申请企业”）
+        var appliesAfterReject = service.listApplies(first.token(), 1, 20).records();
+        assertEquals("rejected", appliesAfterReject.getFirst().status());
+        assertEquals("撤回核验", appliesAfterReject.getFirst().reason());
     }
     @Test void revokedApplicationCannotRestoreAnotherEnterprisesPermissionByRenaming() {
         String firstName = name(), secondName = name();
@@ -158,7 +162,7 @@ class SettlementIsolationTest {
         var current = mapper.getEnterpriseUserById(user.user().enterpriseUserId());
         assertEquals("disabled", current.status());
         assertFalse(current.enterpriseVerified());
-        assertThrows(IllegalArgumentException.class, () -> service.getCurrentUser(user.token()));
+        assertThrows(SecurityException.class, () -> service.getCurrentUser(user.token()));
     }
     @Test void deletingApprovedApplicationRevokesVerificationAndDataAccess() {
         String name = name(); long id = enterprise(name); contract(id, name);
@@ -183,7 +187,7 @@ class SettlementIsolationTest {
     @Test void disabledOrDeletedEnterpriseAccountsCannotKeepUsingOldTokens() {
         var user = register(name());
         jdbc.update("UPDATE mv_enterprise_user SET status='disabled' WHERE id=?", user.user().enterpriseUserId());
-        assertThrows(IllegalArgumentException.class, () -> service.getCurrentUser(user.token()));
+        assertThrows(SecurityException.class, () -> service.getCurrentUser(user.token()));
         var deleted = register(name());
         jdbc.update("DELETE FROM mv_enterprise_user WHERE id=?", deleted.user().enterpriseUserId());
         assertThrows(IllegalArgumentException.class, () -> service.getCurrentUser(deleted.token()));
