@@ -4,6 +4,7 @@ package com.medicalvalley.server.modules.contract;
  * 合同信息数据。
  * @param id 合同ID
  * @param contractNo 合同编号
+ * @param enterpriseId 关联企业ID
  * @param enterpriseName 企业名称
  * @param contractType 合同类型
  * @param signingDate 签订日期
@@ -14,6 +15,7 @@ package com.medicalvalley.server.modules.contract;
 public record ContractItem(
     long id,
     String contractNo,
+    Long enterpriseId,
     String enterpriseName,
     String contractType,
     String signingDate,

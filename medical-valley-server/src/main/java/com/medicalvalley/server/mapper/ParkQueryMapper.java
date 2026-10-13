@@ -398,6 +398,7 @@ public interface ParkQueryMapper {
         SELECT
           id,
           contract_no AS contractNo,
+          enterprise_id AS enterpriseId,
           enterprise_name AS enterpriseName,
           contract_type AS contractType,
           DATE_FORMAT(signing_date, '%Y-%m-%d') AS signingDate,
@@ -760,6 +761,7 @@ public interface ParkQueryMapper {
         "  area,",
         "  capacity,",
         "  status,",
+        "  enterprise_id AS enterpriseId,",
         "  enterprise_name AS enterprise",
         "FROM mv_space",
         "<where>",
@@ -818,6 +820,7 @@ public interface ParkQueryMapper {
           area,
           capacity,
           status,
+          enterprise_id AS enterpriseId,
           enterprise_name AS enterprise
         FROM mv_space
         WHERE id = #{id}
@@ -964,6 +967,7 @@ public interface ParkQueryMapper {
         "SELECT",
         "  id,",
         "  contract_no AS contractNo,",
+        "  enterprise_id AS enterpriseId,",
         "  enterprise_name AS enterpriseName,",
         "  contract_type AS contractType,",
         "  DATE_FORMAT(signing_date, '%Y-%m-%d') AS signingDate,",
@@ -1034,6 +1038,7 @@ public interface ParkQueryMapper {
         SELECT
           id,
           contract_no AS contractNo,
+          enterprise_id AS enterpriseId,
           enterprise_name AS enterpriseName,
           contract_type AS contractType,
           DATE_FORMAT(signing_date, '%Y-%m-%d') AS signingDate,
@@ -1788,6 +1793,16 @@ public interface ParkQueryMapper {
      */
     @Update("UPDATE mv_admin_user SET login_password = #{password} WHERE id = #{id}")
     int updateAdminPassword(@Param("id") long id, @Param("password") String password);
+
+    /**
+     * 统计启用状态的超级管理员数量（FOR UPDATE）。
+     * 用于删除/禁用/降级前校验，保证系统至少保留一个可用超级管理员；
+     * 锁定读防止并发降级同时通过计数检查。
+     * @return 启用中的超级管理员数量
+     */
+    @Select("SELECT COUNT(*) FROM mv_admin_user WHERE role_code = 'super' AND status = 'enabled' FOR UPDATE")
+    @Options(useCache = false, flushCache = Options.FlushCachePolicy.TRUE)
+    int countEnabledSuperAdmins();
 
     /**
      * 删除管理员记录。

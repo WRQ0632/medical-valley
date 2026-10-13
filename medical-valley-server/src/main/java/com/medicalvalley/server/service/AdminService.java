@@ -107,6 +107,12 @@ public class AdminService {
         if (current == null) {
             throw new IllegalArgumentException("管理员不存在");
         }
+        // 最后一个可用超级管理员不允许被降级或禁用，否则系统将无人可管理管理员
+        boolean demoteOrDisableSuper = "super".equals(current.role()) && "enabled".equals(current.status())
+            && (!"super".equals(request.role().trim()) || !"enabled".equals(request.status().trim()));
+        if (demoteOrDisableSuper && parkQueryMapper.countEnabledSuperAdmins() <= 1) {
+            throw new IllegalArgumentException("系统至少保留一个可用的超级管理员");
+        }
         validateAdminAccount(request.account(), id);
         parkQueryMapper.updateAdmin(
             id, request.account().trim(), request.name().trim(),
@@ -121,15 +127,20 @@ public class AdminService {
 
     /**
      * 删除管理员
+     * 最后一个可用超级管理员不允许删除，否则系统将无人可管理管理员
      *
      * @param id 管理员ID
-     * @throws IllegalArgumentException 管理员不存在时抛出
+     * @throws IllegalArgumentException 管理员不存在或为最后一个可用超级管理员时抛出
      */
     @Transactional
     public void deleteAdmin(long id) {
         AdminItem current = parkQueryMapper.getAdmin(id);
         if (current == null) {
             throw new IllegalArgumentException("管理员不存在");
+        }
+        if ("super".equals(current.role()) && "enabled".equals(current.status())
+                && parkQueryMapper.countEnabledSuperAdmins() <= 1) {
+            throw new IllegalArgumentException("系统至少保留一个可用的超级管理员");
         }
         parkQueryMapper.deleteAdmin(id);
     }

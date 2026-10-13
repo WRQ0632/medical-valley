@@ -11,6 +11,7 @@ package com.medicalvalley.server.modules.space;
  * @param area 面积
  * @param capacity 容纳人数
  * @param status 状态
+ * @param enterpriseId 所属企业ID（无关联时为 null）
  * @param enterprise 所属企业
  */
 public record SpaceItem(
@@ -23,6 +24,7 @@ public record SpaceItem(
     int area,
     int capacity,
     String status,
+    Long enterpriseId,
     String enterprise
 ) {
 }

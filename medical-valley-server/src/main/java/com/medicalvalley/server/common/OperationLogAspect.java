@@ -1,5 +1,8 @@
 package com.medicalvalley.server.common;
 
+import com.medicalvalley.server.modules.auth.AuthUser;
+import com.medicalvalley.server.modules.settlement.SettlementAuthUser;
+import com.medicalvalley.server.security.UserContext;
 import java.lang.reflect.Method;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -9,6 +12,7 @@ import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 
 @Aspect
@@ -20,7 +24,9 @@ public class OperationLogAspect {
 
     /**
      * 环绕通知，记录事务性操作的执行日志。
-     * 拦截所有带@Transactional注解的方法，记录方法执行开始、成功、失败及耗时信息。
+     * 拦截所有带@Transactional注解的方法，记录方法执行开始、成功、失败及耗时信息；
+     * 同时补充操作者（来自 UserContext）、资源 ID（首个 Long 参数）与请求关联 ID（MDC requestId），
+     * 便于把一次变更追溯到具体的人和请求。
      * @param point 切点
      * @return 方法执行结果
      * @throws Throwable 方法执行抛出的异常
@@ -32,25 +38,57 @@ public class OperationLogAspect {
         String className = point.getTarget().getClass().getSimpleName();
         String methodName = method.getName();
         String operation = getOperationName(method);
+        String operator = currentOperator();
+        String resourceId = firstLongArgument(point.getArgs());
+        String requestId = MDC.get(RequestIdFilter.MDC_KEY) == null ? "-" : MDC.get(RequestIdFilter.MDC_KEY);
 
         long startTime = System.currentTimeMillis();
         String startTimeStr = LocalDateTime.now().format(FORMATTER);
 
-        log.info("[操作日志] 开始执行: {}.{} | 操作类型: {} | 时间: {}",
-            className, methodName, operation, startTimeStr);
+        log.info("[操作日志] 开始执行: {}.{} | 操作类型: {} | 操作者: {} | 资源ID: {} | 请求ID: {} | 时间: {}",
+            className, methodName, operation, operator, resourceId, requestId, startTimeStr);
 
         try {
             Object result = point.proceed();
             long duration = System.currentTimeMillis() - startTime;
-            log.info("[操作日志] 执行成功: {}.{} | 操作类型: {} | 耗时: {}ms",
-                className, methodName, operation, duration);
+            log.info("[操作日志] 执行成功: {}.{} | 操作类型: {} | 操作者: {} | 资源ID: {} | 请求ID: {} | 耗时: {}ms",
+                className, methodName, operation, operator, resourceId, requestId, duration);
             return result;
         } catch (Exception e) {
             long duration = System.currentTimeMillis() - startTime;
-            log.error("[操作日志] 执行失败: {}.{} | 操作类型: {} | 耗时: {}ms | 错误: {}",
-                className, methodName, operation, duration, e.getMessage());
+            log.error("[操作日志] 执行失败: {}.{} | 操作类型: {} | 操作者: {} | 资源ID: {} | 请求ID: {} | 耗时: {}ms | 错误: {}",
+                className, methodName, operation, operator, resourceId, requestId, duration, e.getMessage());
             throw e;
         }
+    }
+
+    /**
+     * 当前操作者描述：管理端为 姓名(角色)#ID，企业端为 账号#ID，无会话时为 anonymous。
+     */
+    private String currentOperator() {
+        Object user = UserContext.getCurrentUser();
+        if (user instanceof AuthUser admin) {
+            return admin.name() + "(" + admin.role() + ")#" + admin.userId();
+        }
+        if (user instanceof SettlementAuthUser enterprise) {
+            return enterprise.account() + "#" + enterprise.enterpriseUserId();
+        }
+        return "anonymous";
+    }
+
+    /**
+     * 取首个 Long 类型参数作为资源 ID（本项目的增删改方法均以 long id 为主要参数）。
+     */
+    private String firstLongArgument(Object[] args) {
+        if (args == null) {
+            return "-";
+        }
+        for (Object arg : args) {
+            if (arg instanceof Long id) {
+                return String.valueOf(id);
+            }
+        }
+        return "-";
     }
 
     /**

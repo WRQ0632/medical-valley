@@ -65,7 +65,7 @@ class ParkStatsToolsTest {
 
     @Test void expiringContractsReturnsListWithKeyFields() {
         when(contractService.listExpiringContracts(eq(30), anyInt())).thenReturn(PageResponse.of(List.of(
-            new ContractItem(1, "HT2026001", "测试企业", "租赁合同", "2026-01-01", "2026-11-01", "expiring", 120000)), 2, 1, 10));
+            new ContractItem(1, "HT2026001", 1L, "测试企业", "租赁合同", "2026-01-01", "2026-11-01", "expiring", 120000)), 2, 1, 10));
         String result = tools.listExpiringContracts(30);
         assertTrue(result.contains("未来 30 天内共有 2 份合同即将到期"));
         assertTrue(result.contains("HT2026001"));
@@ -153,7 +153,7 @@ class ParkStatsToolsTest {
         // property 角色对合同/企业只有只读权限，只读统计工具应正常返回数据
         UserContext.setCurrentUser(new AuthUser("物业", "property", 3L));
         when(contractService.listExpiringContracts(eq(30), anyInt())).thenReturn(PageResponse.of(List.of(
-            new ContractItem(1, "HT2026001", "测试企业", "租赁合同", "2026-01-01", "2026-11-01", "expiring", 120000)), 1, 1, 10));
+            new ContractItem(1, "HT2026001", 1L, "测试企业", "租赁合同", "2026-01-01", "2026-11-01", "expiring", 120000)), 1, 1, 10));
         assertTrue(tools.listExpiringContracts(30).contains("HT2026001"));
         when(enterpriseService.getDistribution()).thenReturn(new EnterpriseDistributionResponse(
             List.of(new EnterpriseIndustryCount("生物医药", 8)), List.of(), List.of()));
