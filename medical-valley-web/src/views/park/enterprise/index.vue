@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, reactive } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import VChart from 'vue-echarts'
 import {
@@ -16,6 +17,7 @@ import { StatCard, ChartCard } from '@/components/common'
 import { useEcharts } from '@/composables/useEcharts'
 import { getChartTheme } from '@/utils/chartTheme'
 import { usePermission } from '@/composables/usePermission'
+import { useServerList } from '@/composables/useServerList'
 import {
   createEnterprise,
   deleteEnterprise,
@@ -27,6 +29,7 @@ import {
   type EnterprisePayload,
 } from '@/services/enterprise'
 import { getDictLabel, getDictOptions } from '@/services/dict'
+import { exportCsv, fetchAllPages } from '@/utils/exportCsv'
 
 // 权限控制
 const { hasPermission } = usePermission()
@@ -37,10 +40,9 @@ const { isDark } = useEcharts()
 const chartTheme = computed(() => getChartTheme(isDark.value))
 
 const searchQuery = ref('')
+// 回车或筛选变化时才生效的关键词，避免输入过程逐键触发请求
+const appliedKeyword = ref('')
 const statusFilter = ref<string>('all')
-const currentPage = ref(1)
-const pageSize = 10
-const loading = ref(false)
 const dialogVisible = ref(false)
 const dialogMode = ref<'create' | 'edit' | 'view'>('create')
 const currentEnterpriseId = ref<number | null>(null)
@@ -51,7 +53,10 @@ const statusOptions = [
   ...getDictOptions('enterprise_status').map(d => ({ label: d.label, value: d.code })),
 ]
 
-const enterprises = ref<EnterpriseItem[]>([])
+// 服务端分页列表（useServerList 内置请求序号保护，旧响应不会覆盖新筛选结果）
+const { records: enterprises, total, currentPage, totalPages, loading, error: listError, reload: reloadEnterprises } =
+  useServerList<EnterpriseItem>(getEnterpriseList, () => ({ keyword: appliedKeyword.value, status: statusFilter.value }), 10)
+
 // 分布统计数据（全量聚合，供图表与统计卡片使用，不受列表分页影响）
 const distribution = ref<EnterpriseDistribution>({ industries: [], scales: [], statuses: [] })
 const enterpriseForm = reactive<EnterprisePayload>({
@@ -217,26 +222,26 @@ const scaleBarOption = computed(() => {
 })
 
 // 服务端分页：总数来自接口，列表不再前端切片（筛选/搜索均走后端参数）
-const total = ref(0)
-
-const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
-
 const goToPage = (page: number) => {
   if (page < 1 || page > totalPages.value) {
     return
   }
   currentPage.value = page
-  void loadEnterprises()
 }
 
-/** 搜索/筛选变化时回到第一页再加载 */
+/** 搜索：应用关键词，筛选变化由 useServerList 负责回第一页并重新加载 */
 const handleSearch = () => {
-  currentPage.value = 1
-  void loadEnterprises()
+  appliedKeyword.value = searchQuery.value.trim()
 }
 
 const getStatusLabel = (status: EnterpriseItem['status']) => {
   return getDictLabel('enterprise_status', status)
+}
+
+const localToday = () => {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
 const resetEnterpriseForm = () => {
@@ -247,7 +252,7 @@ const resetEnterpriseForm = () => {
   enterpriseForm.contact = ''
   enterpriseForm.phone = ''
   enterpriseForm.status = 'active'
-  enterpriseForm.entryDate = new Date().toISOString().slice(0, 10)
+  enterpriseForm.entryDate = localToday()
   currentEnterpriseId.value = null
 }
 
@@ -306,7 +311,7 @@ const submitEnterprise = async () => {
     }
 
     dialogVisible.value = false
-    await loadEnterprises()
+    await reloadEnterprises()
     await loadDistribution()
   } catch (error) {
     ElMessage({
@@ -349,7 +354,7 @@ const handleAction = async (action: string, row?: EnterpriseItem) => {
 
       await deleteEnterprise(row.id)
       ElMessage({ message: '企业删除成功', type: 'success', plain: true })
-      await loadEnterprises()
+      await reloadEnterprises()
       await loadDistribution()
     } catch (error) {
       if (error === 'cancel') {
@@ -364,29 +369,6 @@ const handleAction = async (action: string, row?: EnterpriseItem) => {
   }
 }
 
-const loadEnterprises = async () => {
-  loading.value = true
-
-  try {
-    const response = await getEnterpriseList({
-      keyword: searchQuery.value.trim(),
-      status: statusFilter.value,
-      page: currentPage.value,
-      pageSize,
-    })
-    enterprises.value = response.records
-    total.value = response.total
-  } catch (error) {
-    ElMessage({
-      message: error instanceof Error ? error.message : '企业数据加载失败',
-      type: 'error',
-      plain: true,
-    })
-  } finally {
-    loading.value = false
-  }
-}
-
 const loadDistribution = async () => {
   try {
     distribution.value = await getEnterpriseDistribution()
@@ -395,21 +377,53 @@ const loadDistribution = async () => {
   }
 }
 
-watch(statusFilter, () => {
-  handleSearch()
-})
-
-watch(totalPages, (value) => {
-  if (currentPage.value > value) {
-    currentPage.value = value
-    void loadEnterprises()
+/** 导出当前筛选条件下的全部企业记录为 CSV */
+const exporting = ref(false)
+const handleExport = async () => {
+  if (exporting.value) {
+    return
   }
-})
+  exporting.value = true
+  try {
+    const all = await fetchAllPages(getEnterpriseList, {
+      keyword: appliedKeyword.value,
+      status: statusFilter.value,
+    })
+    exportCsv(
+      `企业列表_${new Date().toISOString().slice(0, 10)}.csv`,
+      ['企业名称', '所属行业', '企业规模', '联系人', '联系电话', '运营状态', '入驻日期'],
+      all.map((item) => [
+        item.name, item.industry, item.scale, item.contact, item.phone,
+        getStatusLabel(item.status), item.entryDate,
+      ]),
+    )
+    ElMessage({ message: `已导出 ${all.length} 条企业记录`, type: 'success', plain: true })
+  } catch (error) {
+    ElMessage({ message: error instanceof Error ? error.message : '导出失败', type: 'error', plain: true })
+  } finally {
+    exporting.value = false
+  }
+}
+
+// 顶栏「新建」快捷入口带 create=1 跳转进来时，有权限则直接打开新建对话框
+const route = useRoute()
+const router = useRouter()
+const maybeOpenCreate = () => {
+  if (route.query.create !== '1') {
+    return
+  }
+  void router.replace({ query: {} })
+  if (hasPermission('enterprise:create')) {
+    openEnterpriseDialog('create')
+  }
+}
+watch(() => route.query.create, maybeOpenCreate)
 
 onMounted(() => {
   resetEnterpriseForm()
-  void loadEnterprises()
+  void reloadEnterprises()
   void loadDistribution()
+  maybeOpenCreate()
 })
 </script>
 
@@ -422,9 +436,9 @@ onMounted(() => {
         <p>管理园区入驻企业信息，支持新增、编辑和状态跟踪。</p>
       </div>
       <div class="enterprise-header__actions">
-        <button class="btn btn--secondary">
+        <button class="btn btn--secondary" :disabled="exporting" @click="handleExport">
           <el-icon :size="14"><Download /></el-icon>
-          导出数据
+          {{ exporting ? '导出中...' : '导出数据' }}
         </button>
         <button v-if="hasPermission('enterprise:create')" class="btn btn--primary" @click="handleAction('新增企业')">
           <el-icon :size="14"><Plus /></el-icon>
@@ -544,7 +558,8 @@ onMounted(() => {
         </div>
 
         <!-- 分页 -->
-        <div class="pagination-bar">
+        <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
+        <div v-loading="loading" class="pagination-bar">
           <span class="pagination-info">共 {{ total }} 条数据</span>
           <div class="pagination">
             <button class="pagination-btn" :disabled="currentPage === 1" @click="goToPage(currentPage - 1)">

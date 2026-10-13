@@ -143,6 +143,7 @@ onMounted(() => {
               <th>行业</th>
               <th>申请时间</th>
               <th>状态</th>
+              <th>审核备注</th>
             </tr>
           </thead>
           <tbody>
@@ -161,6 +162,7 @@ onMounted(() => {
                   {{ statusMap[item.status].label }}
                 </span>
               </td>
+              <td class="reason-cell">{{ item.status === 'rejected' && item.reason ? item.reason : '-' }}</td>
             </tr>
           </tbody>
         </table>
@@ -379,6 +381,13 @@ onMounted(() => {
   padding: 2px 6px;
   background: var(--bg-secondary);
   border-radius: 4px;
+  color: var(--text-secondary);
+}
+
+.reason-cell {
+  max-width: 220px;
+  white-space: normal;
+  word-break: break-all;
   color: var(--text-secondary);
 }
 

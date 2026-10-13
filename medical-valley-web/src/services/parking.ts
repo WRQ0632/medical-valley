@@ -13,6 +13,7 @@ export interface ParkingSpaceItem {
   spaceNo: string                          // 车位编号
   location: string                        // 车位位置
   plate: string                            // 车牌号
+  enterpriseId: number | null              // 所属企业ID（无关联时为 null）
   enterprise: string                       // 所属企业
   ownerName: string                        // 车主姓名
   status: 'occupied' | 'idle' | 'reserved'  // 状态：已占用 | 空闲 | 已预约

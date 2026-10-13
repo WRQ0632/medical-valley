@@ -10,11 +10,11 @@ import {
   Search,
   Download,
   Edit,
-  Setting,
   Delete,
 } from '@element-plus/icons-vue'
 import { getParkingList, type ParkingSpaceItem, createParking, updateParking, deleteParking } from '@/services/parking'
 import { usePermission } from '@/composables/usePermission'
+import { exportCsv, fetchAllPages } from '@/utils/exportCsv'
 
 const { hasPermission } = usePermission()
 
@@ -29,6 +29,7 @@ const editForm = ref({
   location: '',
   areaCode: 'A',
   plate: '',
+  enterpriseId: null as number | null,
   ownerName: '',
   status: 'idle',
 })
@@ -51,6 +52,39 @@ const areaSpaces = computed(() => parkingSpaces.value)
 
 const filteredAreaSpaces = computed(() => parkingSpaces.value)
 
+/** 导出当前筛选条件下的全部车位记录为 CSV */
+const PARKING_STATUS_LABEL: Record<ParkingSpaceItem['status'], string> = {
+  occupied: '已占用',
+  idle: '空闲',
+  reserved: '已预约',
+}
+const exporting = ref(false)
+const handleExport = async () => {
+  if (exporting.value) {
+    return
+  }
+  exporting.value = true
+  try {
+    const all = await fetchAllPages(getParkingList, {
+      keyword: searchQuery.value,
+      area: activeArea.value,
+    })
+    exportCsv(
+      `车位列表_${new Date().toISOString().slice(0, 10)}.csv`,
+      ['车位编号', '位置', '车牌号', '所属企业', '车主姓名', '状态', '进入时间'],
+      all.map((item) => [
+        item.spaceNo, item.location, item.plate, item.enterprise, item.ownerName,
+        PARKING_STATUS_LABEL[item.status] ?? item.status, item.entryTime,
+      ]),
+    )
+    ElMessage({ message: `已导出 ${all.length} 条车位记录`, type: 'success', plain: true })
+  } catch (error) {
+    ElMessage({ message: error instanceof Error ? error.message : '导出失败', type: 'error', plain: true })
+  } finally {
+    exporting.value = false
+  }
+}
+
 const loadParkingSpaces = async () => { await Promise.all([reload(), loadSummary()]) }
 
 const handleSpaceClick = (space: ParkingSpaceItem) => {
@@ -65,6 +99,7 @@ const openAddDialog = () => {
     location: '',
     areaCode: activeArea.value,
     plate: '',
+    enterpriseId: null,
     ownerName: '',
     status: 'idle',
   }
@@ -79,6 +114,7 @@ const openEditDialog = (space: ParkingSpaceItem) => {
     location: space.location,
     areaCode: space.spaceNo.charAt(0),
     plate: space.plate === '-' ? '' : space.plate,
+    enterpriseId: space.enterpriseId ?? null,
     ownerName: space.ownerName === '-' ? '' : space.ownerName,
     status: space.status,
   }
@@ -92,6 +128,8 @@ const handleSubmit = async () => {
       await updateParking(selectedSpace.value.id, {
         ...editForm.value,
         plate: editForm.value.plate || undefined,
+        // 编辑始终回传当前企业关联，避免后端把缺省值解释为解除关联
+        enterpriseId: editForm.value.enterpriseId ?? undefined,
         ownerName: editForm.value.ownerName || undefined,
       })
       ElMessage({ message: '更新成功', type: 'success', plain: true })
@@ -99,6 +137,7 @@ const handleSubmit = async () => {
       await createParking({
         ...editForm.value,
         plate: editForm.value.plate || undefined,
+        enterpriseId: editForm.value.enterpriseId ?? undefined,
         ownerName: editForm.value.ownerName || undefined,
       })
       ElMessage({ message: '创建成功', type: 'success', plain: true })
@@ -160,13 +199,9 @@ onMounted(() => {
         <p>管理园区停车场车位信息，实时监控车位使用状态。</p>
       </div>
       <div class="parking-header__actions">
-        <button class="btn btn--secondary">
+        <button class="btn btn--secondary" :disabled="exporting" @click="handleExport">
           <el-icon :size="14"><Download /></el-icon>
-          导出数据
-        </button>
-        <button v-if="hasPermission('parking:assign')" class="btn btn--secondary" @click="handleAction('批量分配')">
-          <el-icon :size="14"><Setting /></el-icon>
-          批量分配
+          {{ exporting ? '导出中...' : '导出数据' }}
         </button>
         <button v-if="hasPermission('parking:create')" class="btn btn--primary" @click="handleAction('新增车位')">
           <el-icon :size="14"><Plus /></el-icon>

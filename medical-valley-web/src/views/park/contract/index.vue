@@ -2,7 +2,8 @@
 import { useServerList } from '@/composables/useServerList'
 import { useListSummary } from '@/composables/useListSummary'
 
-import { ref, computed, onMounted, reactive } from 'vue'
+import { ref, computed, onMounted, reactive, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import VChart from 'vue-echarts'
 import {
@@ -34,6 +35,7 @@ import {
 import { getEnterpriseList, type EnterpriseItem } from '@/services/enterprise'
 import { usePermission } from '@/composables/usePermission'
 import { getDictLabel, getDictOptions } from '@/services/dict'
+import { exportCsv, fetchAllPages } from '@/utils/exportCsv'
 
 const { isDark } = useEcharts()
 // 图表主题色（canvas 无法解析 CSS 变量，需按主题取实色）
@@ -126,6 +128,35 @@ const getTypeLabel = (type: ContractType) => {
   return getDictLabel('contract_type', type)
 }
 
+/** 导出当前筛选条件下的全部合同记录为 CSV */
+const exporting = ref(false)
+const handleExport = async () => {
+  if (exporting.value) {
+    return
+  }
+  exporting.value = true
+  try {
+    const all = await fetchAllPages(getContractList, {
+      keyword: searchQuery.value,
+      status: statusFilter.value,
+      type: typeFilter.value,
+    })
+    exportCsv(
+      `合同列表_${new Date().toISOString().slice(0, 10)}.csv`,
+      ['合同编号', '企业名称', '合同类型', '签订日期', '到期日期', '状态', '合同金额（元）'],
+      all.map((item) => [
+        item.contractNo, item.enterpriseName, getTypeLabel(item.contractType),
+        item.signingDate, item.expireDate, getStatusLabel(item.status), item.amount,
+      ]),
+    )
+    ElMessage({ message: `已导出 ${all.length} 条合同记录`, type: 'success', plain: true })
+  } catch (error) {
+    ElMessage({ message: error instanceof Error ? error.message : '导出失败', type: 'error', plain: true })
+  } finally {
+    exporting.value = false
+  }
+}
+
 const formatAmount = (amount: number) => {
   return new Intl.NumberFormat('zh-CN', {
     style: 'currency',
@@ -133,6 +164,21 @@ const formatAmount = (amount: number) => {
     minimumFractionDigits: 0,
   }).format(amount)
 }
+
+/** 快捷统计（全部来自真实接口数据）：本月签订金额、全部合同、平均金额、租赁占比 */
+const formatWan = (amount: number) => (amount >= 10000 ? `${(amount / 10000).toFixed(1)}万` : `${Math.round(amount)}元`)
+const currentMonthAmount = computed(() => {
+  const amounts = monthlyTrend.value.amounts
+  return amounts.length === 0 ? '0' : formatWan(amounts[amounts.length - 1]!)
+})
+const totalContracts = computed(() => `${summary.value.total}份`)
+const averageAmount = computed(() => (
+  summary.value.total === 0 ? '0' : formatWan(summary.value.amount / summary.value.total)
+))
+const leaseRatio = computed(() => (
+  summary.value.total === 0 ? '0%'
+    : `${Math.round(((summary.value.byType['lease'] ?? 0) / summary.value.total) * 100)}%`
+))
 
 const formatDate = (dateStr: string) => {
   const date = new Date(dateStr)
@@ -146,13 +192,20 @@ const getDaysRemaining = (dateStr: string) => {
   return diff
 }
 
+/** 本地时区的今日日期（toISOString 是 UTC，0–8 点会差一天） */
+const localToday = () => {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
 const resetContractForm = () => {
   currentContractId.value = null
   contractForm.contractNo = ''
   contractForm.enterpriseId = enterpriseOptions.value[0]?.id ?? 0
   contractForm.contractType = 'lease'
-  contractForm.signingDate = new Date().toISOString().slice(0, 10)
-  contractForm.expireDate = new Date().toISOString().slice(0, 10)
+  contractForm.signingDate = localToday()
+  contractForm.expireDate = localToday()
   contractForm.status = 'active'
   contractForm.amount = 0
 }
@@ -410,10 +463,25 @@ const contractTypePieOption = computed(() => {
   }
 })
 
+// 顶栏「新建」快捷入口带 create=1 跳转进来时，有权限则直接打开新建对话框
+const route = useRoute()
+const router = useRouter()
+const maybeOpenCreate = () => {
+  if (route.query.create !== '1') {
+    return
+  }
+  void router.replace({ query: {} })
+  if (hasPermission('contract:create')) {
+    void openContractDialog('create')
+  }
+}
+watch(() => route.query.create, maybeOpenCreate)
+
 onMounted(() => {
   resetContractForm()
   void loadEnterpriseOptions()
   void loadContracts()
+  maybeOpenCreate()
 })
 
 
@@ -428,9 +496,9 @@ onMounted(() => {
         <p>管理园区企业合同，支持新增、编辑和状态跟踪。</p>
       </div>
       <div class="contract-header__actions">
-        <button class="btn btn--secondary">
+        <button class="btn btn--secondary" :disabled="exporting" @click="handleExport">
           <el-icon :size="14"><Download /></el-icon>
-          导出数据
+          {{ exporting ? '导出中...' : '导出数据' }}
         </button>
         <button v-if="hasPermission('contract:create')" class="btn btn--primary" @click="handleAction('新增合同')">
           <el-icon :size="14"><Plus /></el-icon>
@@ -522,20 +590,20 @@ onMounted(() => {
           </div>
           <div class="quick-stats">
             <div class="quick-stat">
-              <span class="quick-stat__label">本月新增</span>
-              <span class="quick-stat__value" style="color: var(--accent)">3份</span>
+              <span class="quick-stat__label">本月签订</span>
+              <span class="quick-stat__value" style="color: var(--accent)">{{ currentMonthAmount }}</span>
             </div>
             <div class="quick-stat">
-              <span class="quick-stat__label">本月到期</span>
-              <span class="quick-stat__value" style="color: var(--warning)">2份</span>
+              <span class="quick-stat__label">全部合同</span>
+              <span class="quick-stat__value" style="color: var(--warning)">{{ totalContracts }}</span>
             </div>
             <div class="quick-stat">
               <span class="quick-stat__label">平均金额</span>
-              <span class="quick-stat__value" style="color: var(--cyan)">68.5万</span>
+              <span class="quick-stat__value" style="color: var(--cyan)">{{ averageAmount }}</span>
             </div>
             <div class="quick-stat">
               <span class="quick-stat__label">租赁占比</span>
-              <span class="quick-stat__value" style="color: var(--purple)">30%</span>
+              <span class="quick-stat__value" style="color: var(--purple)">{{ leaseRatio }}</span>
             </div>
           </div>
         </div>

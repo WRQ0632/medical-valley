@@ -94,7 +94,10 @@ test('query encoding retains page, filters and Unicode while omitting all/empty'
   const encoded = new URLSearchParams(listQueryString({ page: 51, pageSize: 10, keyword: '园区 & A', status: 'all', type: '' }).slice(1))
   assert.equal(encoded.get('page'), '51')
   assert.equal(encoded.get('keyword'), '园区 & A')
-  assert.equal(encoded.has('status'), false)
+  // status='all' 必须透传：公告等接口以缺省表示“仅已发布”，全部状态需显式传 all
+  assert.equal(encoded.get('status'), 'all')
+  // 其余筛选键的 'all' 仍被省略（后端将其视为不筛选）
+  assert.equal(new URLSearchParams(listQueryString({ type: 'all' }).slice(1)).has('type'), false)
   assert.equal(new URLSearchParams(listQueryString({ keyword: 'all' }).slice(1)).get('keyword'), 'all')
 })
 

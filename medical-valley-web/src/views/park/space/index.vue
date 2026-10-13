@@ -17,6 +17,7 @@ import {
 } from '@element-plus/icons-vue'
 import { createSpace, deleteSpace, getSpaceList, updateSpace, type SpaceItem, type SpacePayload } from '@/services/space'
 import { getDictLabel } from '@/services/dict'
+import { exportCsv, fetchAllPages } from '@/utils/exportCsv'
 import { getEnterpriseList, type EnterpriseItem } from '@/services/enterprise'
 import { usePermission } from '@/composables/usePermission'
 
@@ -73,6 +74,34 @@ const gridSpaces = computed(() => {
 
 const getStatusLabel = (status: SpaceItem['status']) => {
   return getDictLabel('space_status', status)
+}
+
+/** 导出当前筛选条件下的全部场地记录为 CSV */
+const exporting = ref(false)
+const handleExport = async () => {
+  if (exporting.value) {
+    return
+  }
+  exporting.value = true
+  try {
+    const all = await fetchAllPages(getSpaceList, {
+      keyword: searchQuery.value,
+      building: activeBuilding.value,
+    })
+    exportCsv(
+      `场地列表_${new Date().toISOString().slice(0, 10)}.csv`,
+      ['场地编号', '场地名称', '所在位置', '所属楼宇', '楼层', '面积（㎡）', '可容纳人数', '状态', '所属企业'],
+      all.map((item) => [
+        item.code, item.name, item.location, item.building, item.floor, item.area,
+        item.capacity, getStatusLabel(item.status), item.enterprise ?? '',
+      ]),
+    )
+    ElMessage({ message: `已导出 ${all.length} 条场地记录`, type: 'success', plain: true })
+  } catch (error) {
+    ElMessage({ message: error instanceof Error ? error.message : '导出失败', type: 'error', plain: true })
+  } finally {
+    exporting.value = false
+  }
 }
 
 const loadSpaces = async () => { await Promise.all([reload(), loadSummary()]) }
@@ -218,9 +247,9 @@ onMounted(() => {
         <p>管理园区场地资源，支持场地预约、状态跟踪和分配管理。</p>
       </div>
       <div class="header-actions">
-        <button class="btn btn--secondary">
+        <button class="btn btn--secondary" :disabled="exporting" @click="handleExport">
           <el-icon :size="14"><Download /></el-icon>
-          导出数据
+          {{ exporting ? '导出中...' : '导出数据' }}
         </button>
         <button v-if="hasPermission('space:create')" class="btn btn--primary" @click="handleAction('新增场地')">
           <el-icon :size="14"><Plus /></el-icon>
@@ -364,8 +393,8 @@ onMounted(() => {
               <el-icon :size="14"><Edit /></el-icon>
               编辑
             </button>
-            <button v-if="hasPermission('space:assign')" class="btn btn--primary" @click="handleAction('预约', selectedSpace)">
-              预约场地
+            <button v-if="hasPermission('space:allocate')" class="btn btn--primary" @click="handleAction('预约', selectedSpace)">
+              标记预留
             </button>
           </div>
         </div>

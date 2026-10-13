@@ -24,6 +24,10 @@ const handleRegister = async (e: Event) => {
     ElMessage({ message: '密码至少6位', type: 'warning' })
     return
   }
+  if (password !== password.trim()) {
+    ElMessage({ message: '密码首尾不能包含空白字符', type: 'warning' })
+    return
+  }
 
   try {
     const res = await settlementRegister({ account, password, enterpriseName, contactName, phone })

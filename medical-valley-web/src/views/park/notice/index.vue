@@ -2,7 +2,8 @@
 import { useServerList } from '@/composables/useServerList'
 import { useListSummary } from '@/composables/useListSummary'
 
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Bell,
@@ -15,6 +16,7 @@ import {
 } from '@element-plus/icons-vue'
 import { createNotice, deleteNotice, getNoticeList, updateNotice, type NoticeItem } from '@/services/notice'
 import { getDictLabel } from '@/services/dict'
+import { DetailDialog } from '@/components/common'
 import { usePermission } from '@/composables/usePermission'
 
 const { hasPermission } = usePermission()
@@ -22,22 +24,38 @@ const { hasPermission } = usePermission()
 const dialogVisible = ref(false)
 const submitting = ref(false)
 const editingId = ref<number | null>(null)
+
+/** 本地时区的今日日期（toISOString 是 UTC，0–8 点会差一天） */
+const localToday = () => {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
 const noticeForm = ref({
   title: '',
   type: 'park' as NoticeItem['type'],
   content: '',
   status: 'published' as NoticeItem['status'],
-  publishDate: new Date().toISOString().slice(0, 10),
+  publishDate: localToday(),
   publisher: '园区运营中心',
   views: 0,
 })
 
 type FilterType = 'all' | 'week' | 'month' | 'older'
 const activeFilter = ref<FilterType>('all')
+// 状态筛选：管理端需要看到草稿与已下线公告（缺省仅已发布由后端保证，供通知铃铛等默认视图）
+const statusFilter = ref<'all' | NoticeItem['status']>('all')
+const statusFilterOptions = [
+  { label: '全部状态', value: 'all' },
+  { label: '已发布', value: 'published' },
+  { label: '草稿', value: 'draft' },
+  { label: '已下线', value: 'offline' },
+] as const
 
 const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('notice')
 const { records: notices, total, currentPage, pageSize, loading, error: listError, reload } =
-  useServerList<NoticeItem>(getNoticeList, () => ({ range: activeFilter.value }), 20)
+  useServerList<NoticeItem>(getNoticeList, () => ({ range: activeFilter.value, status: statusFilter.value }), 20)
 
 const stats = computed(() => [
   { label: '全部公告', value: summary.value.total, gradient: 'blue', icon: Bell },
@@ -90,10 +108,26 @@ const resetForm = () => {
     type: 'park',
     content: '',
     status: 'published',
-    publishDate: new Date().toISOString().slice(0, 10),
+    publishDate: localToday(),
     publisher: '园区运营中心',
     views: 0,
   }
+}
+
+/** 公告详情对话框 */
+const detailVisible = ref(false)
+const detailFields = ref<{ label: string; value: string | number | undefined }[]>([])
+const openDetail = (row: NoticeItem) => {
+  detailFields.value = [
+    { label: '标题', value: row.title },
+    { label: '类型', value: getDictLabel('notice_type', row.type) },
+    { label: '状态', value: getStatusLabel(row.status) },
+    { label: '内容', value: row.content },
+    { label: '发布时间', value: row.publishTime || row.publishDate },
+    { label: '发布人', value: row.publisher },
+    { label: '阅读量', value: row.views },
+  ]
+  detailVisible.value = true
 }
 
 const openCreateDialog = () => {
@@ -156,7 +190,7 @@ const handleAction = async (action: string, row?: NoticeItem) => {
     return
   }
   if (action === '查看详情') {
-    ElMessage({ message: `${row.title} · ${getStatusLabel(row.status)}`, type: 'info', plain: true })
+    openDetail(row)
     return
   }
   if (action === '编辑') {
@@ -194,8 +228,23 @@ const formatDate = (dateStr: string) => {
   return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
 }
 
+// 顶栏「新建」快捷入口带 create=1 跳转进来时，有权限则直接打开发布对话框
+const route = useRoute()
+const router = useRouter()
+const maybeOpenCreate = () => {
+  if (route.query.create !== '1') {
+    return
+  }
+  void router.replace({ query: {} })
+  if (hasPermission('notice:create')) {
+    openCreateDialog()
+  }
+}
+watch(() => route.query.create, maybeOpenCreate)
+
 onMounted(() => {
   void loadNotices()
+  maybeOpenCreate()
 })
 </script>
 
@@ -228,6 +277,9 @@ onMounted(() => {
           {{ label }}
 
         </button>
+        <el-select v-model="statusFilter" class="status-filter" style="width: 120px">
+          <el-option v-for="opt in statusFilterOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+        </el-select>
       </div>
       <div class="filter-bar__right">
         <el-icon :size="14"><Calendar /></el-icon>
@@ -258,7 +310,7 @@ onMounted(() => {
     <section class="notice-list-section">
       <div class="notice-list-header">
         <h2>{{ filterLabels[activeFilter] }}公告</h2>
-        <span class="notice-total">共 {{ filteredNotices.length }} 条</span>
+        <span class="notice-total">共 {{ total }} 条</span>
       </div>
 
       <div class="notice-list">
@@ -342,7 +394,7 @@ onMounted(() => {
           <el-input v-model="noticeForm.publisher" maxlength="32" />
         </el-form-item>
         <el-form-item label="浏览量">
-          <el-input-number v-model="noticeForm.views" :min="0" :step="10" style="width: 100%" />
+          <el-input-number v-model="noticeForm.views" :min="0" :step="10" style="width: 100%" disabled />
         </el-form-item>
         <el-form-item label="公告内容">
           <el-input v-model="noticeForm.content" type="textarea" :rows="5" maxlength="300" show-word-limit />
@@ -353,6 +405,7 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitNotice">保存</el-button>
       </template>
     </el-dialog>
+    <DetailDialog v-model="detailVisible" title="公告详情" :fields="detailFields" />
     <el-alert v-if="summaryError" :title="'全量统计不可用：' + summaryError" type="error" :closable="false" show-icon />
     <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
     <div v-loading="loading" style="min-height: 36px; margin-top: 16px">

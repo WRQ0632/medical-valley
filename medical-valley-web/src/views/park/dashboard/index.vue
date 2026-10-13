@@ -17,6 +17,7 @@ import { StatCard, ChartCard } from '@/components/common'
 import { useEcharts } from '@/composables/useEcharts'
 import { getChartTheme } from '@/utils/chartTheme'
 import { useRouter } from 'vue-router'
+import { exportCsv } from '@/utils/exportCsv'
 import { getDashboardOverview, getDashboardChartData } from '@/services/dashboard'
 
 // ECharts 注册（只在首次调用时注册）
@@ -62,7 +63,7 @@ const stats = ref<StatItem[]>([
 const statsLoading = ref(false)
 
 // 图表数据
-const spaceTrendData = ref<number[]>([0, 0, 0, 0, 0, 0])
+const contractTrendData = ref<number[]>([0, 0, 0, 0, 0, 0])
 const enterpriseGrowthData = ref<number[]>([0, 0, 0, 0, 0, 0])
 const repairTypeDistribution = ref<number[]>([0, 0, 0, 0, 0])
 const parkingUsageRate = ref(0)
@@ -71,14 +72,13 @@ const quickActions: QuickAction[] = [
   { title: '新增企业', icon: OfficeBuilding, color: 'var(--accent)' },
   { title: '场地分配', icon: House, color: 'var(--cyan)' },
   { title: '报修处理', icon: TrendCharts, color: 'var(--orange)' },
-  { title: '数据报表', icon: DataAnalysis, color: 'var(--purple)' },
 ]
 
-const reminders = ref<ReminderItem[]>([
-  { type: 'warning', title: '即将到期合同', count: 4, desc: '3天内需续签' },
-  { type: 'info', title: '待审核入驻申请', count: 6, desc: '新企业申请' },
-  { type: 'danger', title: '超时未处理报修', count: 3, desc: '超过24小时' },
-])
+// 运营提醒：初始为空，加载完成后由接口数据填充（接口失败时保持空态，不展示编造数字）
+const reminders = ref<ReminderItem[]>([])
+
+// 月份由服务端提供，避免本地日期与聚合范围不一致。
+const monthAxisLabels = ref<string[]>([])
 
 // 品牌色常量
 const BRAND_COLORS = {
@@ -103,7 +103,7 @@ const tooltipStyle = computed(() => ({
   textStyle: { color: chartTheme.value.tooltipText },
 }))
 
-const spaceTrendOption = computed(() => ({
+const contractTrendOption = computed(() => ({
   backgroundColor: 'transparent',
   tooltip: { trigger: 'axis', ...tooltipStyle.value },
   grid: baseGrid,
@@ -111,19 +111,17 @@ const spaceTrendOption = computed(() => ({
     ...getBaseAxis(),
     type: 'category',
     boundaryGap: false,
-    data: ['1月', '2月', '3月', '4月', '5月', '6月'],
+    data: monthAxisLabels.value,
   },
   yAxis: {
     ...getBaseAxis(),
     type: 'value',
-    min: 50,
-    max: 100,
-    splitNumber: 5,
+    minInterval: 1,
     splitLine: { lineStyle: { color: chartTheme.value.splitLine } },
-    axisLabel: { color: chartTheme.value.textMuted, fontSize: 11, formatter: '{value}%' },
+    axisLabel: { color: chartTheme.value.textMuted, fontSize: 11 },
   },
   series: [{
-    name: '使用率', type: 'line', smooth: true, symbol: 'circle', symbolSize: 6,
+    name: '签订数量', type: 'line', smooth: true, symbol: 'circle', symbolSize: 6,
     lineStyle: { color: BRAND_COLORS.blue, width: 2.5 },
     itemStyle: { color: BRAND_COLORS.blue, borderWidth: 2, borderColor: chartTheme.value.cardBg },
     areaStyle: {
@@ -135,7 +133,7 @@ const spaceTrendOption = computed(() => ({
         ],
       },
     },
-    data: spaceTrendData.value,
+    data: contractTrendData.value,
   }],
 }))
 
@@ -146,7 +144,7 @@ const enterpriseBarOption = computed(() => ({
   xAxis: {
     ...getBaseAxis(),
     type: 'category',
-    data: ['1月', '2月', '3月', '4月', '5月', '6月'],
+    data: monthAxisLabels.value,
   },
   yAxis: {
     ...getBaseAxis(),
@@ -196,11 +194,14 @@ const parkingGaugeOption = computed(() => ({
 
 // 事件处理
 const handleAction = (title: string, action: string) => {
+  // 新增企业直达企业管理页并自动打开新建对话框（目标页处理 create=1 参数）
+  if (title === '新增企业') {
+    void router.push({ path: '/park/enterprise', query: { create: '1' } })
+    return
+  }
   const routeMap: Record<string, string> = {
-    '新增企业': '/park/enterprise',
     '场地分配': '/park/space',
     '报修处理': '/park/repair',
-    '数据报表': '/park/dashboard',
     '即将到期合同': '/park/contract',
     '待审核入驻申请': '/park/apply',
     '待处理反馈': '/park/feedback',
@@ -233,7 +234,8 @@ const loadOverview = async () => {
       { type: 'danger', title: '待处理反馈', count: overview.unreadFeedbackCount, desc: '待回复意见建议' },
     ]
     // 图表数据
-    spaceTrendData.value = chartData.spaceTrendData
+    monthAxisLabels.value = chartData.months
+    contractTrendData.value = chartData.contractTrendData
     enterpriseGrowthData.value = chartData.enterpriseGrowthData
     repairTypeDistribution.value = chartData.repairTypeDistribution
     parkingUsageRate.value = chartData.parkingUsageRate
@@ -251,6 +253,16 @@ const loadOverview = async () => {
 onMounted(() => {
   void loadOverview()
 })
+
+/** 导出当前运营概览指标为 CSV */
+const handleExportReport = () => {
+  const rows = [
+    ...stats.value.map((item) => [item.title, `${item.value}${item.suffix}`] as (string | number)[]),
+    ...reminders.value.map((item) => [item.title, `${item.count} 项（${item.desc}）`] as (string | number)[]),
+  ]
+  exportCsv(`运营概览_${new Date().toISOString().slice(0, 10)}.csv`, ['指标', '数值'], rows)
+  ElMessage({ message: '已导出运营概览', type: 'success', plain: true })
+}
 </script>
 
 <template>
@@ -262,11 +274,11 @@ onMounted(() => {
         <p>欢迎回来，{{ currentUser.name }}。这里汇总了当前园区运营的核心指标与关键提醒。</p>
       </div>
       <div class="dashboard-header__actions">
-        <button class="btn btn--secondary">
+        <button class="btn btn--secondary" @click="handleExportReport">
           <el-icon :size="14"><DataAnalysis /></el-icon>
           导出报表
         </button>
-        <button class="btn btn--primary">
+        <button class="btn btn--primary" @click="handleAction('新增企业', '打开')">
           <el-icon :size="14"><OfficeBuilding /></el-icon>
           新增企业
         </button>
@@ -290,8 +302,8 @@ onMounted(() => {
 
     <!-- 图表区域 -->
     <section class="charts-row">
-      <ChartCard title="场地使用趋势" subtitle="近6个月场地使用率变化" class="chart-flex-1">
-        <v-chart :option="spaceTrendOption" autoresize style="height: 100%" />
+      <ChartCard title="合同签订趋势" subtitle="近6个月签订合同数量" class="chart-flex-1">
+        <v-chart :option="contractTrendOption" autoresize style="height: 100%" />
       </ChartCard>
       <ChartCard title="企业入驻统计" subtitle="近6个月新增企业数量" class="chart-flex-1">
         <v-chart :option="enterpriseBarOption" autoresize style="height: 100%" />
@@ -314,6 +326,9 @@ onMounted(() => {
           <span class="badge badge--danger">待处理</span>
         </div>
         <div class="reminder-list">
+          <div v-if="reminders.length === 0" class="reminder-empty">
+            {{ statsLoading ? '加载中...' : '暂无运营提醒数据' }}
+          </div>
           <div
             v-for="item in reminders"
             :key="item.title"
@@ -529,6 +544,15 @@ onMounted(() => {
   flex-direction: column;
   gap: 6px;
   flex: 1;
+}
+
+.reminder-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 .reminder-item {

@@ -22,6 +22,7 @@ import {
 } from '@/services/apply'
 import { usePermission } from '@/composables/usePermission'
 import { getDictLabel } from '@/services/dict'
+import { exportCsv, fetchAllPages } from '@/utils/exportCsv'
 
 const { hasPermission } = usePermission()
 
@@ -111,11 +112,18 @@ const handleViewDetail = (record: ApplyItem) => {
   drawerVisible.value = true
 }
 
+/** 本地时区的今日日期（toISOString 是 UTC，0–8 点会差一天） */
+const localToday = () => {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
 const resetApplyForm = () => {
   applyForm.name = ''
   applyForm.contact = ''
   applyForm.phone = ''
-  applyForm.applyDate = new Date().toISOString().slice(0, 10)
+  applyForm.applyDate = localToday()
   applyForm.status = 'pending'
   applyForm.reason = ''
 }
@@ -142,9 +150,29 @@ const handleAdd = () => {
   openApplyDialog('create')
 }
 
-// 处理导出
-const handleExport = () => {
-  ElMessage({ message: '导出数据', type: 'info', plain: true })
+// 处理导出：导出当前筛选条件下的全部申请记录为 CSV
+const exporting = ref(false)
+const handleExport = async () => {
+  if (exporting.value) {
+    return
+  }
+  exporting.value = true
+  try {
+    const all = await fetchAllPages(getApplyList, {})
+    exportCsv(
+      `入驻申请_${new Date().toISOString().slice(0, 10)}.csv`,
+      ['申请编号', '企业/申请人名称', '联系人', '联系电话', '申请日期', '状态', '理由或拒绝原因'],
+      all.map((item) => [
+        item.applyNo, item.name, item.contact, item.phone,
+        item.applyDate, getStatusLabel(item.status), item.reason ?? '',
+      ]),
+    )
+    ElMessage({ message: `已导出 ${all.length} 条申请记录`, type: 'success', plain: true })
+  } catch (error) {
+    ElMessage({ message: error instanceof Error ? error.message : '导出失败', type: 'error', plain: true })
+  } finally {
+    exporting.value = false
+  }
 }
 
 const submitApply = async () => {
@@ -191,6 +219,12 @@ const updateApplyStatus = async (status: ApplyItem['status'], reason = '') => {
   if (status === 'approved') {
     try {
       const { value } = await ElMessageBox.prompt('审批通过将开放对应企业业务数据。请记录已核实的企业身份及联系人授权依据（不超过 255 字）。', '企业归属核验', { confirmButtonText: '已核实，审批通过', cancelButtonText: '取消', inputType: 'textarea', inputValidator: (value: string) => value.trim().length > 0 && value.trim().length <= 255 || '请填写 1～255 字核验依据' })
+      reason = value.trim()
+    } catch { return }
+  }
+  if (status === 'rejected') {
+    try {
+      const { value } = await ElMessageBox.prompt('请填写拒绝原因（不超过 255 字），将展示给申请企业。', '拒绝入驻申请', { confirmButtonText: '确认拒绝', cancelButtonText: '取消', inputType: 'textarea', inputValidator: (value: string) => value.trim().length > 0 && value.trim().length <= 255 || '请填写 1～255 字拒绝原因' })
       reason = value.trim()
     } catch { return }
   }
@@ -260,9 +294,9 @@ onMounted(() => {
         <p>管理园区入驻申请，支持审核状态跟踪和申请流程管理。</p>
       </div>
       <div class="apply-header__actions">
-        <button class="btn btn--secondary" @click="handleExport">
+        <button class="btn btn--secondary" :disabled="exporting" @click="handleExport">
           <el-icon :size="14"><Download /></el-icon>
-          导出数据
+          {{ exporting ? '导出中...' : '导出数据' }}
         </button>
         <button v-if="hasPermission('apply:create')" class="btn btn--primary" @click="handleAdd">
           <el-icon :size="14"><Plus /></el-icon>
@@ -414,7 +448,7 @@ onMounted(() => {
           <button
             v-if="hasPermission('apply:update') && currentRecord.status !== 'rejected'"
             class="btn btn--secondary"
-            @click="updateApplyStatus('rejected', '人工审核拒绝')"
+            @click="updateApplyStatus('rejected')"
           >
             拒绝
           </button>

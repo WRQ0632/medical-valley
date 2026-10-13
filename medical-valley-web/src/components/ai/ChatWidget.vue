@@ -19,6 +19,8 @@ import { submitSettlementRepair } from '@/services/settlement'
 
 const props = defineProps<{
   scope: AiScope
+  /** true 时面板作为布局右侧列（推挤主内容），false 时为盖在页面上的抽屉 */
+  docked?: boolean
 }>()
 
 /** 报修确认卡片状态 */
@@ -72,6 +74,23 @@ const showSource = async (source: KnowledgeSource) => {
     if (current === sourceRequest) sourceError.value = error instanceof Error ? error.message : '资料读取失败'
   } finally { if (current === sourceRequest) sourceLoading.value = false }
 }
+
+/** 空状态示例问题：点击直接发送（示例之外不写死任何数据） */
+const exampleQuestions = props.scope === 'park'
+  ? ['未来 30 天有哪些合同到期？', '还有多少报修没处理？', '车位还剩多少？']
+  : ['我们的合同什么时候到期？', '我报的修现在谁在处理？', '入驻需要准备哪些材料？']
+
+/** 点击示例问题直接发送 */
+const askExample = (question: string) => {
+  if (streaming.value) {
+    return
+  }
+  input.value = question
+  send()
+}
+
+/** 报修卡片字段缺失判断（缺失字段在卡片上橙色标出） */
+const isBlank = (value?: string) => !value || !value.trim()
 
 /** 关闭抽屉 */
 const close = () => {
@@ -249,22 +268,20 @@ const cancelRepair = (card: RepairCardState) => {
 
 <template>
   <div class="chat-widget">
-    <!-- 遮罩：点击空白处关闭抽屉 -->
+    <!-- 遮罩：仅抽屉模式（非推挤列）显示，点击空白处关闭 -->
     <transition name="chat-mask">
-      <div v-if="open" class="chat-widget__mask" @click="close"></div>
+      <div v-if="open && !docked" class="chat-widget__mask" @click="close"></div>
     </transition>
 
-    <!-- 右侧抽屉式对话面板 -->
-    <transition name="chat-drawer">
-      <div v-if="open" class="chat-widget__panel">
+    <!-- 对话面板：docked 时作为布局右侧列，否则为右侧抽屉 -->
+    <transition :name="docked ? '' : 'chat-drawer'">
+      <div v-if="open" class="chat-widget__panel" :class="{ 'chat-widget__panel--docked': docked }">
         <!-- 头部 -->
         <header class="chat-widget__header">
           <div class="chat-widget__title">
-            <span class="chat-widget__title-icon">
-              <el-icon :size="16"><Service /></el-icon>
-            </span>
+            <span class="chat-widget__title-icon">✦</span>
             <div class="chat-widget__title-text">
-              <strong>AI 助手</strong>
+              <strong>园区助手</strong>
               <span>{{ scope === 'park' ? '园区运营助手' : '园区智能客服' }}</span>
             </div>
           </div>
@@ -282,7 +299,18 @@ const cancelRepair = (card: RepairCardState) => {
         <div ref="listRef" class="chat-widget__messages">
           <div v-if="messages.length === 0" class="chat-widget__empty">
             <el-icon :size="36"><ChatDotRound /></el-icon>
-            <p>你好，我是 AI 助手，有什么可以帮你？</p>
+            <p>可以问我园区数据、政策和报修</p>
+            <div class="chat-widget__examples">
+              <button
+                v-for="question in exampleQuestions"
+                :key="question"
+                type="button"
+                class="chat-widget__example"
+                @click="askExample(question)"
+              >
+                {{ question }}
+              </button>
+            </div>
           </div>
 
           <div
@@ -312,11 +340,13 @@ const cancelRepair = (card: RepairCardState) => {
                 <dl class="repair-card__body">
                   <div class="repair-card__row">
                     <dt>类型</dt>
-                    <dd>{{ repairTypeLabel(message.card.payload.repairType) }}</dd>
+                    <dd v-if="isBlank(message.card.payload.repairType)" class="repair-card__missing">待补充</dd>
+                    <dd v-else>{{ repairTypeLabel(message.card.payload.repairType) }}</dd>
                   </div>
                   <div class="repair-card__row">
                     <dt>内容</dt>
-                    <dd>{{ message.card.payload.content }}</dd>
+                    <dd v-if="isBlank(message.card.payload.content)" class="repair-card__missing">待补充</dd>
+                    <dd v-else>{{ message.card.payload.content }}</dd>
                   </div>
                   <div v-if="message.card.payload.location" class="repair-card__row">
                     <dt>位置</dt>
@@ -324,11 +354,13 @@ const cancelRepair = (card: RepairCardState) => {
                   </div>
                   <div class="repair-card__row">
                     <dt>联系人</dt>
-                    <dd>{{ message.card.payload.reporter }}</dd>
+                    <dd v-if="isBlank(message.card.payload.reporter)" class="repair-card__missing">待补充</dd>
+                    <dd v-else>{{ message.card.payload.reporter }}</dd>
                   </div>
                   <div class="repair-card__row">
                     <dt>电话</dt>
-                    <dd>{{ message.card.payload.phone }}</dd>
+                    <dd v-if="isBlank(message.card.payload.phone)" class="repair-card__missing">待补充</dd>
+                    <dd v-else>{{ message.card.payload.phone }}</dd>
                   </div>
                 </dl>
                 <p v-if="message.card.error" class="repair-card__error">{{ message.card.error }}</p>
@@ -458,7 +490,7 @@ const cancelRepair = (card: RepairCardState) => {
   top: 12px;
   right: 12px;
   bottom: 12px;
-  width: min(420px, calc(100vw - 24px));
+  width: min(480px, calc(100vw - 24px));
   display: flex;
   flex-direction: column;
   background: var(--bg-primary);
@@ -467,6 +499,28 @@ const cancelRepair = (card: RepairCardState) => {
   box-shadow: var(--shadow-lg);
   overflow: hidden;
   z-index: 1999;
+}
+
+/* 推挤列模式：静态占位 480px 宽、全高，显隐与宽度动画由布局列容器控制 */
+.chat-widget__panel--docked {
+  position: static;
+  width: 480px;
+  height: 100%;
+  border: none;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* 手机宽度：面板全屏 */
+@media (max-width: 768px) {
+  .chat-widget__panel:not(.chat-widget__panel--docked) {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 100vw;
+    border-radius: 0;
+  }
 }
 
 .chat-drawer-enter-active,
@@ -502,6 +556,8 @@ const cancelRepair = (card: RepairCardState) => {
   border-radius: 9px;
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
   color: #fff;
+  font-size: 15px;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -589,6 +645,33 @@ const cancelRepair = (card: RepairCardState) => {
   font-size: 12px;
 }
 
+/* 空状态示例问题 */
+.chat-widget__examples {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  width: 100%;
+  max-width: 320px;
+}
+
+.chat-widget__example {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out);
+}
+
+.chat-widget__example:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
 /* 消息气泡 */
 .chat-message {
   display: flex;
@@ -638,7 +721,8 @@ const cancelRepair = (card: RepairCardState) => {
 
 .chat-message--user .chat-message__bubble {
   border-top-right-radius: 4px;
-  background: var(--accent-soft);
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+  color: #fff;
   border-color: transparent;
 }
 
@@ -666,9 +750,18 @@ const cancelRepair = (card: RepairCardState) => {
   margin: 0 auto;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--bg-card);
+  background: #fff;
   overflow: hidden;
   transition: opacity 0.2s var(--ease-out);
+}
+
+[data-theme="dark"] .repair-card {
+  background: var(--bg-card);
+}
+
+.repair-card__missing {
+  color: var(--orange);
+  font-weight: 600;
 }
 
 .repair-card--cancelled {

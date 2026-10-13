@@ -21,7 +21,8 @@ export interface DashboardOverview {
  * 仪表盘图表数据
  */
 export interface DashboardChartData {
-  spaceTrendData: number[]           // 场地趋势数据
+  months: string[]                   // 与两组趋势数组对齐的 YYYY-MM 月份
+  contractTrendData: number[]        // 每月合同签订数量
   enterpriseGrowthData: number[]     // 企业增长数据
   repairTypeDistribution: number[]   // 报修类型分布
   parkingUsageRate: number          // 车位使用率

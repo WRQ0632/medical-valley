@@ -20,12 +20,13 @@ import {
   Check,
 } from '@element-plus/icons-vue'
 
-import { StatCard, ChartCard } from '@/components/common'
+import { StatCard, ChartCard, DetailDialog } from '@/components/common'
 import { useEcharts } from '@/composables/useEcharts'
 import { getChartTheme } from '@/utils/chartTheme'
 import { usePermission } from '@/composables/usePermission'
 import { createFeedback, deleteFeedback, getFeedbackList, getFeedbackProcessTimeStats, updateFeedback, type FeedbackItem, type FeedbackProcessTimeStats } from '@/services/feedback'
 import { getDictLabel, getDictOptions } from '@/services/dict'
+import { exportCsv, fetchAllPages } from '@/utils/exportCsv'
 
 const { isDark } = useEcharts()
 // 图表主题色（canvas 无法解析 CSS 变量，需按主题取实色）
@@ -38,11 +39,18 @@ const typeFilter = ref<string>('all')
 const dialogVisible = ref(false)
 const submitting = ref(false)
 const editingId = ref<string | null>(null)
+/** 本地时区的当前时间，格式 YYYY-MM-DD HH:mm（toISOString 是 UTC，会偏 8 小时） */
+const localNowMinute = () => {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`
+}
+
 const feedbackForm = ref({
   userName: '',
   type: 'facility' as FeedbackItem['type'],
   content: '',
-  submitTime: new Date().toISOString().slice(0, 16).replace('T', ' '),
+  submitTime: localNowMinute(),
   status: 'pending' as FeedbackItem['status'],
   processTime: 0,
 })
@@ -216,6 +224,35 @@ const getTypeLabel = (type: FeedbackItem['type']) => {
   return getDictLabel('feedback_type', type)
 }
 
+/** 导出当前筛选条件下的全部反馈记录为 CSV */
+const exporting = ref(false)
+const handleExport = async () => {
+  if (exporting.value) {
+    return
+  }
+  exporting.value = true
+  try {
+    const all = await fetchAllPages(getFeedbackList, {
+      keyword: searchQuery.value,
+      status: statusFilter.value,
+      type: typeFilter.value,
+    })
+    exportCsv(
+      `意见反馈_${new Date().toISOString().slice(0, 10)}.csv`,
+      ['反馈ID', '提交用户', '类型', '内容', '提交时间', '状态', '处理时长（小时）'],
+      all.map((item) => [
+        item.id, item.userName, getTypeLabel(item.type), item.content,
+        item.submitTime, getStatusLabel(item.status), item.processTime ?? '',
+      ]),
+    )
+    ElMessage({ message: `已导出 ${all.length} 条反馈记录`, type: 'success', plain: true })
+  } catch (error) {
+    ElMessage({ message: error instanceof Error ? error.message : '导出失败', type: 'error', plain: true })
+  } finally {
+    exporting.value = false
+  }
+}
+
 const getTypeIcon = (type: FeedbackItem['type']): Component => {
   const map: Record<FeedbackItem['type'], Component> = {
     facility: CircleCheck,
@@ -241,7 +278,7 @@ const resetForm = () => {
     userName: '',
     type: 'facility',
     content: '',
-    submitTime: new Date().toISOString().slice(0, 16).replace('T', ' '),
+    submitTime: localNowMinute(),
     status: 'pending',
     processTime: 0,
   }
@@ -300,6 +337,22 @@ const submitFeedback = async () => {
   }
 }
 
+/** 反馈详情对话框 */
+const detailVisible = ref(false)
+const detailFields = ref<{ label: string; value: string | number | undefined }[]>([])
+const openDetail = (row: FeedbackItem) => {
+  detailFields.value = [
+    { label: '反馈ID', value: row.id },
+    { label: '提交用户', value: row.userName },
+    { label: '类型', value: getTypeLabel(row.type) },
+    { label: '内容', value: row.content },
+    { label: '提交时间', value: row.submitTime },
+    { label: '状态', value: getStatusLabel(row.status) },
+    { label: '处理时长', value: row.processTime !== undefined ? `${row.processTime} 小时` : undefined },
+  ]
+  detailVisible.value = true
+}
+
 const handleAction = async (action: string, row?: FeedbackItem) => {
   if (action === '新增反馈') {
     openCreateDialog()
@@ -309,7 +362,7 @@ const handleAction = async (action: string, row?: FeedbackItem) => {
     return
   }
   if (action === '查看') {
-    ElMessage({ message: `${row.id} · ${row.userName}`, type: 'info', plain: true })
+    openDetail(row)
     return
   }
   if (action === '回复' || action === '编辑') {
@@ -355,9 +408,9 @@ onMounted(() => {
         <p>收集和处理园区用户的反馈建议，支持查看、回复和状态跟踪。</p>
       </div>
       <div class="feedback-header__actions">
-        <button class="btn btn--secondary">
+        <button class="btn btn--secondary" :disabled="exporting" @click="handleExport">
           <el-icon :size="14"><Download /></el-icon>
-          导出数据
+          {{ exporting ? '导出中...' : '导出数据' }}
         </button>
         <button class="btn btn--primary" @click="handleAction('新增反馈')">
           <el-icon :size="14"><Plus /></el-icon>
@@ -531,6 +584,7 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitFeedback">保存</el-button>
       </template>
     </el-dialog>
+    <DetailDialog v-model="detailVisible" title="反馈详情" :fields="detailFields" />
     <el-alert v-if="summaryError" :title="'全量统计不可用：' + summaryError" type="error" :closable="false" show-icon />
     <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
     <div v-loading="loading" style="min-height: 36px; margin-top: 16px">

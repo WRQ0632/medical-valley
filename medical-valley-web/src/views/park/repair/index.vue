@@ -5,6 +5,7 @@ import { useServerList } from '@/composables/useServerList'
 import { useListSummary } from '@/composables/useListSummary'
 
 import { ref, computed, onMounted, reactive, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import type { Component } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import VChart from 'vue-echarts'
@@ -23,8 +24,10 @@ import {
 import { useEcharts } from '@/composables/useEcharts'
 import { getChartTheme } from '@/utils/chartTheme'
 import { usePermission } from '@/composables/usePermission'
+import { DetailDialog } from '@/components/common'
 import { createRepair, deleteRepair, getRepairList, getRepairStats, updateRepair, type RepairItem, type RepairPayload, type RepairStats } from '@/services/repair'
 import { getDictLabel, getDictOptions } from '@/services/dict'
+import { exportCsv, fetchAllPages } from '@/utils/exportCsv'
 
 const { isDark } = useEcharts()
 // 图表主题色（canvas 无法解析 CSS 变量，需按主题取实色）
@@ -233,12 +236,48 @@ const getStatusInfo = (status: RepairItem['status']) => {
 
 const loadRepairs = async () => { await Promise.all([reload(), loadSummary()]) }
 
+/** 导出当前筛选条件下的全部工单记录为 CSV */
+const exporting = ref(false)
+const handleExport = async () => {
+  if (exporting.value) {
+    return
+  }
+  exporting.value = true
+  try {
+    const all = await fetchAllPages(getRepairList, {
+      keyword: searchQuery.value,
+      status: statusFilter.value,
+      type: typeFilter.value,
+    })
+    exportCsv(
+      `报修工单_${new Date().toISOString().slice(0, 10)}.csv`,
+      ['工单编号', '类型', '报修内容', '报修人', '联系电话', '提交时间', '状态', '处理人', '进度（%）'],
+      all.map((item) => [
+        item.repairNo, getTypeLabel(item.type), item.content, item.reporter, item.phone,
+        item.submitTime, getStatusInfo(item.status).label, item.handler ?? '', item.progress ?? 0,
+      ]),
+    )
+    ElMessage({ message: `已导出 ${all.length} 条工单记录`, type: 'success', plain: true })
+  } catch (error) {
+    ElMessage({ message: error instanceof Error ? error.message : '导出失败', type: 'error', plain: true })
+  } finally {
+    exporting.value = false
+  }
+}
+
 const loadRepairStats = async () => {
   try {
     repairStats.value = await getRepairStats()
   } catch (error) {
     console.error(error)
   }
+}
+
+/** 本地时区的当前时间，格式 YYYY-MM-DD HH:mm（toISOString 是 UTC，会偏 8 小时） */
+const localNowMinute = () => {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`
 }
 
 const resetRepairForm = () => {
@@ -248,7 +287,7 @@ const resetRepairForm = () => {
   repairForm.content = ''
   repairForm.reporter = ''
   repairForm.phone = ''
-  repairForm.submitTime = new Date().toISOString().slice(0, 16).replace('T', ' ')
+  repairForm.submitTime = localNowMinute()
   repairForm.status = 'pending'
   repairForm.handler = ''
   repairForm.progress = 0
@@ -320,6 +359,24 @@ const submitRepair = async () => {
   }
 }
 
+/** 工单详情对话框 */
+const detailVisible = ref(false)
+const detailFields = ref<{ label: string; value: string | number | undefined }[]>([])
+const openDetail = (row: RepairItem) => {
+  detailFields.value = [
+    { label: '工单编号', value: row.repairNo },
+    { label: '类型', value: getTypeLabel(row.type) },
+    { label: '报修内容', value: row.content },
+    { label: '报修人', value: row.reporter },
+    { label: '联系电话', value: row.phone },
+    { label: '提交时间', value: row.submitTime },
+    { label: '状态', value: getStatusInfo(row.status).label },
+    { label: '处理人', value: row.handler },
+    { label: '进度', value: `${row.progress ?? 0}%` },
+  ]
+  detailVisible.value = true
+}
+
 const handleAction = async (action: string, row?: RepairItem) => {
   if (action === '新增报修') {
     openRepairDialog('create')
@@ -327,7 +384,7 @@ const handleAction = async (action: string, row?: RepairItem) => {
   }
   if (!row) return
   if (action === '查看详情') {
-    ElMessage({ message: `${row.repairNo} · ${row.content}`, type: 'info', plain: true })
+    openDetail(row)
     return
   }
   if (action === '编辑') {
@@ -352,10 +409,25 @@ const handleAction = async (action: string, row?: RepairItem) => {
   }
 }
 
+// 顶栏「新建」快捷入口带 create=1 跳转进来时，有权限则直接打开新建对话框
+const route = useRoute()
+const router = useRouter()
+const maybeOpenCreate = () => {
+  if (route.query.create !== '1') {
+    return
+  }
+  void router.replace({ query: {} })
+  if (hasPermission('repair:create')) {
+    openRepairDialog('create')
+  }
+}
+watch(() => route.query.create, maybeOpenCreate)
+
 onMounted(() => {
   resetRepairForm()
   void loadRepairs()
   void loadRepairStats()
+  maybeOpenCreate()
 })
 
 
@@ -370,9 +442,9 @@ onMounted(() => {
         <p>管理园区设施报修信息，实时跟踪处理进度。</p>
       </div>
       <div class="repair-header__actions">
-        <button class="btn btn--secondary">
+        <button class="btn btn--secondary" :disabled="exporting" @click="handleExport">
           <el-icon :size="14"><Download /></el-icon>
-          导出数据
+          {{ exporting ? '导出中...' : '导出数据' }}
         </button>
         <button v-if="hasPermission('repair:create')" class="btn btn--primary" @click="handleAction('新增报修')">
           <el-icon :size="14"><Plus /></el-icon>
@@ -524,7 +596,7 @@ onMounted(() => {
               <button class="action-btn" title="查看详情" @click="handleAction('查看详情', item)">
                 <el-icon :size="14"><View /></el-icon>
               </button>
-              <button v-if="hasPermission('repair:update')" class="action-btn" title="编辑" @click="handleAction('编辑', item)">
+              <button v-if="hasPermission('repair:update') || hasPermission('repair:process')" class="action-btn" title="编辑" @click="handleAction('编辑', item)">
                 <el-icon :size="14"><Edit /></el-icon>
               </button>
               <button v-if="hasPermission('repair:delete')" class="action-btn action-btn--danger" title="删除" @click="handleAction('删除', item)">
@@ -583,6 +655,7 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitRepair">保存</el-button>
       </template>
     </el-dialog>
+    <DetailDialog v-model="detailVisible" title="工单详情" :fields="detailFields" />
     <el-alert v-if="summaryError" :title="'全量统计不可用：' + summaryError" type="error" :closable="false" show-icon />
     <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
     <div v-loading="loading" style="min-height: 36px; margin-top: 16px">

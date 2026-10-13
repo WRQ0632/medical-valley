@@ -30,6 +30,7 @@ export interface SettlementApplyItem {
   address: string                           // 企业地址
   description: string                        // 企业简介
   status: 'pending' | 'processing' | 'approved' | 'rejected'  // 状态
+  reason: string | null                       // 审核原因（驳回时展示）
   submitTime: string                        // 提交时间
 }
 
@@ -65,6 +66,16 @@ export const settlementLogin = (account: string, password: string) =>
   requestData<SettlementLoginResponse>('/api/settlement/auth/login', {
     method: 'POST',
     body: JSON.stringify({ account, password }),
+  })
+
+/**
+ * 企业端登出
+ * 调用后端注销接口撤销服务器会话；失败由调用方兜底清理本地状态
+ */
+export const settlementLogout = () =>
+  requestData<null>('/api/settlement/auth/logout', {
+    method: 'POST',
+    tokenKey: 'settlement-token',
   })
 
 /**

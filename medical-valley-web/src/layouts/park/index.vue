@@ -4,12 +4,15 @@ import { useRoute } from 'vue-router'
 import ParkHeader from '@/components/layout/ParkHeader.vue'
 import ParkSidebar from '@/components/layout/ParkSidebar.vue'
 import ChatWidget from '@/components/ai/ChatWidget.vue'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 
 const route = useRoute()
 const collapsed = ref(false)
 const theme = ref<'light' | 'dark'>('light')
-// AI 助手抽屉开关
+// 园区助手面板开关
 const aiOpen = ref(false)
+// ≥1440px 时面板作为页面右侧单独一列推挤主内容；否则为盖在页面上的抽屉
+const isWide = useMediaQuery('(min-width: 1440px)')
 
 // 用户信息
 const currentUser = ref({
@@ -75,8 +78,10 @@ watch(theme, (value) => {
       </main>
     </div>
 
-    <!-- AI 助手抽屉 -->
-    <ChatWidget v-model:open="aiOpen" scope="park" />
+    <!-- 园区助手：宽屏推挤列（列容器控制宽度动画），窄屏在 ChatWidget 内部降级为抽屉 -->
+    <div class="ai-dock" :class="{ 'ai-dock--open': aiOpen && isWide }">
+      <ChatWidget v-model:open="aiOpen" scope="park" :docked="isWide" />
+    </div>
   </div>
 </template>
 
@@ -246,6 +251,18 @@ watch(theme, (value) => {
 
 .app-layout__content::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+/* 园区助手推挤列：宽度 0 → 480px 动画，把主内容往左挤（仅 ≥1440px 生效） */
+.ai-dock {
+  flex-shrink: 0;
+  width: 0;
+  overflow: hidden;
+  transition: width 0.25s var(--ease-out);
+}
+
+.ai-dock--open {
+  width: 480px;
 }
 
 /* 页面切换动画 */

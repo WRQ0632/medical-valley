@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft, House, Lock, OfficeBuilding, User } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -16,6 +16,17 @@ const form = reactive({
 
 const loading = ref(false)
 const capabilityList = ['企业管理', '合同与资产协同', '报修与运营处理']
+
+// 「记住我」只持久化登录账号（不存密码、不延长会话），下次打开登录页自动回填
+const REMEMBER_ACCOUNT_KEY = 'park-remember-account'
+
+onMounted(() => {
+  const savedAccount = localStorage.getItem(REMEMBER_ACCOUNT_KEY)
+  if (savedAccount) {
+    form.username = savedAccount
+    form.remember = true
+  }
+})
 
 const handleLogin = async () => {
   if (!form.username || !form.password) {
@@ -32,6 +43,11 @@ const handleLogin = async () => {
   try {
     const result = await authStore.login(form.username, form.password)
     if (result.success) {
+      if (form.remember) {
+        localStorage.setItem(REMEMBER_ACCOUNT_KEY, form.username)
+      } else {
+        localStorage.removeItem(REMEMBER_ACCOUNT_KEY)
+      }
       ElMessage({
         message: '登录成功',
         type: 'success',
@@ -186,7 +202,7 @@ const handleLogin = async () => {
                 <span class="checkbox__mark"></span>
                 <span class="checkbox__label">记住我</span>
               </label>
-              <button type="button" class="link-btn">忘记密码？</button>
+              <button type="button" class="link-btn" @click="router.push('/help')">忘记密码？</button>
             </div>
 
             <button type="submit" class="submit-btn" :class="{ 'is-loading': loading }">
@@ -197,7 +213,7 @@ const handleLogin = async () => {
 
           <div class="login-card__footer">
             <p>仅限授权园区管理人员使用</p>
-            <button type="button" class="link-btn">联系系统管理员</button>
+            <button type="button" class="link-btn" @click="router.push('/help')">联系系统管理员</button>
           </div>
         </div>
       </div>

@@ -78,6 +78,10 @@ const savePassword = async () => {
     ElMessage({ message: '新密码至少6位', type: 'warning', plain: true })
     return
   }
+  if (passwordForm.value.newPassword !== passwordForm.value.newPassword.trim()) {
+    ElMessage({ message: '新密码首尾不能包含空白字符', type: 'warning', plain: true })
+    return
+  }
   if (passwordForm.value.newPassword !== passwordForm.value.confirmPassword) {
     ElMessage({ message: '两次输入的新密码不一致', type: 'warning', plain: true })
     return

@@ -40,7 +40,6 @@ const typeOptions = [
   { label: '空调维修', value: 'ac' },
   { label: '消防维修', value: 'fire' },
   { label: '门禁维修', value: 'access' },
-  { label: '其他维修', value: 'other' },
 ]
 
 const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('repair', 'settlement')

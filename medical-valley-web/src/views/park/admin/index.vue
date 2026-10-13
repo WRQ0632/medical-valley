@@ -15,11 +15,12 @@ import {
   View,
 } from '@element-plus/icons-vue'
 
-import { ChartCard } from '@/components/common'
+import { ChartCard, DetailDialog } from '@/components/common'
 import { useEcharts } from '@/composables/useEcharts'
 import { getChartTheme } from '@/utils/chartTheme'
 import { usePermission } from '@/composables/usePermission'
 import { createAdmin, deleteAdmin, getAdminDistribution, getAdminList, updateAdmin, type AdminDistribution, type AdminItem } from '@/services/admin'
+import { exportCsv, fetchAllPages } from '@/utils/exportCsv'
 
 const { isDark } = useEcharts()
 // 图表主题色（canvas 无法解析 CSS 变量，需按主题取实色）
@@ -100,6 +101,35 @@ const getStatusLabel = (status: AdminItem['status']) => {
 
 const loadAdmins = async () => { await Promise.all([reload(), loadSummary()]) }
 
+/** 导出当前筛选条件下的全部管理员记录为 CSV */
+const exporting = ref(false)
+const handleExport = async () => {
+  if (exporting.value) {
+    return
+  }
+  exporting.value = true
+  try {
+    const all = await fetchAllPages(getAdminList, {
+      keyword: searchQuery.value,
+      role: roleFilter.value,
+      department: deptFilter.value,
+    })
+    exportCsv(
+      `管理员列表_${new Date().toISOString().slice(0, 10)}.csv`,
+      ['账号', '姓名', '角色', '部门', '手机号', '状态', '最后登录时间'],
+      all.map((item) => [
+        item.account, item.name, getRoleLabel(item.role), item.department,
+        item.phone, getStatusLabel(item.status), item.lastLogin,
+      ]),
+    )
+    ElMessage({ message: `已导出 ${all.length} 条管理员记录`, type: 'success', plain: true })
+  } catch (error) {
+    ElMessage({ message: error instanceof Error ? error.message : '导出失败', type: 'error', plain: true })
+  } finally {
+    exporting.value = false
+  }
+}
+
 const resetForm = () => {
   adminForm.value = {
     account: '',
@@ -175,6 +205,22 @@ const submitAdmin = async () => {
   }
 }
 
+/** 管理员详情对话框 */
+const detailVisible = ref(false)
+const detailFields = ref<{ label: string; value: string | number | undefined }[]>([])
+const openDetail = (row: AdminItem) => {
+  detailFields.value = [
+    { label: '账号', value: row.account },
+    { label: '姓名', value: row.name },
+    { label: '角色', value: getRoleLabel(row.role) },
+    { label: '部门', value: row.department },
+    { label: '手机号', value: row.phone },
+    { label: '状态', value: getStatusLabel(row.status) },
+    { label: '最后登录', value: row.lastLogin },
+  ]
+  detailVisible.value = true
+}
+
 const handleAction = async (action: string, row?: AdminItem) => {
   if (action === '新增管理员') {
     openCreateDialog()
@@ -184,7 +230,7 @@ const handleAction = async (action: string, row?: AdminItem) => {
     return
   }
   if (action === '查看') {
-    ElMessage({ message: `${row.name} · ${row.account} · ${getRoleLabel(row.role)}`, type: 'info', plain: true })
+    openDetail(row)
     return
   }
   if (action === '编辑') {
@@ -335,9 +381,9 @@ onMounted(() => {
         <p>管理园区系统管理员账号，支持新增、编辑和权限配置。</p>
       </div>
       <div class="admin-header__actions">
-        <button class="btn btn--secondary">
+        <button class="btn btn--secondary" :disabled="exporting" @click="handleExport">
           <el-icon :size="14"><Download /></el-icon>
-          导出数据
+          {{ exporting ? '导出中...' : '导出数据' }}
         </button>
         <button v-if="hasPermission('admin:create')" class="btn btn--primary" @click="handleAction('新增管理员')">
           <el-icon :size="14"><Plus /></el-icon>
@@ -376,7 +422,7 @@ onMounted(() => {
       <div class="admin-list-panel">
         <div class="panel-header">
           <h3>管理员列表</h3>
-          <span class="count-badge">{{ filteredAdmins.length }} 人</span>
+          <span class="count-badge">{{ total }} 人</span>
         </div>
 
         <!-- 搜索筛选 -->
@@ -505,6 +551,7 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitAdmin">保存</el-button>
       </template>
     </el-dialog>
+    <DetailDialog v-model="detailVisible" title="管理员详情" :fields="detailFields" />
     <el-alert v-if="summaryError" :title="'全量统计不可用：' + summaryError" type="error" :closable="false" show-icon />
     <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
     <div v-loading="loading" style="min-height: 36px; margin-top: 16px">

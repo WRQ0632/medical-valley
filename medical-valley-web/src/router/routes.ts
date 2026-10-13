@@ -119,6 +119,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: '仪表盘', roles: ['super', 'park', 'property'] },
         component: () => import('../views/park/dashboard/index.vue'),
       },
+      {
+        path: 'search',
+        name: 'park-search',
+        meta: { title: '全局搜索', roles: ['super', 'park', 'property'] },
+        component: () => import('../views/park/search/index.vue'),
+      },
       // 园区管理 - 运营可见
       {
         path: 'enterprise',

@@ -12,13 +12,17 @@ import {
   User,
 } from '@element-plus/icons-vue'
 import ChatWidget from '@/components/ai/ChatWidget.vue'
+import { useMediaQuery } from '@/composables/useMediaQuery'
+import { settlementLogout } from '@/services/settlement'
 
 const route = useRoute()
 const router = useRouter()
 const collapsed = ref(false)
 const theme = ref<'light' | 'dark'>('light')
-// AI 助手抽屉开关
+// 园区助手面板开关
 const aiOpen = ref(false)
+// ≥1440px 时面板作为页面右侧单独一列推挤主内容；否则为盖在页面上的抽屉
+const isWide = useMediaQuery('(min-width: 1440px)')
 
 // 用户信息
 const currentUser = ref({
@@ -50,7 +54,7 @@ watch(theme, (value) => {
   document.documentElement.classList.toggle('dark', value === 'dark')
 })
 
-// 侧边栏菜单条目：path 为空表示点击后打开 AI 助手抽屉而非路由跳转
+// 侧边栏菜单条目：path 为空表示点击后开关园区助手面板而非路由跳转
 interface SettlementMenuItem {
   label: string
   path?: string
@@ -78,27 +82,37 @@ const menuGroups = computed<{ title: string; items: SettlementMenuItem[] }[]>(()
       { label: '报修服务', path: '/settlement/repair', icon: ChatDotSquare },
       { label: '意见反馈', path: '/settlement/feedback', icon: ChatLineRound },
       { label: '公告通知', path: '/settlement/notice', icon: Bell },
-      // 无 path 的条目点击后打开 AI 助手抽屉，不做路由跳转
-      { label: 'AI 助手', icon: Service },
+      // 无 path 的条目点击后开关园区助手面板，不做路由跳转
+      { label: '园区助手', icon: Service },
     ],
   },
 ])
 
 const currentPath = computed(() => route.path)
 
+const pageTitle = computed(() => String(route.meta.title ?? '企业服务平台'))
+
 const goPage = (path?: string) => {
   if (path) {
     router.push(path)
     return
   }
-  aiOpen.value = true
+  aiOpen.value = !aiOpen.value
 }
 
-const handleLogout = () => {
-  localStorage.removeItem('settlement-token')
-  localStorage.removeItem('settlement-user-name')
-  localStorage.removeItem('settlement-user-company')
-  router.push('/settlement/login')
+const handleLogout = async () => {
+  // 先撤销服务器会话；无论注销请求成败，本地会话键都必须全部清理
+  try {
+    await settlementLogout()
+  } catch {
+    // 网络失败时仍继续本地退出，避免用户被困在登录态
+  } finally {
+    localStorage.removeItem('settlement-token')
+    localStorage.removeItem('settlement-user-name')
+    localStorage.removeItem('settlement-user-company')
+    localStorage.removeItem('settlement-user')
+    router.push('/settlement/login')
+  }
 }
 </script>
 
@@ -177,6 +191,15 @@ const handleLogout = () => {
 
     <!-- 主内容区 -->
     <div class="app-layout__main">
+      <!-- 顶栏：页面标题 + 园区助手入口 -->
+      <header class="topbar">
+        <h1 class="topbar__title">{{ pageTitle }}</h1>
+        <button type="button" class="topbar__ai-btn" title="园区助手" @click="aiOpen = !aiOpen">
+          <span class="topbar__ai-spark">✦</span>
+          <span class="topbar__ai-label">园区助手</span>
+        </button>
+      </header>
+
       <!-- 页面内容 -->
       <main class="app-layout__content">
         <router-view v-slot="{ Component }">
@@ -187,8 +210,10 @@ const handleLogout = () => {
       </main>
     </div>
 
-    <!-- AI 助手抽屉 -->
-    <ChatWidget v-model:open="aiOpen" scope="settlement" />
+    <!-- 园区助手：宽屏推挤列（列容器控制宽度动画），窄屏在 ChatWidget 内部降级为抽屉 -->
+    <div class="ai-dock" :class="{ 'ai-dock--open': aiOpen && isWide }">
+      <ChatWidget v-model:open="aiOpen" scope="settlement" :docked="isWide" />
+    </div>
   </div>
 </template>
 
@@ -293,6 +318,78 @@ const handleLogout = () => {
   min-width: 0;
   height: 100vh;
   overflow: hidden;
+}
+
+/* 顶栏 */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 52px;
+  padding: 0 16px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.topbar__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* 园区助手入口：主色蓝底白字文字按钮 */
+.topbar__ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.25);
+  transition: all 0.2s var(--ease-out);
+}
+
+.topbar__ai-btn:hover {
+  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.35);
+}
+
+.topbar__ai-spark {
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* 手机宽度：顶栏按钮只显示 ✦ 图标 */
+@media (max-width: 768px) {
+  .topbar__ai-label {
+    display: none;
+  }
+
+  .topbar__ai-btn {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* 园区助手推挤列：宽度 0 → 480px 动画，把主内容往左挤（仅 ≥1440px 生效） */
+.ai-dock {
+  flex-shrink: 0;
+  width: 0;
+  overflow: hidden;
+  transition: width 0.25s var(--ease-out);
+}
+
+.ai-dock--open {
+  width: 480px;
 }
 
 .app-layout__content {

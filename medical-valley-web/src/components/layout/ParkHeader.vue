@@ -8,7 +8,6 @@ import {
   Fold,
   Moon,
   Search,
-  Service,
   Sunny,
   User,
   Setting,
@@ -42,6 +41,24 @@ const currentUser = inject<{ name: string; role: string }>('currentUser', {
 
 const searchFocused = ref(false)
 const searchQuery = ref('')
+const searchInputRef = ref<HTMLInputElement | null>(null)
+
+/** 顶栏搜索：回车进入全局搜索结果页 */
+const goSearch = () => {
+  const q = searchQuery.value.trim()
+  if (q) {
+    void router.push({ path: '/park/search', query: { q } })
+    searchInputRef.value?.blur()
+  }
+}
+
+/** ⌘K / Ctrl+K 全局快捷键聚焦搜索框 */
+const handleGlobalKeydown = (event: KeyboardEvent) => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    searchInputRef.value?.focus()
+  }
+}
 const noticeOpen = ref(false)
 const profileOpen = ref(false)
 const quickOpen = ref(false)
@@ -123,9 +140,10 @@ const handleLogout = async () => {
   ElMessage({ message: '已退出登录', type: 'info', plain: true })
 }
 
-const handleQuickAction = (action: string) => {
+// 快捷新建：跳转到对应页面并自动打开新建对话框（目标页处理 create=1 参数）
+const goCreate = (path: string) => {
   closeDropdowns()
-  ElMessage({ message: `跳转至${action}页面`, type: 'info', plain: true })
+  void router.push({ path, query: { create: '1' } })
 }
 
 const today = new Date()
@@ -144,11 +162,13 @@ const handleDocumentClick = (e: MouseEvent) => {
 
 onMounted(() => {
   document.addEventListener('click', handleDocumentClick)
+  document.addEventListener('keydown', handleGlobalKeydown)
   void loadNotices()
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', handleDocumentClick)
+  document.removeEventListener('keydown', handleGlobalKeydown)
 })
 </script>
 
@@ -172,32 +192,35 @@ onUnmounted(() => {
         <Search />
       </el-icon>
       <input
+        ref="searchInputRef"
         v-model="searchQuery"
         type="text"
         placeholder="搜索企业、合同、公告、报修..."
         @focus="searchFocused = true"
         @blur="searchFocused = false"
+        @keyup.enter="goSearch"
       />
       <kbd class="header__search-kbd">⌘K</kbd>
     </div>
 
     <!-- 右侧用户区域 -->
     <div class="header__right">
+      <!-- 园区助手入口 -->
+      <button
+        type="button"
+        class="header__ai-btn"
+        title="园区助手"
+        @click="$emit('toggleAi')"
+      >
+        <span class="header__ai-spark">✦</span>
+        <span>园区助手</span>
+      </button>
+
       <!-- 日期显示 -->
       <div class="header__date">
         <el-icon :size="13"><Calendar /></el-icon>
         <span>{{ dateStr }}</span>
       </div>
-
-      <!-- AI 助手入口 -->
-      <button
-        type="button"
-        class="header__icon-btn"
-        title="AI 助手"
-        @click="$emit('toggleAi')"
-      >
-        <el-icon :size="17"><Service /></el-icon>
-      </button>
 
       <!-- 通知 -->
       <div class="header__notice" :class="{ 'is-open': noticeOpen }">
@@ -227,6 +250,7 @@ onUnmounted(() => {
                 :key="notice.id"
                 class="notice-panel__item"
                 :class="{ 'is-unread': !notice.read }"
+                @click="closeDropdowns(); router.push('/park/notice')"
               >
                 <div class="notice-panel__dot" :class="'is-' + notice.type"></div>
                 <div class="notice-panel__content">
@@ -238,7 +262,7 @@ onUnmounted(() => {
               <div v-if="notices.length === 0" class="notice-panel__empty">暂无通知</div>
             </div>
             <div class="notice-panel__footer">
-              <button type="button">查看全部通知</button>
+              <button type="button" @click="closeDropdowns(); router.push('/park/notice')">查看全部通知</button>
             </div>
           </div>
         </transition>
@@ -266,19 +290,19 @@ onUnmounted(() => {
 
         <transition name="dropdown">
           <div v-if="quickOpen" class="header__quick-panel">
-            <button type="button" class="quick-panel__item" @click="handleQuickAction('企业入驻')">
+            <button type="button" class="quick-panel__item" @click="goCreate('/park/enterprise')">
               <el-icon :size="15"><User /></el-icon>
               新增企业
             </button>
-            <button type="button" class="quick-panel__item" @click="handleQuickAction('合同签订')">
+            <button type="button" class="quick-panel__item" @click="goCreate('/park/contract')">
               <el-icon :size="15"><ChatDotSquare /></el-icon>
               新建合同
             </button>
-            <button type="button" class="quick-panel__item" @click="handleQuickAction('公告发布')">
+            <button type="button" class="quick-panel__item" @click="goCreate('/park/notice')">
               <el-icon :size="15"><Bell /></el-icon>
               发布公告
             </button>
-            <button type="button" class="quick-panel__item" @click="handleQuickAction('报修处理')">
+            <button type="button" class="quick-panel__item" @click="goCreate('/park/repair')">
               <el-icon :size="15"><Setting /></el-icon>
               发起报修
             </button>
@@ -305,15 +329,6 @@ onUnmounted(() => {
                 <span>{{ currentUser.role }}</span>
               </div>
             </div>
-            <div class="profile-panel__divider"></div>
-            <button type="button" class="profile-panel__item">
-              <el-icon :size="15"><User /></el-icon>
-              个人中心
-            </button>
-            <button type="button" class="profile-panel__item">
-              <el-icon :size="15"><Setting /></el-icon>
-              账号设置
-            </button>
             <div class="profile-panel__divider"></div>
             <button type="button" class="profile-panel__item profile-panel__item--danger" @click="handleLogout">
               退出登录
@@ -444,6 +459,33 @@ onUnmounted(() => {
   background: var(--bg-secondary);
   color: var(--text-secondary);
   font-size: 11px;
+}
+
+/* 园区助手入口：主色蓝底白字文字按钮 */
+.header__ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.25);
+  transition: all 0.2s var(--ease-out);
+}
+
+.header__ai-btn:hover {
+  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.35);
+}
+
+.header__ai-spark {
+  font-size: 13px;
+  line-height: 1;
 }
 
 /* 图标按钮通用样式 */

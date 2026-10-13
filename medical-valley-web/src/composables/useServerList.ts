@@ -57,7 +57,8 @@ export function useServerList<T>(fetchPage: (query: ListQuery) => Promise<Server
 export function listQueryString(query: ListQuery = {}): string {
   const params = new URLSearchParams()
   for (const [name, value] of Object.entries(query)) {
-    if (value !== undefined && value !== '' && (value !== 'all' || name === 'keyword')) params.set(name, String(value))
+    // status='all' 需透传：公告等接口以后端缺省值表示“仅已发布”，全部状态必须显式传 all
+    if (value !== undefined && value !== '' && (value !== 'all' || name === 'keyword' || name === 'status')) params.set(name, String(value))
   }
   const encoded = params.toString()
   return encoded ? `?${encoded}` : ''
