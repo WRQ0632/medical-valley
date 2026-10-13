@@ -114,3 +114,9 @@
 - ~~管理端新建报修默认时间用 `toISOString()`（UTC），上海时区偏差 8 小时。~~ **已修复（2026-10-13）**：默认提交时间改本地时区格式化；公告发布日期、企业入驻日期、入驻申请日期、合同签订/到期日期、管理端反馈提交时间五处同模式默认值一并修复（0–8 点会差一天）。
 
 验证：后端 `./mvnw test` 109 项通过（29 项库隔离用例按既有门禁跳过，未连接业务库）；前端 `npm test` 15 项、`npm run build`（含 vue-tsc）、`oxlint`/`eslint` 全部通过。公告状态筛选、车位关联回环等库级断言已随 `ServerPaginationIntegrationTest`/`SettlementIsolationTest` 更新，待下一次隔离库演练时执行确认。
+
+## 非必须改进落地（2026-10-13）
+
+- **最后可用超级管理员保护**：`AdminService.updateAdmin` / `deleteAdmin` 拒绝删除、禁用或降级最后一个 enabled 的 super 账号（`countEnabledSuperAdmins()` 为 FOR UPDATE 锁定读）。新增 `AdminServiceTest`（7 例）。
+- **操作日志补全上下文**：新增 `RequestIdFilter`（每请求短 UUID 写入 MDC `requestId`），`OperationLogAspect` 日志在原有方法/类型/耗时之外携带操作者（管理端 姓名(角色)#ID、企业端 账号#ID）、资源 ID（首个 Long 参数）与请求关联 ID。新增 `OperationLogAspectTest`（3 例）。
+- **前后端契约检查**：新增 `tests/dict-contract.test.mjs`（前端引用的字典 type/code 必须与 `mysql_bootstrap.sql` 种子数据一致）与 `tests/api-contract.test.mjs`（前端消费的响应字段必须存在于后端 record）。后者落地即抓到两处真实漂移并已修复：`ContractItem`/`SpaceItem` 后端补返回 `enterpriseId`，前端合同与场地编辑表单不再按企业名称反查兜底（与车位问题 3 同类）。

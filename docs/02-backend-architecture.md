@@ -72,7 +72,7 @@
   - `MethodArgumentNotValidException` → 400（取首个字段错误信息）
   - `AiTrafficRejectedException` → 429 JSON + `Retry-After`（SSE 建立前拒绝）
   - 兜底 `Exception` → 500
-- **`OperationLogAspect`**（`@Around`）：拦截所有 `@Transactional` 方法，按方法名前缀推断操作类型，记录开始 / 成功 / 失败及耗时日志。
+- **`OperationLogAspect`**（`@Around`）：拦截所有 `@Transactional` 方法，按方法名前缀推断操作类型，记录开始 / 成功 / 失败及耗时日志；日志同时携带操作者（`UserContext` 中的姓名(角色)#ID 或企业账号#ID）、资源 ID（首个 `Long` 参数）与请求关联 ID（`RequestIdFilter` 写入 MDC 的 `requestId`，每请求一个短 UUID，贯穿拦截器与切面）。
 
 ## 数据访问（mapper/）
 

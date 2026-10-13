@@ -86,7 +86,7 @@
 | PUT | `/api/parkings/{id}` | 更新 | `parking:update` |
 | DELETE | `/api/parkings/{id}` | 删除 | `parking:delete` |
 
-注意：车位记录响应含 `enterpriseId`（无关联为 null），供编辑表单回填；更新接口中 `enterpriseId=null` 表示明确解除关联，编辑其他字段时必须回传当前值。
+注意：车位记录响应含 `enterpriseId`（无关联为 null），供编辑表单回填；更新接口中 `enterpriseId=null` 表示明确解除关联，编辑其他字段时必须回传当前值。场地（`/api/spaces`）与合同（`/api/contracts`）记录响应同样含 `enterpriseId`，前端编辑表单直接使用，不再按企业名称反查。
 
 ### 报修管理 `RepairController` — `/api/repairs`
 

@@ -41,6 +41,8 @@
 | `park` | 园区运营人员 | 常规园区管理权限，无 `admin:*`；AI 设置与知识库管理仅 super |
 | `property` | 物业人员 | 只读场地/申请/企业/合同/公告；车位增改（无删）；报修创建与处理（无删）；反馈创建与回复（无删） |
 
+**最后超管保护（2026-10-13）**：`AdminService.updateAdmin` / `deleteAdmin` 拒绝删除、禁用或降级最后一个 `enabled` 状态的 `super` 账号（`countEnabledSuperAdmins()` 锁定读，防并发同时通过检查），避免出现无人可管理管理员的状态。
+
 细粒度权限的挂载方式：`repair:process`、`feedback:reply` 与对应 `*:update` 以逗号组合挂在更新端点上（满足其一即放行）——物业角色无 `repair:update` / `feedback:update`，通过 `repair:process` / `feedback:reply` 获得工单处理与反馈回复能力。申请审批统一走 `apply:update`（审批与编辑共用 `PUT /api/applies/{id}`，角色集合相同，不单设 `apply:approve`）。
 
 ## 方法级鉴权（`@RequirePermission` + `PermissionAspect`）
