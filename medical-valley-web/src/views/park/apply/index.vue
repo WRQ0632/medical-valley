@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
 import { ref, computed, onMounted, reactive } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -32,7 +35,6 @@ interface KanbanColumn {
 
 const drawerVisible = ref(false)
 const currentRecord = ref<ApplyItem | null>(null)
-const applyRecords = ref<ApplyItem[]>([])
 const dialogVisible = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
 const submitting = ref(false)
@@ -46,11 +48,15 @@ const applyForm = reactive<ApplyPayload>({
 })
 
 // 统计卡片数据
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('apply')
+const { records: applyRecords, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<ApplyItem>(getApplyList, () => ({  }), 20)
+
 const stats = computed(() => [
-  { label: '待审核', value: applyRecords.value.filter(r => r.status === 'pending').length, color: '#f97316' },
-  { label: '审核中', value: applyRecords.value.filter(r => r.status === 'processing').length, color: '#3b82f6' },
-  { label: '已通过', value: applyRecords.value.filter(r => r.status === 'approved').length, color: '#22c55e' },
-  { label: '已拒绝', value: applyRecords.value.filter(r => r.status === 'rejected').length, color: '#ef4444' },
+  { label: '待审核', value: (summary.value.byStatus['pending'] ?? 0), color: '#f97316' },
+  { label: '审核中', value: (summary.value.byStatus['processing'] ?? 0), color: '#3b82f6' },
+  { label: '已通过', value: (summary.value.byStatus['approved'] ?? 0), color: '#22c55e' },
+  { label: '已拒绝', value: (summary.value.byStatus['rejected'] ?? 0), color: '#ef4444' },
 ])
 
 // 看板列配置
@@ -129,15 +135,7 @@ const openApplyDialog = (mode: 'create' | 'edit', record?: ApplyItem) => {
   dialogVisible.value = true
 }
 
-const loadApplies = async () => {
-  try {
-    const data = await getApplyList()
-    applyRecords.value = data.records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载入驻申请失败', type: 'error', plain: true })
-  }
-}
+const loadApplies = async () => { await Promise.all([reload(), loadSummary()]) }
 
 // 处理新增
 const handleAdd = () => {
@@ -159,6 +157,12 @@ const submitApply = async () => {
     return
   }
 
+  if (applyForm.status === 'approved' && dialogMode.value === 'edit') {
+    try {
+      const { value } = await ElMessageBox.prompt('审批通过将开放对应企业业务数据。请记录已核实的企业身份及联系人授权依据（不超过 255 字）。', '企业归属核验', { confirmButtonText: '已核实，审批通过', cancelButtonText: '取消', inputType: 'textarea', inputValidator: (value: string) => value.trim().length > 0 && value.trim().length <= 255 || '请填写 1～255 字核验依据' })
+      applyForm.reason = value.trim()
+    } catch { return }
+  }
   submitting.value = true
 
   try {
@@ -184,6 +188,12 @@ const submitApply = async () => {
 
 const updateApplyStatus = async (status: ApplyItem['status'], reason = '') => {
   if (!currentRecord.value) return
+  if (status === 'approved') {
+    try {
+      const { value } = await ElMessageBox.prompt('审批通过将开放对应企业业务数据。请记录已核实的企业身份及联系人授权依据（不超过 255 字）。', '企业归属核验', { confirmButtonText: '已核实，审批通过', cancelButtonText: '取消', inputType: 'textarea', inputValidator: (value: string) => value.trim().length > 0 && value.trim().length <= 255 || '请填写 1～255 字核验依据' })
+      reason = value.trim()
+    } catch { return }
+  }
 
   try {
     await updateApply(currentRecord.value.id, {
@@ -264,7 +274,7 @@ onMounted(() => {
     <!-- 主体内容区：左侧统计卡片 + 右侧看板 -->
     <div class="apply-content">
       <!-- 左侧统计卡片 -->
-      <aside class="stats-panel">
+      <aside v-if="!summaryLoading && !summaryError" class="stats-panel">
         <div
           v-for="stat in stats"
           :key="stat.label"
@@ -289,7 +299,7 @@ onMounted(() => {
           <div class="kanban-column__header">
             <span class="kanban-column__title">{{ column.title }}</span>
             <span class="kanban-column__count" :style="{ backgroundColor: column.color + '20', color: column.color }">
-              {{ getRecordsByColumn(column.key).length }}
+              本页 {{ getRecordsByColumn(column.key).length }}
             </span>
           </div>
           <div class="kanban-column__body">
@@ -446,6 +456,12 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitApply">保存</el-button>
       </template>
     </el-dialog>
+    <el-alert v-if="summaryError" :title="'全量统计不可用：' + summaryError" type="error" :closable="false" show-icon />
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
+    <div v-loading="loading" style="min-height: 36px; margin-top: 16px">
+      <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+        :disabled="loading" layout="total, prev, pager, next, jumper" />
+    </div>
   </div>
 </template>
 

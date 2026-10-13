@@ -1,5 +1,6 @@
 package com.medicalvalley.server.service;
 
+import com.medicalvalley.server.common.PageBounds;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.apply.ApplyUpsertRequest;
@@ -14,6 +15,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,7 +50,7 @@ public class SettlementService {
 
     /**
      * 入驻企业用户注册
-     * 创建新的企业用户账号并自动登录；企业已建档时同步写入 enterprise_id
+     * 创建新的企业用户账号并自动登录；企业归属须由管理员核验
      *
      * @param request 注册请求，包含账号、密码、企业名称、联系人等信息
      * @return 登录响应，包含token和用户信息
@@ -67,18 +69,23 @@ public class SettlementService {
         }
 
         long id = parkQueryMapper.nextEnterpriseUserId();
-        Long enterpriseId = parkQueryMapper.findEnterpriseIdByName(enterpriseName);
-        parkQueryMapper.insertEnterpriseUser(
-            id,
-            account,
-            passwordHasher.hash(password),
-            enterpriseName,
-            enterpriseId,
-            contactName,
-            phone,
-            "active",
-            null
-        );
+        Long enterpriseId = null;
+        try {
+            parkQueryMapper.insertEnterpriseUser(
+                id,
+                account,
+                passwordHasher.hash(password),
+                enterpriseName,
+                enterpriseId,
+                contactName,
+                phone,
+                "pending",
+                null
+            );
+        } catch (DuplicateKeyException e) {
+            // 并发注册同一账号时唯一键兜底，转为可读的 400 而非 500
+            throw new IllegalArgumentException("账号已存在");
+        }
 
         String token = "settlement-" + UUID.randomUUID();
         parkQueryMapper.updateEnterpriseUserLastLogin(id);
@@ -108,7 +115,7 @@ public class SettlementService {
         if (!passwordHasher.matches(password, enterpriseUser.passwordHash())) {
             throw new IllegalArgumentException("账号或密码错误");
         }
-        if (!"active".equalsIgnoreCase(enterpriseUser.status())) {
+        if (!("active".equalsIgnoreCase(enterpriseUser.status()) || "pending".equalsIgnoreCase(enterpriseUser.status()))) {
             throw new IllegalArgumentException("账号已被禁用");
         }
 
@@ -140,7 +147,12 @@ public class SettlementService {
         if (user == null) {
             throw new IllegalArgumentException("未登录或登录已过期");
         }
-        return user;
+        EnterpriseUserItem current = parkQueryMapper.getEnterpriseUserById(user.enterpriseUserId());
+        if (current == null || !("active".equals(current.status()) || "pending".equals(current.status()))) {
+            sessionService.removeSettlementSession(token);
+            throw new IllegalArgumentException("账号不存在或已被禁用，请重新登录");
+        }
+        return new SettlementAuthUser(current.account(), current.enterpriseName(), current.id());
     }
 
     /**
@@ -170,6 +182,16 @@ public class SettlementService {
             throw new IllegalArgumentException("请先登录");
         }
 
+        // 使用锁定读取返回的当前行，不能再通过普通查询读取旧缓存或事务快照。
+        EnterpriseUserItem applicant = parkQueryMapper.lockEnterpriseUser(currentUser.enterpriseUserId());
+        if (applicant == null || !("active".equals(applicant.status()) || "pending".equals(applicant.status()))) {
+            throw new IllegalArgumentException("账号不存在或已被禁用，请重新登录");
+        }
+        var previousApply = applicant.applyId() == null ? null : parkQueryMapper.lockApply(applicant.applyId());
+        if (applicant.enterpriseVerified() || (previousApply != null
+                && List.of("pending", "processing").contains(previousApply.status()))) {
+            throw new IllegalArgumentException("已有待审核申请或已核验企业，请联系园区管理员");
+        }
         String enterpriseName = request.enterpriseName() != null && !request.enterpriseName().isBlank()
             ? request.enterpriseName()
             : currentUser.enterpriseName();
@@ -191,7 +213,7 @@ public class SettlementService {
             request.description()
         );
 
-        var applyItem = applyService.createApply(applyRequest);
+        var applyItem = applyService.createApplyForUser(applyRequest, currentUser.enterpriseUserId());
 
         parkQueryMapper.updateEnterpriseUserApply(
             currentUser.enterpriseUserId(),
@@ -208,7 +230,7 @@ public class SettlementService {
 
     /**
      * 查看入驻企业的申请记录列表（分页）
-     * 优先按 enterprise_id 过滤，未关联用户/老数据回退 enterprise_name 匹配
+     * 仅核验后的企业 ID 与本人提交记录可见，禁止按名称兜底
      *
      * @param token 登录凭证
      * @param page 页码
@@ -217,12 +239,13 @@ public class SettlementService {
      * @throws IllegalArgumentException 未登录时抛出
      */
     public PageResponse<SettlementApplyItem> listApplies(String token, int page, int pageSize) {
+        PageBounds.check(page, pageSize);
         EnterpriseUserItem user = requireEnterpriseUser(token);
         int offset = (page - 1) * pageSize;
         List<SettlementApplyItem> records = parkQueryMapper.listSettlementApplies(
-            user.enterpriseId(), user.enterpriseName(), offset, pageSize
+            verifiedEnterpriseId(user), user.id(), offset, pageSize
         );
-        long total = parkQueryMapper.countSettlementApplies(user.enterpriseId(), user.enterpriseName());
+        long total = parkQueryMapper.countSettlementApplies(verifiedEnterpriseId(user), user.id());
         return PageResponse.of(records, total, page, pageSize);
     }
 
@@ -230,7 +253,7 @@ public class SettlementService {
 
     /**
      * 查看入驻企业的合同列表（分页）
-     * 优先按 enterprise_id 过滤，未关联用户/老数据回退 enterprise_name 匹配
+     * 仅核验后的企业 ID 与本人提交记录可见，禁止按名称兜底
      *
      * @param token 登录凭证
      * @param page 页码
@@ -239,12 +262,13 @@ public class SettlementService {
      * @throws IllegalArgumentException 未登录时抛出
      */
     public PageResponse<SettlementContractItem> listContracts(String token, int page, int pageSize) {
+        PageBounds.check(page, pageSize);
         EnterpriseUserItem user = requireEnterpriseUser(token);
         int offset = (page - 1) * pageSize;
         List<SettlementContractItem> records = parkQueryMapper.listSettlementContracts(
-            user.enterpriseId(), user.enterpriseName(), offset, pageSize
+            verifiedEnterpriseId(user), offset, pageSize
         );
-        long total = parkQueryMapper.countSettlementContracts(user.enterpriseId(), user.enterpriseName());
+        long total = parkQueryMapper.countSettlementContracts(verifiedEnterpriseId(user));
         return PageResponse.of(records, total, page, pageSize);
     }
 
@@ -261,40 +285,45 @@ public class SettlementService {
      */
     @Transactional
     public SettlementRepairItem submitRepair(String token, SettlementRepairRequest request) {
-        EnterpriseUserItem user = requireEnterpriseUser(token);
-
-        String submitTime = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
-        RepairUpsertRequest repairRequest = new RepairUpsertRequest(
-            user.enterpriseName(),
-            user.enterpriseId(),
-            request.repairType(),
-            request.content(),
-            request.reporter(),
-            request.phone(),
-            submitTime,
-            "pending",
-            null,
-            0
-        );
-
-        RepairItem result = repairService.createRepair(repairRequest);
-        return new SettlementRepairItem(
-            result.id(),
-            result.repairNo(),
-            result.type(),
-            result.content(),
-            result.reporter(),
-            result.phone(),
-            result.submitTime(),
-            result.status(),
-            result.handler(),
-            result.progress()
-        );
+        if (token == null || token.isBlank()) throw new IllegalArgumentException("未登录或登录已过期");
+        var sessionUser = sessionService.getSettlementUser(token);
+        if (sessionUser == null) throw new IllegalArgumentException("未登录或登录已过期");
+        // 锁账号以串行化同账号的首次提交/重试，同时使用最新核验与禁用状态。
+        // 禁用/已删除账号必须抛 SecurityException（403），不能使用 getCurrentUser——它会先一步抛参数错误（400）。
+        EnterpriseUserItem user = parkQueryMapper.lockEnterpriseUser(sessionUser.enterpriseUserId());
+        if (user == null || !java.util.Set.of("active","pending").contains(user.status())) throw new SecurityException("账号已被禁用，请重新登录");
+        String requestId;
+        try {
+            if (request.requestId() == null || request.requestId().length() != 36) throw new IllegalArgumentException();
+            requestId = UUID.fromString(request.requestId()).toString();
+        } catch (IllegalArgumentException invalid) { throw new IllegalArgumentException("报修请求 ID 必须为 UUID"); }
+        if (request.repairType() == null || request.content() == null || request.reporter() == null || request.phone() == null) throw new IllegalArgumentException("报修信息不完整");
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        try {
+            byte[] normalized = json.writeValueAsBytes(List.of(request.repairType().trim(),request.content().trim(),request.reporter().trim(),request.phone().trim()));
+            String hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(normalized));
+            var previous = parkQueryMapper.repairSubmission("settlement",user.id(), requestId);
+            if (previous != null) {
+                if (!hash.equals(previous.requestHash())) throw new com.medicalvalley.server.common.ResourceConflictException("同一报修请求 ID 不能用于不同内容，请确认后创建新请求");
+                // 返回首次响应快照，不查询当前工单，不扩大撤权后的业务数据可见范围。
+                return json.readValue(previous.responseJson(), SettlementRepairItem.class);
+            }
+            String submitTime = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+            RepairItem result = repairService.createRepair(new RepairUpsertRequest(user.enterpriseName(),verifiedEnterpriseId(user),
+                request.repairType(),request.content(),request.reporter(),request.phone(),submitTime,"pending",null,0));
+            parkQueryMapper.setRepairOwner(result.id(), user.id());
+            var response = new SettlementRepairItem(result.id(),result.repairNo(),result.type(),result.content(),result.reporter(),
+                result.phone(),result.submitTime(),result.status(),result.handler(),result.progress());
+            parkQueryMapper.saveRepairSubmission("settlement",user.id(),requestId,hash,json.writeValueAsString(response));
+            return response;
+        } catch (com.fasterxml.jackson.core.JsonProcessingException | java.security.NoSuchAlgorithmException error) {
+            throw new IllegalStateException("报修提交凭证处理失败", error);
+        }
     }
 
     /**
      * 查看入驻企业的报修记录列表（分页）
-     * 优先按 enterprise_id 过滤，未关联用户/老数据回退 enterprise_name 匹配
+     * 仅核验后的企业 ID 与本人提交记录可见，禁止按名称兜底
      *
      * @param token 登录凭证
      * @param page 页码
@@ -303,12 +332,13 @@ public class SettlementService {
      * @throws IllegalArgumentException 未登录时抛出
      */
     public PageResponse<SettlementRepairItem> listRepairs(String token, int page, int pageSize) {
+        PageBounds.check(page, pageSize);
         EnterpriseUserItem user = requireEnterpriseUser(token);
         int offset = (page - 1) * pageSize;
         List<SettlementRepairItem> records = parkQueryMapper.listSettlementRepairs(
-            user.enterpriseId(), user.enterpriseName(), offset, pageSize
+            verifiedEnterpriseId(user), user.id(), offset, pageSize
         );
-        long total = parkQueryMapper.countSettlementRepairs(user.enterpriseId(), user.enterpriseName());
+        long total = parkQueryMapper.countSettlementRepairs(verifiedEnterpriseId(user), user.id());
         return PageResponse.of(records, total, page, pageSize);
     }
 
@@ -330,7 +360,7 @@ public class SettlementService {
         String submitTime = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
         FeedbackUpsertRequest feedbackRequest = new FeedbackUpsertRequest(
             user.enterpriseName(),
-            user.enterpriseId(),
+            verifiedEnterpriseId(user),
             request.feedbackType(),
             request.content(),
             submitTime,
@@ -339,6 +369,7 @@ public class SettlementService {
         );
 
         FeedbackItem result = feedbackService.createFeedback(feedbackRequest);
+        parkQueryMapper.setFeedbackOwner(result.id(), user.id());
         return new SettlementFeedbackItem(
             result.id(),
             result.type(),
@@ -351,7 +382,7 @@ public class SettlementService {
 
     /**
      * 查看入驻企业的意见反馈列表（分页）
-     * 优先按 enterprise_id 过滤，未关联用户/老数据回退 user_name（企业名称）匹配
+     * 仅核验后的企业 ID 与本人提交记录可见，禁止按名称兜底
      *
      * @param token 登录凭证
      * @param page 页码
@@ -360,12 +391,13 @@ public class SettlementService {
      * @throws IllegalArgumentException 未登录时抛出
      */
     public PageResponse<SettlementFeedbackItem> listFeedbacks(String token, int page, int pageSize) {
+        PageBounds.check(page, pageSize);
         EnterpriseUserItem user = requireEnterpriseUser(token);
         int offset = (page - 1) * pageSize;
         List<SettlementFeedbackItem> records = parkQueryMapper.listSettlementFeedbacks(
-            user.enterpriseId(), user.enterpriseName(), offset, pageSize
+            verifiedEnterpriseId(user), user.id(), offset, pageSize
         );
-        long total = parkQueryMapper.countSettlementFeedbacks(user.enterpriseId(), user.enterpriseName());
+        long total = parkQueryMapper.countSettlementFeedbacks(verifiedEnterpriseId(user), user.id());
         return PageResponse.of(records, total, page, pageSize);
     }
 
@@ -402,6 +434,7 @@ public class SettlementService {
 
     /**
      * 修改当前企业用户的登录密码
+     * 改密成功后踢掉该账号的其他会话，仅保留当前 token
      *
      * @param token 登录凭证
      * @param request 修改密码请求，包含原密码和新密码
@@ -415,6 +448,7 @@ public class SettlementService {
             throw new IllegalArgumentException("原密码错误");
         }
         parkQueryMapper.updateEnterpriseUserPassword(enterpriseUser.id(), passwordHasher.hash(request.newPassword()));
+        sessionService.removeOtherSettlementSessions(enterpriseUser.id(), token);
     }
 
     /**
@@ -425,7 +459,7 @@ public class SettlementService {
             throw new IllegalArgumentException("用户不存在");
         }
         return new SettlementProfileItem(
-            user.account(), user.enterpriseName(), user.contactName(), user.phone(), user.status(), user.lastLogin()
+            user.account(), user.enterpriseName(), user.contactName(), user.phone(), user.status(), user.lastLogin(), user.enterpriseVerified()
         );
     }
 
@@ -445,16 +479,27 @@ public class SettlementService {
         if (currentUser == null) {
             throw new IllegalArgumentException("请先登录");
         }
+        PageBounds.check(page, pageSize);
         int offset = (page - 1) * pageSize;
         List<SettlementNoticeItem> records = parkQueryMapper.listSettlementNotices(offset, pageSize);
         long total = parkQueryMapper.countSettlementNotices();
         return PageResponse.of(records, total, page, pageSize);
     }
 
-    /**
-     * 解析当前登录企业用户的完整信息（含 enterprise_id）。
-     * 每次请求实时查询数据库，企业建档/改名后无需重新登录即可生效。
-     */
+    @Transactional
+    public java.util.Map<String, Long> statusCounts(String token, String resource) {
+        if (!java.util.Set.of("apply", "contract", "repair", "feedback").contains(resource)) throw new IllegalArgumentException("不支持的企业统计资源");
+        EnterpriseUserItem user = requireEnterpriseUser(token);
+        return parkQueryMapper.settlementStatusCounts(resource, verifiedEnterpriseId(user), user.id()).stream()
+            .collect(java.util.stream.Collectors.toMap(com.medicalvalley.server.mapper.ListSummaryMapper.Bucket::name,
+                com.medicalvalley.server.mapper.ListSummaryMapper.Bucket::count));
+    }
+
+    /** 只有经过管理员核验的关联可用于业务数据访问。 */
+    private Long verifiedEnterpriseId(EnterpriseUserItem user) {
+        return user.enterpriseVerified() ? user.enterpriseId() : null;
+    }
+
     private EnterpriseUserItem requireEnterpriseUser(String token) {
         SettlementAuthUser currentUser = getCurrentUser(token);
         EnterpriseUserItem user = parkQueryMapper.getEnterpriseUserById(currentUser.enterpriseUserId());

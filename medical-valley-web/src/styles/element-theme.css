@@ -24,3 +24,24 @@ html.dark {
   --el-color-primary-light-9: #1e4796;
   --el-color-primary-dark-2: #8ab8fa;
 }
+
+/* el-table 与控制台手写 data-table 风格对齐：引用的主题变量由布局按亮/暗主题切换，此处无需区分主题 */
+.el-table {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: var(--bg-secondary, #f1f5f9);
+  --el-table-text-color: var(--text-primary, #1e293b);
+  --el-table-header-text-color: var(--text-secondary, #64748b);
+  --el-table-border-color: var(--border, rgba(226, 232, 240, 0.7));
+  --el-table-row-hover-bg-color: var(--accent-soft, rgba(59, 130, 246, 0.08));
+  --el-table-current-row-bg-color: var(--accent-soft, rgba(59, 130, 246, 0.08));
+}
+
+/* el-pagination 与控制台手写分页风格对齐 */
+.el-pagination {
+  --el-pagination-text-color: var(--text-secondary, #64748b);
+  --el-pagination-button-color: var(--text-secondary, #64748b);
+  --el-pagination-button-bg-color: var(--bg-secondary, #f1f5f9);
+  --el-pagination-button-disabled-bg-color: transparent;
+  --el-pagination-hover-color: var(--accent, #3b82f6);
+}

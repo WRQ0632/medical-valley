@@ -30,7 +30,7 @@ public class DbSessionService implements SessionService {
 
     @Override
     public void saveAdminSession(String token, AuthUser user) {
-        saveSession(token, USER_TYPE_PARK, null, user);
+        saveSession(token, USER_TYPE_PARK, user.userId(), user);
     }
 
     @Override
@@ -41,6 +41,11 @@ public class DbSessionService implements SessionService {
     @Override
     public void removeAdminSession(String token) {
         sessionMapper.deleteSession(token, USER_TYPE_PARK);
+    }
+
+    @Override
+    public void removeOtherAdminSessions(long userId, String keepToken) {
+        sessionMapper.deleteUserSessions(userId, USER_TYPE_PARK, keepToken);
     }
 
     @Override
@@ -56,6 +61,11 @@ public class DbSessionService implements SessionService {
     @Override
     public void removeSettlementSession(String token) {
         sessionMapper.deleteSession(token, USER_TYPE_SETTLEMENT);
+    }
+
+    @Override
+    public void removeOtherSettlementSessions(long userId, String keepToken) {
+        sessionMapper.deleteUserSessions(userId, USER_TYPE_SETTLEMENT, keepToken);
     }
 
     private void saveSession(String token, String userType, Long userId, Object user) {

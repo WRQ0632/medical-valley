@@ -2,7 +2,43 @@
 
 以下为代码分析中发现的现存问题、不一致与待改进点，供后续维护参考。
 
+## 当前未完成与优化边界
+
+| 项目 | 当前事实 | 后续工作 |
+|---|---|---|
+| 真实模型与 RAG 质量 | 模型接入代码已实现，按项目安排暂缓真实联调；mock 不检索 | 使用目标模型验证检索命中、拒答、工具调用和费用 |
+| 交付环境验收 | 临时库回归、部分 HTTP/UI 检查通过；备份恢复演练与单实例负载实测（非正式基准）已在独立临时实例完成（见 [部署与配置](07-deployment-and-configuration.md)） | 目标数据库兼容性、实际业务流程、正式环境备份恢复复核与持续负载验收 |
+| 多实例 AI 保护 | 单进程限流与并发控制已实现；重启清零 | 多副本部署前补共享限流与索引协调 |
+| 知识规模 | 内存索引、全量重建；检索前检查摘要并读取语料 | 用真实规模测量，优化摘要查询、增量索引或采用向量数据库 |
+| 文档能力 | PDF/DOCX/MD/TXT；无 OCR，不支持部门/企业私有知识域 | 按实际客户需求补扫描件解析与更细权限 |
+| 模型中断与预算 | SSE 截止会关连接，真实调用持有名额到结束；不统计费用配额 | 如有需求，补供应商取消机制、Token 预算及监控 |
+| AI Agent 后续业务 | 智能客服与报修草稿确认已实现；管理端自然语言查数的只读统计工具底座已完成（2026-10-12，见 [AI 规划](09-ai-agent-plan.md) 步骤 3） | 真实模型工具选择准确率与回答质量待联调验证；招商辅助、工单闭环仍待实施 |
+
+2026-10-12 阶段完整后端构建为 71 项测试通过（0 失败、0 跳过，2026-10-12，独立临时库 `medical_valley_isolation_test@127.0.0.1:13316`，用后已销毁，未调用真实模型）；前端 vue-tsc 构建与 oxlint/eslint 通过。本轮修复明细见下文各分类「已修复（2026-10-12）」条目。此前阶段性验收记录保留在专题文档。本清单不能视为已经完成商业交付认证。以下保留早期修复记录。
+
+## 已知边界与有意保留行为（2026-10-12 复核记录）
+
+以下行为经复核确认存在，暂不改动，供维护参考：
+
+- **撤销核验后的可见性不对称**：撤销核验后，申请仍按 owner 分支对提交账号可见（申请 owner 分支无 `enterprise_id IS NULL` 限制），报修/反馈则不再对未核验账号可见。方向安全（不扩大数据暴露），语义有意保留——申请是核验来源单据。
+- **`PasswordHasher` 明文兼容分支为非常数时间比较**：仅在存量库升级期存在（未哈希的旧密码登录时触发）；新装库种子密码已预哈希，不触发该分支。
+- **`/api/settlement/auth/me` 未登录返回 400 而非 401**：该路径被拦截器放行，服务层按参数错误处理；不泄露数据，暂未调整。
+- **管理端 `updateAdmin` 改密后全量踢会话**：包含操作人自己（改自己的密码后需重新登录）；该接口拿不到当前 token，无法像企业端改密一样保留当前会话。
+- **同标题不同可见范围的知识文档可并存发布**：设计如此，用于按受众分版本；仅同标题且同可见范围的新发布会停用旧版。
+
 ## 后端
+
+### 安全与数据一致性
+
+- ~~企业注册接口无 Bean Validation，并发注册唯一键冲突返回 500。~~ **已修复（2026-10-12）**：`SettlementRegisterRequest` 增加校验（account 4~64 位字母/数字/下划线、密码最少 6 位、名称/联系人/电话长度限制）；并发注册唯一键冲突返回「账号已存在」而非 500；`GlobalExceptionHandler` 新增 `DuplicateKeyException` → 409「数据已存在，请勿重复提交」。新增 `SettlementRegisterRequestTest`（4 例）。
+- ~~列表分页参数无边界校验，可传入任意 page/pageSize。~~ **已修复（2026-10-12）**：新增 `common/PageBounds` 统一分页边界（page 1~100000、pageSize 1~500，越界 400），接入企业端 5 个列表与管理端 9 个服务；`EnterpriseVerificationService.bounds` 委托该方法。
+- ~~删除入驻申请不联动其核验授权，删除后账号仍保留核验标记。~~ **已修复（2026-10-12）**：`deleteApply` 删除前先锁账号再锁申请，若该申请是账号当前核验来源则同事务撤销核验并写审计，再删除；`SettlementIsolationTest` 新增回归。
+- ~~删除或禁用企业不影响其名下已核验账号，账号仍可访问已删除/停用企业的数据。~~ **已修复（2026-10-12）**：企业删除或置非 active 时同事务批量撤销该企业全部已核验账号（`EnterpriseVerificationService.revokeAllForEnterprise`，审计 source="enterprise"，保留企业 ID 快照）；`EnterpriseVerificationTest` 新增 2 条回归。
+- ~~修改密码后旧会话继续有效。~~ **已修复（2026-10-12）**：`SessionMapper` 新增 `deleteUserSessions(userId, userType, keepToken)`；企业端 `changePassword` 保留当前 token 踢其余会话；管理端 `updateAdmin` 改密后全量下线该管理员会话（接口拿不到当前 token）。新增 `PasswordChangeSessionTest`（4 例，Mockito）。
+- ~~`AiConfigController` 六个写操作挂在 `admin:view` 权限下，只读权限账号可改模型配置。~~ **已修复（2026-10-12）**：改为 `admin:create/update/delete`（enable/disable/test 用 `admin:update`）。
+- ~~`AiChatService.doChat` 两处 catch 仅捕获 Exception，Error 逃逸时准入名额不回收。~~ **已修复（2026-10-12）**：catch 放宽到 Throwable，`lease.close/complete` 后精确重抛。
+- **后台工作永不结束时的处置（2026-10-13 修复）**：原硬超时依赖连接状态，软超时关闭连接后跳过回调；原测试使用硬超时小于软超时的无效配置。现已独立跟踪后台完成状态，长时间工作在连接关闭后仍告警，实际结束后幂等回收。由于没有可确认取消接口，不强制释放仍运行的工作名额，永不回调仍需排障；见 [流量控制](13-ai-traffic-control.md)。
+- ~~`KnowledgeService` 构建中被并发失效打断会误报索引失败；mock/AI 关闭时索引状态含义不清。~~ **已修复（2026-10-12）**：打断（`IllegalStateException` 且代际已变）保持 pending，不再误报 failed；mock 或 AI 关闭时索引状态显式为 disabled（提示分别为「演示模式（mock）不建立索引…」与「AI 功能未启用，不建立索引」）。`KnowledgeServiceTest` 新增 2 例，详见 [知识库](10-knowledge-base.md)。
 
 ### 遗留 / 冗余代码
 
@@ -20,7 +56,7 @@
 - ~~**无定时任务**：合同「即将到期」（`expiring`）与工单「超时」（`timeout`）均靠状态字段手工维护，无自动流转。~~ **已修复（2026-08-14）**：启动类加 `@EnableScheduling`，新增 `job/StatusScheduler` + `mapper/StatusJobMapper` + `config/AppJobsProperties`（`app.jobs` 前缀）；合同每天 01:17 流转（过期置 `expired`、30 天内到期置 `expiring`，阈值 `app.jobs.contract-expiring-days`），工单每小时第 23 分钟流转（超 48 小时未完成置 `timeout`，阈值 `app.jobs.repair-timeout-hours`），启动后经 `ApplicationRunner` 立即执行一遍收敛存量数据；管理端手工改状态能力保留。
 - ~~**ID 生成**：全部 `SELECT MAX(id)+1` 应用层取号，高并发下有主键冲突风险。~~ **已修复（2026-08-11）**：改为 `mv_id_generator` 发号器表取号（行锁 + `LAST_INSERT_ID`），并发安全；存量库执行 `sql/migration_id_generator.sql` 迁移。
 - ~~**「伪分页」**：除企业列表外，所有列表接口全量返回后包分页壳，数据量大时有性能隐患。~~ **已修复（2026-08-14）**：管理端 spaces/applies/contracts/parkings/repairs/notices/feedbacks/admins 与企业端 5 个 list 全部改为服务端真分页（`LIMIT/OFFSET` + 独立 `COUNT`，筛选条件下推 `WHERE`），`PageResponse` 结构不变；各列表新增可选 `page`/`pageSize` 参数（默认 1/500，企业列表保持 1/10），对齐前端无分页 UI、全量展示的现状；企业页行业/规模分布、管理员页角色/部门分布两处「前端聚合当前页数据」的图表改由新增统计接口供数（`GET /api/enterprises/stats/distribution`、`GET /api/admins/stats/distribution`）。
-- ~~**弱关联**：企业端数据隔离依赖 `enterprise_name` 字符串匹配，企业改名会导致数据断联。~~ **已修复（2026-08-14）**：`mv_enterprise_user` / `mv_apply_record` / `mv_repair_order` / `mv_feedback` 增加 `enterprise_id` 列（索引，非外键），存量数据按企业名回填（存量库执行 `sql/migration_enterprise_isolation.sql`）；审批通过时自动创建 `mv_enterprise` 档案并回写申请单与企业用户的 `enterprise_id`，企业端提交报修/反馈时写入 `enterprise_id`；企业端各列表以 `enterprise_id` 过滤为主、企业名匹配兜底，企业改名后数据不断联。**已知边界**：回填时企业名匹配不上 `mv_enterprise` 的历史数据（如种子用户 test1 的「康泰医疗器械有限公司」报修/反馈）`enterprise_id` 保持 NULL，仅靠名称兜底匹配可见——此类数据在企业改名后仍按旧名匹配，若企业用户表中的 `enterprise_name` 与数据行上的名称同时被改则断联；另管理端改企业名不会同步 `mv_enterprise_user.enterprise_name`（展示名以企业用户表为准）。
+- **企业归属与历史记录**：2026-10-12 已移除企业名称兜底，增加账号核验、提交账号归属与审计。历史账号默认未核验、历史提交者不自动回填，需人工依据恢复授权；见 [企业隔离](11-enterprise-isolation.md) 和 [核验管理](12-enterprise-verification.md)。
 - ~~权限模型中 `apply:approve`、`repair:process`、`feedback:reply` 已定义但未挂到任何后端端点。~~ **已修复（2026-08-14）**：`repair:process` / `feedback:reply` 以逗号组合方式挂到 `PUT /api/repairs/{id}` / `PUT /api/feedbacks/{id}`（顺带修复物业角色处理工单/回复反馈被 403 的真实 bug——该角色有 `repair:process`/`feedback:reply` 但无 `*:update`）；`apply:approve` 与前端冗余的 `apply:reject` 已删除（角色集合与 `apply:update`/`apply:delete` 完全相同），前端按钮判断同步改为 `apply:update`/`apply:delete`，并在 `usePermission` 配置中补上了缺失的这两个键（此前配置无此键会导致按钮恒隐藏）。
 
 ## 前端
@@ -47,11 +83,18 @@
 ### 其他
 
 - ~~企业端接口未走统一请求封装的 token 注入与 401 处理：`http.ts` 的 401 跳转写死 `/park/login`，企业端 token 失效后会被错误地导向管理端登录页。~~ **已修复（2026-08-11）**：`http.ts` 的 401 处理改为按当前路径前缀区分所属系统——企业端清除 `settlement-*` 会话并跳 `/settlement/login`，管理端清除 `park-*` 会话并跳 `/park/login`；同时 `http.ts` 新增 `tokenKey` 请求选项，`services/settlement.ts` 已全部改为通过该选项注入企业端 token，不再手动拼 `Authorization` 头。
+- ~~`ChatWidget.vue`：SSE error 事件在已有部分内容时 pop 气泡，已生成内容丢失。~~ **已修复（2026-10-12）**：已有部分内容时不再 pop 气泡，保留内容并追加 system 错误消息。
+- ~~`services/knowledge.ts` 的 `IndexStatus.state` 联合类型缺少 `'disabled'`。~~ **已修复（2026-10-12）**：已补齐，与后端 mock/AI 关闭时的索引停用状态一致。
 - 企业端登录态未纳入 Pinia，散落在 `settlement-*` localStorage 键中直接操作，与管理端风格不统一。
 
 ## 文档与配置
 
+- ~~`sql/mysql_bootstrap.sql` 种子管理员密码与列默认值为明文 `'123456'`。~~ **已修复（2026-10-12）**：改为预计算 PBKDF2 哈希（`pbkdf2$120000$...`，由项目 `PasswordHasher` 生成并验证 `matches`/`needsUpgrade` 行为正确）；`PasswordHasher` 的明文兼容分支保留，仅用于存量库升级。
 - ~~根目录 `README.md` 称使用「JWT Token 认证」，实际为 UUID 随机 Token + 内存会话，无 JWT 依赖。~~ **已修复（2026-08-11）**：README 技术栈描述已改为「Token 会话认证（UUID 随机 Token + 服务端会话，PBKDF2 密码加密）」。
 - ~~`README.md` 中的初始化脚本路径 `scripts/init.sql` 已过时，实际位于 `sql/` 目录。~~ **已修复（2026-08-11）**：README 启动步骤已改为 `sql/` 目录下四个脚本的完整初始化命令。
 - ~~`application-mysql.example.yml` 配置了 `mapper-locations: classpath:/mapper/**/*.xml`，但项目无 XML Mapper 目录，该配置不生效。~~ **已修复（2026-08-14）**：示例文件删除 `mapper-locations`（及未被使用的 `type-aliases-package`），改为与 `application.yml` 一致的 `mybatis.configuration.map-underscore-to-camel-case: true`；项目 SQL 全部走注解，无 XML Mapper。
 - ~~前端 `npm run lint` 存在 9 个历史错误（未使用变量、`any` 类型）。~~ **已修复（2026-08-11）**：已全部清理，lint 与 `vue-tsc` 类型检查均通过。
+
+## 分页与统计修复（2026-10-13）
+
+此前部分页面仅读取前 500 条并在前端筛选或计算统计，已修复管理端 8 个业务页面、企业端 5 个列表与工作台。全量统计与当前页数据分别读取；远程搜索、过期响应、末页删除与统计失败状态同步处理。完整后端 80 项、前端 6 项回归通过；范围和口径见 [分页与统计](14-server-pagination.md)。目标园区浏览器业务验收、就绪检查与完整交付部署包仍待完成。

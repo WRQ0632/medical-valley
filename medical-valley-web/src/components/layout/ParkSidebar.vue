@@ -64,8 +64,10 @@ const menuGroups = computed(() => {
     {
       title: '系统管理',
       items: [
+        { label: '企业账号核验', path: '/park/enterprise-accounts', icon: User, roles: ['super', 'park', 'property'] as RoleCode[] },
         { label: '管理员管理', path: '/park/admin', icon: User, roles: ['super'] as RoleCode[] },
         { label: 'AI 设置', path: '/park/ai-setting', icon: MagicStick, roles: ['super'] as RoleCode[] },
+        { label: '知识库管理', path: '/park/knowledge', icon: Files, roles: ['super'] as RoleCode[] },
       ],
     },
   ]

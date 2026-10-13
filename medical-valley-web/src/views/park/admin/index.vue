@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import VChart from 'vue-echarts'
@@ -26,7 +29,6 @@ const { hasPermission } = usePermission()
 const searchQuery = ref('')
 const roleFilter = ref<string>('all')
 const deptFilter = ref<string>('all')
-const admins = ref<AdminItem[]>([])
 // 分布统计数据（全量聚合，供图表使用，不受列表分页影响）
 const distribution = ref<AdminDistribution>({ roles: [], departments: [] })
 const dialogVisible = ref(false)
@@ -57,14 +59,16 @@ const deptOptions = [
   { label: '财务部', value: '财务部' },
 ]
 
-const stats = computed(() => {
-  const today = new Date().toISOString().slice(0, 10)
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('admin')
+const { records: admins, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<AdminItem>(getAdminList, () => ({ keyword: searchQuery.value, role: roleFilter.value, department: deptFilter.value }), 20)
 
+const stats = computed(() => {
   return [
-    { label: '管理员总数', value: admins.value.length, gradient: 'blue' },
-    { label: '超级管理员', value: admins.value.filter((item) => item.role === 'super').length, gradient: 'purple' },
-    { label: '普通管理员', value: admins.value.filter((item) => item.role !== 'super').length, gradient: 'cyan' },
-    { label: '今日登录', value: admins.value.filter((item) => item.lastLogin.startsWith(today)).length, gradient: 'orange' },
+    { label: '管理员总数', value: summary.value.total, gradient: 'blue' },
+    { label: '超级管理员', value: (summary.value.byType['super'] ?? 0), gradient: 'purple' },
+    { label: '普通管理员', value: summary.value.total - (summary.value.byType.super ?? 0), gradient: 'cyan' },
+    { label: '今日登录', value: summary.value.todayLoginCount, gradient: 'orange' },
   ]
 })
 
@@ -75,17 +79,7 @@ const BRAND_COLORS = {
   orange: '#f97316',
 }
 
-const filteredAdmins = computed(() => {
-  return admins.value.filter((a) => {
-    const matchesSearch =
-      a.name.includes(searchQuery.value) ||
-      a.account.includes(searchQuery.value) ||
-      a.phone.includes(searchQuery.value)
-    const matchesRole = roleFilter.value === 'all' || a.role === roleFilter.value
-    const matchesDept = deptFilter.value === 'all' || a.department === deptFilter.value
-    return matchesSearch && matchesRole && matchesDept
-  })
-})
+const filteredAdmins = computed(() => admins.value)
 
 const getRoleLabel = (role: AdminItem['role']) => {
   const map = {
@@ -104,15 +98,7 @@ const getStatusLabel = (status: AdminItem['status']) => {
   return map[status]
 }
 
-const loadAdmins = async () => {
-  try {
-    const data = await getAdminList()
-    admins.value = data.records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载管理员数据失败', type: 'error', plain: true })
-  }
-}
+const loadAdmins = async () => { await Promise.all([reload(), loadSummary()]) }
 
 const resetForm = () => {
   adminForm.value = {
@@ -361,7 +347,8 @@ onMounted(() => {
     </header>
 
     <!-- 统计卡片 -->
-    <section class="stats-row">
+    <p style="color: var(--text-secondary); font-size: 12px">以下统计为全部记录，不随列表筛选或翻页变化</p>
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <div
         v-for="stat in stats"
         :key="stat.label"
@@ -377,10 +364,10 @@ onMounted(() => {
     <section class="main-content">
       <!-- 左侧图表区域 -->
       <div class="charts-area">
-        <ChartCard title="角色分布" subtitle="各类管理员占比" class="chart-item">
+        <ChartCard v-if="!summaryLoading && !summaryError" title="角色分布" subtitle="各类管理员占比" class="chart-item">
           <v-chart :option="rolePieOption" autoresize style="height: 100%" />
         </ChartCard>
-        <ChartCard title="部门人员分布" subtitle="各 department 管理员数量" class="chart-item">
+        <ChartCard v-if="!summaryLoading && !summaryError" title="部门人员分布" subtitle="各部门管理员数量" class="chart-item">
           <v-chart :option="deptBarOption" autoresize style="height: 100%" />
         </ChartCard>
       </div>
@@ -518,6 +505,12 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitAdmin">保存</el-button>
       </template>
     </el-dialog>
+    <el-alert v-if="summaryError" :title="'全量统计不可用：' + summaryError" type="error" :closable="false" show-icon />
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
+    <div v-loading="loading" style="min-height: 36px; margin-top: 16px">
+      <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+        :disabled="loading" layout="total, prev, pager, next, jumper" />
+    </div>
   </div>
 </template>
 

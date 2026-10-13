@@ -4,10 +4,16 @@
 
 ## 项目简介
 
-医疗智谷产业园综合管理平台是一套完整的园区数字化管理解决方案，包含两个核心系统：
+医疗智谷产业园综合管理平台是面向园区数字化管理的应用项目，包含两个核心系统：
 
 - **企业入驻服务平台** — 面向入驻企业，提供在线申请、进度查询、合同查看、报修服务等功能
 - **园区运营管理平台** — 面向园区管理人员，提供企业、合同、场地、停车、报修、公告等综合管理能力
+
+## 当前状态（2026-10-12）
+
+已实现双端 AI 流式聊天、模型配置、报修草稿确认、知识文档上传与发布、检索参考资料预览、企业身份核验与审计，以及聊天限流和并发控制。真实模型联调按当前项目安排暂缓，mock 不执行真实 RAG，不能据此认定模型回答质量已达标。
+
+2026-10-12 阶段完整后端构建与 71 项测试通过（0 失败、0 跳过，2026-10-12，独立临时库，用后已销毁）；前端 vue-tsc 构建与 oxlint/eslint 通过；限流另经 HTTP 层验证并完成单实例负载实测（非正式基准）；AI 工具异常文案统一与 `/api/health` 聚合健康检查已完善。测试使用独立临时数据库与本地模拟模型，没有调用付费模型或修改现有业务库。各阶段验证记录见 [知识库](docs/10-knowledge-base.md)、[企业隔离](docs/11-enterprise-isolation.md)、[核验审计](docs/12-enterprise-verification.md)、[聊天流量控制](docs/13-ai-traffic-control.md)。实现与测试通过不等同于正式交付验收；当前待办见 [已知问题](docs/08-known-issues.md)。
 
 ## 技术栈
 
@@ -84,7 +90,7 @@ medical-valley/
 ### 环境要求
 
 - JDK 21+
-- Node.js 18+
+- Node.js 20.19+（20.x）或 22.12+
 - MySQL 8.0+
 
 ### 后端启动
@@ -92,7 +98,8 @@ medical-valley/
 ```bash
 cd medical-valley-server
 
-# 一键初始化数据库（建库 + 建表 + 种子数据 + 字典，默认 127.0.0.1:3306 root，交互输入密码）
+# 仅全新安装：bootstrap 会删除重建业务表，存量升级见部署文档
+# 默认 127.0.0.1:3306 root，交互输入密码
 ./sql/init.sh
 # 或用环境变量指定连接信息：
 # DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=root DB_PASSWORD=123456 DB_NAME=medical_valley ./sql/init.sh
@@ -131,9 +138,23 @@ npm run build
 | 园区管理平台 | admin006 | 123456 |
 | 企业入驻平台 | 注册后使用 | — |
 
-> 种子数据内置 admin001~admin018（密码均 123456，角色轮转），其中 admin006 / admin012 / admin018 为 super 角色。
+> 种子数据内置 admin001~admin018（初始密码均 123456，数据库中已以 PBKDF2 预哈希存储，角色轮转），其中 admin006 / admin012 / admin018 为 super 角色。**首次部署后应立即修改默认密码。**
 
 ## 配置说明
+
+### AI 知识库管理
+
+超级管理员进入「系统管理 → 知识库管理」，上传 PDF、DOCX、Markdown 或 TXT 文件，核对解析内容后发布。支持企业可见/仅管理端范围、版本、停用、原文件下载以及聊天中的检索参考资料预览。
+
+存量数据库先执行 `medical-valley-server/sql/migration_knowledge.sql`；全新安装已包含新表。升级后管理端旧登录会话需要重新登录。真实 RAG 需要在 AI 设置中启用对话模型及向量模型，mock 模式不执行真实检索。详细说明见 [知识库使用与验收](docs/10-knowledge-base.md)。
+
+### 企业核验与 AI 流量控制
+
+管理端「企业账号核验」支持核验、撤销和审计查询；super / park 可操作，property 只读。注册账号不按企业名称自动获授权；历史账号需人工核验，见 [核验管理](docs/12-enterprise-verification.md)。
+
+聊天默认每账号 60 秒最多接受 10 次请求、同时 1 个请求，整个后端进程同时最多 8 个请求；两端共享全局并发。超限返回 HTTP 429 与 `Retry-After`，不排队。真实模型断开客户端后保留名额直到模型结束。配置与多实例限制见 [流量控制](docs/13-ai-traffic-control.md)。
+
+存量库升级应先核对已执行迁移，再依次补齐 `migration_knowledge.sql`、`migration_settlement_ownership.sql`、`migration_enterprise_verification.sql`，完成后部署新版并让旧管理端会话重新登录。详细步骤见 [部署与配置](docs/07-deployment-and-configuration.md)；不要用新装 bootstrap 覆盖存量库。限流本身无需数据库迁移。
 
 ### 数据库配置
 
@@ -148,7 +169,7 @@ spring:
 ```
 
 ```bash
-DB_URL=jdbc:mysql://host:3306/medical_valley?... DB_USERNAME=app DB_PASSWORD=secret ./mvnw spring-boot:run
+DB_URL='jdbc:mysql://host:3306/medical_valley?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai' DB_USERNAME=app DB_PASSWORD=secret ./mvnw spring-boot:run
 ```
 
 ### CORS 配置
@@ -187,3 +208,7 @@ app:
 ## 联系方式
 
 如有部署问题，邮箱ryanwg06@gmail.com
+
+## 最新分页与统计修复（2026-10-13）
+
+管理端 8 个业务页面与企业端 5 个记录页面改用服务端分页，统计从全量聚合获取，不再受默认前 500 条限制。企业统计复用已核验企业与本人记录隔离；详情见 [分页与统计](docs/14-server-pagination.md)。完整后端 80 项与前端 6 项回归通过，无失败或跳过；此前 71 项为历史阶段记录。真实模型 API 联调仍暂缓。

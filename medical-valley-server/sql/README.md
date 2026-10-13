@@ -4,9 +4,11 @@
 
 ## 文件
 
-- `mysql_bootstrap.sql` — 全新安装唯一脚本：15 张表结构（含 `mv_dict` 字典、`mv_enterprise_user` 企业端用户、`mv_id_generator` 发号器、`mv_session` 会话）+ 15 类字典数据 + 种子数据。原 `dict_data.sql` / `optimization_v2.sql` / `settlement_enterprise_user.sql` 已并入本脚本并删除（2026-08-14，git 历史可溯）。种子数据的日期字段（合同签订/到期日、报修与反馈提交时间、公告发布时间、入驻/申请日期等）均基于执行当天的 `CURDATE()`/`NOW()` 相对生成：合同按已过期/30 天内临期/远期三组分布，pending/processing 工单提交时间控制在 48h 内，公告散布近两个月且近一周有数条，保证仪表盘与状态流转定时任务演示效果。
+- `mysql_bootstrap.sql` — 全新安装唯一脚本：19 张表结构（含知识文档、知识片段、企业核验审计与报修提交凭证表）+ 15 类字典数据 + 种子数据。业务数据日期基于执行当天生成，便于仪表盘和状态流转演示。
 - `init.sh` — 一键初始化：检查 mysql 客户端、读取环境变量或交互输入连接信息、建库并执行 bootstrap、校验表数量与数据量。
 - `migration_*.sql` — 存量库升级脚本（新装库无需执行，内容已并入 bootstrap）。
+- `migration_knowledge.sql` — 知识库管理所需的两张新表。在已存在的目标库中执行，可重复执行，不删除业务数据。升级示例：`mysql -uroot -p medical_valley < migration_knowledge.sql`。
+- `migration_repair_workflow.sql` — 报修乐观锁与提交幂等：`mv_repair_order.revision` 列与 `mv_repair_submission` 凭证表。在已存在的目标库中执行，可重复执行，不删除业务数据。
 
 ## 适用环境
 
@@ -68,3 +70,26 @@ mysql -uroot -p medical_valley < mysql_bootstrap.sql
 - 建议反馈: `mv_feedback`
 - 数据字典: `mv_dict`
 - 企业端用户: `mv_enterprise_user`
+
+## 企业身份与记录归属升级
+
+存量库先执行 `migration_settlement_ownership.sql` 再部署新版服务。历史账号默认未核验，历史提交账号不自动回填；需要管理员按实际身份依据核实并恢复授权。详见 [升级与验收说明](../../docs/11-enterprise-isolation.md)。脚本可重复执行，须连接正确目标库。
+
+## 企业账号核验管理升级
+
+执行 `migration_enterprise_verification.sql` 后部署前后端。核验与撤销通过管理页面完成并留下审计，请勿直接修改核验标记。见 [核验管理说明](../../docs/12-enterprise-verification.md)。
+
+## 本轮存量升级顺序
+
+对已经完成早期迁移的数据库，在本目录依次执行：
+
+```bash
+mysql -u root -p medical_valley < migration_knowledge.sql
+mysql -u root -p medical_valley < migration_settlement_ownership.sql
+mysql -u root -p medical_valley < migration_enterprise_verification.sql
+mysql -u root -p medical_valley < migration_repair_workflow.sql
+```
+
+先备份并将示例库名替换为实际目标库。更早版本先核对缺失的历史迁移，部分历史脚本含固定库名及按名称回填逻辑，执行前检查；历史关联不等于已核验授权。新增脚本可重复执行，不自动补历史提交者。升级后旧管理端会话重新登录，历史企业账号通过核验页面恢复授权。
+
+聊天限流不新增表，不需要 SQL 迁移。知识文档、片段、核验审计及模型/聊天记录也是备份范围。新装、升级与测试数据库步骤见 [部署与配置](../../docs/07-deployment-and-configuration.md)。

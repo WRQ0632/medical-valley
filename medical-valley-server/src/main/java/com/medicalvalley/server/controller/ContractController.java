@@ -69,6 +69,14 @@ public class ContractController {
         return ApiResponse.success(contractService.getAmountTrend());
     }
 
+    @GetMapping("/expiring")
+    @RequirePermission("contract:view")
+    public ApiResponse<PageResponse<ContractItem>> expiring(@RequestParam(defaultValue = "3") int days,
+            @RequestParam(defaultValue = "10") int limit) {
+        if (days < 1 || days > 365) throw new IllegalArgumentException("天数必须在 1～365 之间");
+        return ApiResponse.success(contractService.listExpiringContracts(days, limit));
+    }
+
     /**
      * 获取合同详情
      * 根据合同ID查询合同的详细信息

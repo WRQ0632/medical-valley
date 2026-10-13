@@ -1,7 +1,12 @@
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS mv_knowledge_chunk;
+DROP TABLE IF EXISTS mv_knowledge_document;
+
 DROP TABLE IF EXISTS mv_dict;
+DROP TABLE IF EXISTS mv_repair_submission;
+DROP TABLE IF EXISTS mv_enterprise_verification_audit;
 DROP TABLE IF EXISTS mv_enterprise_user;
 DROP TABLE IF EXISTS mv_ai_chat_record;
 DROP TABLE IF EXISTS mv_model_config;
@@ -53,6 +58,8 @@ CREATE TABLE mv_space (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE mv_apply_record (
+    owner_user_id BIGINT NULL,
+    KEY idx_mv_apply_record_owner (owner_user_id),
     id BIGINT PRIMARY KEY,
     apply_no VARCHAR(32) NOT NULL,
     enterprise_name VARCHAR(128) NOT NULL,
@@ -115,6 +122,9 @@ CREATE TABLE mv_parking_space (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE mv_repair_order (
+    revision BIGINT NOT NULL DEFAULT 0,
+    owner_user_id BIGINT NULL,
+    KEY idx_mv_repair_order_owner (owner_user_id),
     id BIGINT PRIMARY KEY,
     repair_no VARCHAR(32) NOT NULL,
     repair_type VARCHAR(16) NOT NULL,
@@ -157,7 +167,7 @@ CREATE TABLE mv_notice (
 CREATE TABLE mv_admin_user (
     id BIGINT PRIMARY KEY,
     account VARCHAR(64) NOT NULL,
-    login_password VARCHAR(128) NOT NULL DEFAULT '123456',
+    login_password VARCHAR(128) NOT NULL DEFAULT 'pbkdf2$120000$4LjdJ52ZsKtGIg6Ir/Ho6w==$TkP8sTT5Fh4YPAkJGmKT0Ks1UwiImAkpU83Hu/7SpWY=',
     name VARCHAR(32) NOT NULL,
     role_code VARCHAR(16) NOT NULL,
     department VARCHAR(64) NOT NULL,
@@ -172,6 +182,8 @@ CREATE TABLE mv_admin_user (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE mv_feedback (
+    owner_user_id BIGINT NULL,
+    KEY idx_mv_feedback_owner (owner_user_id),
     id VARCHAR(32) PRIMARY KEY,
     user_name VARCHAR(32) NOT NULL,
     enterprise_id BIGINT NULL,
@@ -415,7 +427,7 @@ WITH RECURSIVE seq AS (
 SELECT
     n,
     CONCAT('admin', LPAD(n, 3, '0')),
-    '123456',
+    'pbkdf2$120000$4LjdJ52ZsKtGIg6Ir/Ho6w==$TkP8sTT5Fh4YPAkJGmKT0Ks1UwiImAkpU83Hu/7SpWY=',
     CONCAT(ELT((n MOD 12) + 1, '张', '李', '王', '刘', '陈', '赵', '周', '吴', '孙', '郑', '钱', '冯'), ELT(((n * 5) MOD 8) + 1, '明', '华', '芳', '强', '静', '伟', '敏', '涛')),
     ELT((n MOD 6) + 1, 'super', 'park', 'park', 'property', 'property', 'park'),
     ELT((n MOD 5) + 1, '园区运营中心', '物业管理处', '安保部', '财务部', '企业服务部'),
@@ -615,6 +627,8 @@ INSERT INTO mv_dict (type, code, label, sort_order) VALUES
 
 -- 企业入驻用户表：企业端登录账号，与入驻申请（apply_id）和企业（enterprise_id）关联
 CREATE TABLE mv_enterprise_user (
+    enterprise_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    verification_revision BIGINT NOT NULL DEFAULT 0,
     id BIGINT PRIMARY KEY,
     account VARCHAR(64) NOT NULL,
     login_password VARCHAR(128) NOT NULL,
@@ -634,3 +648,63 @@ CREATE TABLE mv_enterprise_user (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- 园区知识库（文档原件、版本元数据及解析片段）
+-- 在目标数据库执行；不删除或覆盖存量业务数据，可重复执行。
+CREATE TABLE IF NOT EXISTS mv_knowledge_document (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(128) NOT NULL,
+    category VARCHAR(64) NOT NULL,
+    version VARCHAR(32) NOT NULL,
+    visibility VARCHAR(16) NOT NULL DEFAULT 'public',
+    status VARCHAR(16) NOT NULL DEFAULT 'draft',
+    filename VARCHAR(255) NOT NULL,
+    file_size BIGINT NOT NULL,
+    original_file MEDIUMBLOB NOT NULL,
+    chunk_count INT NOT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    active_title VARCHAR(128) GENERATED ALWAYS AS (IF(status = 'published', title, NULL)) STORED,
+    UNIQUE KEY uk_knowledge_active_version (active_title, visibility),
+    KEY idx_knowledge_status_visibility (status, visibility)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS mv_knowledge_chunk (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    document_id BIGINT NOT NULL,
+    ordinal INT NOT NULL,
+    location VARCHAR(128) NOT NULL,
+    content TEXT NOT NULL,
+    UNIQUE KEY uk_knowledge_chunk_ordinal (document_id, ordinal),
+    CONSTRAINT fk_knowledge_chunk_document FOREIGN KEY (document_id)
+        REFERENCES mv_knowledge_document(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS mv_enterprise_verification_audit (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT,
+ user_id BIGINT NOT NULL,
+ account VARCHAR(64) NOT NULL,
+ actor_id BIGINT NOT NULL,
+ actor_name VARCHAR(32) NOT NULL,
+ source VARCHAR(16) NOT NULL,
+ apply_id BIGINT NULL,
+ action VARCHAR(16) NOT NULL,
+ before_enterprise_id BIGINT NULL,
+ after_enterprise_id BIGINT NULL,
+ before_verified BOOLEAN NOT NULL,
+ after_verified BOOLEAN NOT NULL,
+ evidence VARCHAR(1000) NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ KEY idx_verification_audit_user (user_id,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 不使用工单外键：工单删除后仍保留首次提交凭证，重试不得重新建单。
+CREATE TABLE IF NOT EXISTS mv_repair_submission (
+ user_type VARCHAR(16) NOT NULL,
+ user_id BIGINT NOT NULL,
+ request_id CHAR(36) NOT NULL,
+ request_hash CHAR(64) NOT NULL,
+ response_json JSON NOT NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ PRIMARY KEY(user_type,user_id,request_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

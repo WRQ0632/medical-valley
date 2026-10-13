@@ -23,7 +23,7 @@ public record ApplyUpsertRequest(
     @Pattern(regexp = "^1\\d{10}$", message = "联系电话格式不正确") String phone,
     @NotBlank(message = "申请日期不能为空") String applyDate,
     @NotBlank(message = "状态不能为空") String status,
-    String reason,
+    @jakarta.validation.constraints.Size(max = 255, message = "审批依据或原因不能超过 255 字") String reason,
     String industry,
     String scale,
     String address,

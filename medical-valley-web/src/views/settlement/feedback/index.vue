@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -10,10 +13,10 @@ import {
 } from '@element-plus/icons-vue'
 import { getSettlementFeedbackList, submitSettlementFeedback, type SettlementFeedbackItem } from '@/services/settlement'
 
-const feedbackRecords = ref<SettlementFeedbackItem[]>([])
+const { records: feedbackRecords, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<SettlementFeedbackItem>(getSettlementFeedbackList, () => ({}), 20)
 const dialogVisible = ref(false)
 const submitting = ref(false)
-const loading = ref(false)
 
 const feedbackForm = ref({
   feedbackType: '',
@@ -34,11 +37,13 @@ const typeOptions = [
   { label: '其他', value: 'other' },
 ]
 
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('feedback', 'settlement')
+
 const stats = computed(() => [
-  { label: '全部反馈', value: feedbackRecords.value.length, color: 'var(--accent)' },
-  { label: '待处理', value: feedbackRecords.value.filter(r => r.status === 'pending').length, color: 'var(--warning)' },
-  { label: '处理中', value: feedbackRecords.value.filter(r => r.status === 'processing').length, color: 'var(--accent)' },
-  { label: '已回复', value: feedbackRecords.value.filter(r => r.status === 'replied').length, color: 'var(--success)' },
+  { label: '全部反馈', value: summary.value.total, color: 'var(--accent)' },
+  { label: '待处理', value: (summary.value.byStatus['pending'] ?? 0), color: 'var(--warning)' },
+  { label: '处理中', value: (summary.value.byStatus['processing'] ?? 0), color: 'var(--accent)' },
+  { label: '已回复', value: (summary.value.byStatus['replied'] ?? 0), color: 'var(--success)' },
 ])
 
 const typeMap: Record<string, string> = {
@@ -48,17 +53,7 @@ const typeMap: Record<string, string> = {
   other: '其他',
 }
 
-const loadFeedbacks = async () => {
-  loading.value = true
-  try {
-    feedbackRecords.value = (await getSettlementFeedbackList()).records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载反馈数据失败', type: 'error', plain: true })
-  } finally {
-    loading.value = false
-  }
-}
+const loadFeedbacks = async () => { await Promise.all([reload(), loadSummary()]) }
 
 const openFeedbackDialog = () => {
   feedbackForm.value = {
@@ -110,7 +105,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <section class="stats-row">
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <div
         v-for="stat in stats"
         :key="stat.label"
@@ -186,6 +181,11 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitFeedback">提交反馈</el-button>
       </template>
     </el-dialog>
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" />
+    <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+      :disabled="loading" layout="total, prev, pager, next, jumper" />
+    <el-alert v-if="summaryError" :title="summaryError" type="error" :closable="false" />
+
   </div>
 </template>
 

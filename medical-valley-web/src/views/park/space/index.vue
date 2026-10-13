@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
 import { ref, computed, onMounted, reactive } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -41,14 +44,17 @@ const spaceForm = reactive<SpacePayload>({
 
 const buildings = ['A栋', 'B栋', '综合楼']
 
-const spaces = ref<SpaceItem[]>([])
+
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('space')
+const { records: spaces, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<SpaceItem>(getSpaceList, () => ({ keyword: searchQuery.value, building: activeBuilding.value }), 20)
 
 const stats = computed(() => {
-  const total = spaces.value.length
-  const available = spaces.value.filter(s => s.status === 'available').length
-  const inUse = spaces.value.filter(s => s.status === 'in-use').length
-  const reserved = spaces.value.filter(s => s.status === 'reserved').length
-  const usageRate = Math.round(((inUse + reserved) / total) * 100)
+  const total = summary.value.total
+  const available = (summary.value.byStatus['available'] ?? 0)
+  const inUse = (summary.value.byStatus['in-use'] ?? 0)
+  const reserved = (summary.value.byStatus['reserved'] ?? 0)
+  const usageRate = total === 0 ? 0 : Math.round(((inUse + reserved) / total) * 100)
   return [
     { label: '场地总数', value: total, color: 'var(--accent)' },
     { label: '可用场地', value: available, color: 'var(--success)' },
@@ -57,16 +63,7 @@ const stats = computed(() => {
   ]
 })
 
-const filteredSpaces = computed(() => {
-  return spaces.value.filter((s) => {
-    const matchesBuilding = s.building === activeBuilding.value
-    const matchesSearch =
-      s.name.includes(searchQuery.value) ||
-      s.location.includes(searchQuery.value) ||
-      s.code.includes(searchQuery.value)
-    return matchesBuilding && matchesSearch
-  })
-})
+const filteredSpaces = computed(() => spaces.value)
 
 const gridSpaces = computed(() => {
   const buildingSpaces = spaces.value.filter(s => s.building === activeBuilding.value)
@@ -78,19 +75,14 @@ const getStatusLabel = (status: SpaceItem['status']) => {
   return getDictLabel('space_status', status)
 }
 
-const loadSpaces = async () => {
-  try {
-    const data = await getSpaceList()
-    spaces.value = data.records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载场地数据失败', type: 'error', plain: true })
-  }
-}
+const loadSpaces = async () => { await Promise.all([reload(), loadSummary()]) }
 
-const loadEnterprises = async () => {
+let enterpriseRequest = 0
+const loadEnterprises = async (keyword = '') => {
+  const request = ++enterpriseRequest
   try {
-    const data = await getEnterpriseList({})
+    const data = await getEnterpriseList({ keyword, page: 1, pageSize: 30 })
+    if (request !== enterpriseRequest) return
     enterpriseOptions.value = data.records
   } catch (error) {
     console.error(error)
@@ -119,7 +111,11 @@ const resetSpaceForm = () => {
   spaceForm.enterpriseId = null
 }
 
-const openSpaceDialog = (mode: 'create' | 'edit', row?: SpaceItem) => {
+let dialogRequest = 0
+const openSpaceDialog = async (mode: 'create' | 'edit', row?: SpaceItem) => {
+  const request = ++dialogRequest
+  if (row?.enterprise) await loadEnterprises(row.enterprise)
+  if (request !== dialogRequest) return
   dialogMode.value = mode
   if (!row) {
     resetSpaceForm()
@@ -234,7 +230,8 @@ onMounted(() => {
     </header>
 
     <!-- 统计卡片 -->
-    <section class="stats-row">
+    <p style="color: var(--text-secondary); font-size: 12px">以下统计为全部记录，不随列表筛选或翻页变化</p>
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <div
         v-for="stat in stats"
         :key="stat.label"
@@ -480,7 +477,7 @@ onMounted(() => {
           </el-select>
         </el-form-item>
         <el-form-item v-if="spaceForm.status === 'reserved' || spaceForm.status === 'in-use'" label="关联企业">
-          <el-select v-model="spaceForm.enterpriseId" style="width: 100%">
+          <el-select filterable remote :remote-method="loadEnterprises" v-model="spaceForm.enterpriseId" style="width: 100%">
             <el-option v-for="item in enterpriseOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
@@ -490,6 +487,12 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitSpace">保存</el-button>
       </template>
     </el-dialog>
+    <el-alert v-if="summaryError" :title="'全量统计不可用：' + summaryError" type="error" :closable="false" show-icon />
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
+    <div v-loading="loading" style="min-height: 36px; margin-top: 16px">
+      <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+        :disabled="loading" layout="total, prev, pager, next, jumper" />
+    </div>
   </div>
 </template>
 

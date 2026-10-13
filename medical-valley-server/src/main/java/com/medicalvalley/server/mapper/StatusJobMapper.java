@@ -44,7 +44,7 @@ public interface StatusJobMapper {
      */
     @Update("""
         UPDATE mv_repair_order
-        SET status = 'timeout'
+        SET status = 'timeout', revision = revision + 1
         WHERE status IN ('pending', 'processing')
           AND submit_time < DATE_SUB(NOW(), INTERVAL #{hours} HOUR)
         """)

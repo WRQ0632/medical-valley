@@ -6,6 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * AI 模块配置属性类。
  * 配置前缀：app.ai
  */
+@org.springframework.validation.annotation.Validated
 @ConfigurationProperties(prefix = "app.ai")
 public class AiProperties {
 
@@ -19,7 +20,16 @@ public class AiProperties {
     private String storeFile = "data/ai-embedding-store.ser";
 
     /** SSE 连接超时时间（毫秒） */
+    @jakarta.validation.constraints.Min(1)
+    @jakarta.validation.constraints.Max(3600000)
     private long emitterTimeoutMs = 300_000L;
+
+    /**
+     * 后台工作超时告警阈值（毫秒）：超时后告警并结束连接，不提前回收准入名额。
+     * 保留 hard-request-timeout-ms 配置名以兼容已有部署；必须大于 emitterTimeoutMs。
+     */
+    @jakarta.validation.constraints.Min(1)
+    private long hardRequestTimeoutMs = 900_000L;
 
     public boolean isEnabled() {
         return enabled;
@@ -51,5 +61,19 @@ public class AiProperties {
 
     public void setEmitterTimeoutMs(long emitterTimeoutMs) {
         this.emitterTimeoutMs = emitterTimeoutMs;
+    }
+
+    /** 启动校验：后台告警阈值必须在客户端截止时间之后。 */
+    @jakarta.validation.constraints.AssertTrue(message = "hard-request-timeout-ms 必须大于 emitter-timeout-ms")
+    public boolean isHardTimeoutAfterEmitter() {
+        return hardRequestTimeoutMs > emitterTimeoutMs;
+    }
+
+    public long getHardRequestTimeoutMs() {
+        return hardRequestTimeoutMs;
+    }
+
+    public void setHardRequestTimeoutMs(long hardRequestTimeoutMs) {
+        this.hardRequestTimeoutMs = hardRequestTimeoutMs;
     }
 }

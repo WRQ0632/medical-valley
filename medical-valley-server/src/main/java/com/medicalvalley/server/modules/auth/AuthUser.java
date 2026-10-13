@@ -8,7 +8,9 @@ import java.util.Set;
  * @param name 用户名称
  * @param role 用户角色
  */
-public record AuthUser(String name, String role) {
+public record AuthUser(String name, String role, Long userId) {
+
+    public AuthUser(String name, String role) { this(name, role, null); }
 
     private static final Set<String> SUPER_PERMISSIONS = Set.of(
         "space:view", "space:create", "space:update", "space:delete", "space:allocate",

@@ -21,6 +21,7 @@ const savingPassword = ref(false)
 const activeSection = ref<'profile' | 'security'>('profile')
 
 const statusInfo = computed(() => {
+  if (profile.value && !profile.value.enterpriseVerified) return { label: '企业归属待核验', color: '#f97316' }
   const map: Record<string, { label: string; color: string }> = {
     active: { label: '正常', color: 'var(--success)' },
     pending: { label: '待审核', color: 'var(--warning)' },

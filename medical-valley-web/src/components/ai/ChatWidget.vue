@@ -12,7 +12,8 @@ import {
   VideoPause,
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { streamChat, type AiScope, type RepairConfirmPayload } from '@/services/ai'
+import { streamChat, type AiScope, type RepairConfirmPayload, type KnowledgeSource } from '@/services/ai'
+import { getKnowledgeSource, type SourcePreview } from '@/services/knowledge'
 import { getDictLabel } from '@/services/dict'
 import { submitSettlementRepair } from '@/services/settlement'
 
@@ -22,6 +23,7 @@ const props = defineProps<{
 
 /** 报修确认卡片状态 */
 interface RepairCardState {
+  requestId: string
   payload: RepairConfirmPayload                    // 卡片展示的报修信息
   status: 'pending' | 'submitting' | 'submitted' | 'cancelled'  // 待确认 | 提交中 | 已提交 | 已取消
   repairNo?: string                                // 提交成功后的工单号（接口返回时）
@@ -33,6 +35,7 @@ interface ChatMessage {
   role: 'user' | 'assistant' | 'system' | 'repair-card'  // 用户 | AI | 系统提示（错误）| 报修确认卡片
   content: string
   card?: RepairCardState
+  sources?: KnowledgeSource[]
 }
 
 // Markdown 渲染器：html: false 防止 XSS（原始 HTML 一律转义），linkify 自动识别链接
@@ -51,6 +54,24 @@ const messages = ref<ChatMessage[]>([])
 const streaming = ref(false)
 const sessionId = ref<string | null>(null)
 const listRef = ref<HTMLElement | null>(null)
+const sourceVisible = ref(false)
+const sourceLoading = ref(false)
+const sourcePreview = ref<SourcePreview | null>(null)
+const sourceError = ref('')
+let sourceRequest = 0
+const showSource = async (source: KnowledgeSource) => {
+  const current = ++sourceRequest
+  sourceVisible.value = true
+  sourceLoading.value = true
+  sourcePreview.value = null
+  sourceError.value = ''
+  try {
+    const result = await getKnowledgeSource(source, props.scope)
+    if (current === sourceRequest) sourcePreview.value = result
+  } catch (error) {
+    if (current === sourceRequest) sourceError.value = error instanceof Error ? error.message : '资料读取失败'
+  } finally { if (current === sourceRequest) sourceLoading.value = false }
+}
 
 /** 关闭抽屉 */
 const close = () => {
@@ -98,6 +119,10 @@ const send = () => {
     text,
     sessionId.value,
     {
+      onSources: (sources) => {
+        assistantMessage.sources = sources
+        void scrollToBottom()
+      },
       onDelta: (content) => {
         assistantMessage.content += content
         void scrollToBottom()
@@ -109,15 +134,18 @@ const send = () => {
           messages.value.push({
             role: 'repair-card',
             content: '',
-            card: { payload: pendingRepair, status: 'pending' },
+            card: { payload: pendingRepair, status: 'pending', requestId: crypto.randomUUID() },
           })
           pendingRepair = null
           void scrollToBottom()
         }
       },
       onError: (message) => {
-        // 服务端 error 事件：把占位 AI 气泡替换为系统提示气泡
-        messages.value.pop()
+        // 服务端 error 事件：占位气泡仍为空则移除；已流出部分内容（如超时前已吐字、
+        // 全文流完但保存失败）时保留气泡，另追加系统提示（对齐下方 .catch 网络错误分支）
+        if (!assistantMessage.content) {
+          messages.value.pop()
+        }
         messages.value.push({ role: 'system', content: message })
         void scrollToBottom()
       },
@@ -188,6 +216,7 @@ const confirmRepair = async (card: RepairCardState) => {
   card.error = undefined
   try {
     const item = await submitSettlementRepair({
+      requestId: card.requestId,
       repairType: card.payload.repairType,
       content: card.payload.content,
       reporter: card.payload.reporter,
@@ -337,6 +366,12 @@ const cancelRepair = (card: RepairCardState) => {
                   class="chat-message__markdown"
                   v-html="renderMarkdown(message.content)"
                 ></div>
+                <div v-if="message.role === 'assistant' && message.sources?.length" class="knowledge-sources">
+                  <span>检索参考资料</span>
+                  <button v-for="(source, sourceIndex) in message.sources" :key="sourceIndex" type="button" @click="showSource(source)">
+                    {{ source.title }} · {{ source.version }} · {{ source.location }}
+                  </button>
+                </div>
                 <span v-else>{{ message.content }}</span>
                 <span
                   v-if="message.role === 'assistant' && streaming && index === messages.length - 1"
@@ -381,8 +416,24 @@ const cancelRepair = (card: RepairCardState) => {
       </div>
     </transition>
   </div>
+  <el-dialog v-model="sourceVisible" title="参考资料" width="min(800px, 92vw)" append-to-body>
+    <div v-loading="sourceLoading" class="knowledge-source-preview">
+      <p v-if="sourceError">{{ sourceError }}</p>
+      <template v-if="sourcePreview">
+        <h2>{{ sourcePreview.title }}</h2>
+        <p>版本：{{ sourcePreview.version }}</p>
+        <section v-for="(section, index) in sourcePreview.sections" :key="index"><h3>{{ section.location }}</h3><pre>{{ section.text }}</pre></section>
+      </template>
+    </div>
+  </el-dialog>
 </template>
 <style scoped>
+.knowledge-sources { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-color, #e6eaf0); font-size: 12px; }
+.knowledge-sources > span { opacity: .65; }
+.knowledge-sources button { text-align: left; border: 0; padding: 3px 0; cursor: pointer; background: transparent; color: var(--accent, #3b82f6); font: inherit; }
+.knowledge-source-preview { min-height: 100px; max-height: 65vh; overflow-y: auto; }
+.knowledge-source-preview h3 { font-size: 14px; }
+.knowledge-source-preview pre { font-family: inherit; font-size: 14px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* 遮罩 */
 .chat-widget__mask {
   position: fixed;

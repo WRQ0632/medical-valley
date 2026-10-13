@@ -23,6 +23,11 @@ public record RepairItem(
     String submitTime,
     String status,
     String handler,
-    int progress
+    int progress,
+    long revision
 ) {
+    public RepairItem(long id, String repairNo, String type, String content, String reporter,
+            String phone, String submitTime, String status, String handler, int progress) {
+        this(id,repairNo,type,content,reporter,phone,submitTime,status,handler,progress,0);
+    }
 }

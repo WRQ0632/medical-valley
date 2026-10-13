@@ -1,5 +1,6 @@
 package com.medicalvalley.server.service;
 
+import com.medicalvalley.server.common.PageBounds;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.parking.ParkingSpaceItem;
@@ -31,6 +32,7 @@ public class ParkingService {
      * @return 分页后的车位列表
      */
     public PageResponse<ParkingSpaceItem> listParking(String area, String keyword, int page, int pageSize) {
+        PageBounds.check(page, pageSize);
         int offset = (page - 1) * pageSize;
         List<ParkingSpaceItem> records = parkQueryMapper.listParking(area, keyword, offset, pageSize);
         long total = parkQueryMapper.countParkingByFilter(area, keyword);

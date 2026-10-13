@@ -18,3 +18,6 @@ logs/
 *.tmp
 *.bak
 *.swp
+
+# Database backups (contain full data dump, never commit)
+backups/

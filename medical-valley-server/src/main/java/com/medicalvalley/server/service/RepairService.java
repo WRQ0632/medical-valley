@@ -1,5 +1,7 @@
 package com.medicalvalley.server.service;
 
+import com.medicalvalley.server.common.PageBounds;
+import com.medicalvalley.server.common.ResourceConflictException;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.repair.RepairItem;
@@ -36,6 +38,7 @@ public class RepairService {
      * @return 分页后的报修记录列表
      */
     public PageResponse<RepairItem> listRepairs(String keyword, String status, String type, int page, int pageSize) {
+        PageBounds.check(page, pageSize);
         int offset = (page - 1) * pageSize;
         List<RepairItem> records = parkQueryMapper.listRepairs(keyword, status, type, offset, pageSize);
         long total = parkQueryMapper.countRepairsByFilter(keyword, status, type);
@@ -61,6 +64,8 @@ public class RepairService {
      */
     @Transactional
     public RepairItem createRepair(RepairUpsertRequest request) {
+        validate(request);
+        if (!"pending".equals(request.status().trim()) || progress(request) != 0) throw new IllegalArgumentException("新工单必须为待处理且进度为 0");
         long id = parkQueryMapper.nextRepairId();
         String repairNo = "BX" + request.submitTime().replace("-", "").replace(":", "").replace(" ", "").substring(0, 8) + String.format("%04d", id);
         parkQueryMapper.insertRepair(
@@ -70,6 +75,38 @@ public class RepairService {
             blankToNull(request.enterpriseName()), request.enterpriseId()
         );
         return parkQueryMapper.getRepair(id);
+    }
+
+    /** 管理端创建同样使用认证账号域与请求 ID，不依赖前端防连点。 */
+    @Transactional
+    public RepairItem createManagedRepair(RepairUpsertRequest request) {
+        var context = com.medicalvalley.server.security.UserContext.getCurrentUser();
+        if (!(context instanceof com.medicalvalley.server.modules.auth.AuthUser actor) || actor.userId() == null) throw new SecurityException("请重新登录");
+        var current = parkQueryMapper.lockEnabledAdmin(actor.userId());
+        if (current == null || !current.permissions().contains("repair:create")) throw new SecurityException("无权创建工单");
+        String requestId;
+        try {
+            if (request.requestId() == null || request.requestId().length() != 36) throw new IllegalArgumentException();
+            requestId = java.util.UUID.fromString(request.requestId()).toString();
+        } catch (IllegalArgumentException invalid) { throw new IllegalArgumentException("新建工单必须传入 UUID 请求 ID"); }
+        validate(request);
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        try {
+            byte[] normalized = json.writeValueAsBytes(java.util.Arrays.asList(blankToNull(request.enterpriseName()),request.enterpriseId(),
+                request.type().trim(),request.content().trim(),request.reporter().trim(),request.phone().trim(),request.submitTime().trim(),
+                request.status().trim(),blankToNull(request.handler()),progress(request)));
+            String hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(normalized));
+            var previous = parkQueryMapper.repairSubmission("park",current.userId(),requestId);
+            if (previous != null) {
+                if (!hash.equals(previous.requestHash())) throw new ResourceConflictException("同一报修请求 ID 不能用于不同内容，请确认后创建新请求");
+                return json.readValue(previous.responseJson(),RepairItem.class);
+            }
+            RepairItem result = createRepair(request);
+            parkQueryMapper.saveRepairSubmission("park",current.userId(),requestId,hash,json.writeValueAsString(result));
+            return result;
+        } catch (com.fasterxml.jackson.core.JsonProcessingException | java.security.NoSuchAlgorithmException error) {
+            throw new IllegalStateException("报修提交凭证处理失败",error);
+        }
     }
 
     /**
@@ -82,10 +119,30 @@ public class RepairService {
      */
     @Transactional
     public RepairItem updateRepair(long id, RepairUpsertRequest request) {
-        RepairItem current = parkQueryMapper.getRepair(id);
+        validate(request);
+        RepairItem current = parkQueryMapper.lockRepair(id);
         if (current == null) {
             throw new IllegalArgumentException("报修记录不存在");
         }
+        if (request.expectedRevision() == null || request.expectedRevision() != current.revision()) {
+            throw new ResourceConflictException("工单已被修改或超时，请刷新后重新打开表单");
+        }
+        if (!request.submitTime().trim().equals(current.submitTime())) throw new IllegalArgumentException("提交时间不可修改");
+        String next = request.status().trim();
+        var allowed = switch (current.status()) {
+            case "pending" -> java.util.Set.of("pending", "processing", "completed");
+            case "processing" -> java.util.Set.of("processing", "completed");
+            case "timeout" -> java.util.Set.of("timeout", "processing", "completed");
+            case "completed" -> java.util.Set.of("completed");
+            default -> throw new IllegalArgumentException("工单状态异常，请联系管理员");
+        };
+        if (!allowed.contains(next)) throw new IllegalArgumentException("不允许该状态流转；超时只能由定时任务产生，已完成工单不能退回");
+        if (("processing".equals(next) || "completed".equals(next)) && blankToNull(request.handler()) == null) {
+            throw new IllegalArgumentException("处理中或已完成工单必须填写处理人");
+        }
+        if ("pending".equals(next) && progress(request) != 0) throw new IllegalArgumentException("待处理工单进度必须为 0");
+        if ("processing".equals(next) && progress(request) >= 100) throw new IllegalArgumentException("处理中进度必须小于 100，请完成工单");
+        if ("completed".equals(next) && progress(request) != 100) throw new IllegalArgumentException("已完成工单进度必须为 100");
         parkQueryMapper.updateRepair(
             id, request.type().trim(), request.content().trim(),
             request.reporter().trim(), request.phone().trim(), request.submitTime().trim(),
@@ -102,7 +159,7 @@ public class RepairService {
      */
     @Transactional
     public void deleteRepair(long id) {
-        RepairItem current = parkQueryMapper.getRepair(id);
+        RepairItem current = parkQueryMapper.lockRepair(id);
         if (current == null) {
             throw new IllegalArgumentException("报修记录不存在");
         }
@@ -136,6 +193,26 @@ public class RepairService {
             avgProgress == null ? 0 : (int) Math.round(avgProgress),
             completionRate
         );
+    }
+
+    private int progress(RepairUpsertRequest request) { return request.progress() == null ? 0 : request.progress(); }
+
+    private void validate(RepairUpsertRequest request) {
+        requireText(request.type(), 16, "报修类型");
+        if (!java.util.Set.of("water","ac","fire","access","other").contains(request.type().trim())) throw new IllegalArgumentException("不支持的报修类型");
+        requireText(request.content(),255,"报修内容"); requireText(request.reporter(),32,"报修人");
+        if (request.phone() == null || !request.phone().trim().matches("1[0-9]{10}")) throw new IllegalArgumentException("联系电话格式不正确");
+        requireText(request.status(),16,"状态");
+        if (!java.util.Set.of("pending","processing","completed","timeout").contains(request.status().trim())) throw new IllegalArgumentException("不支持的工单状态");
+        if (progress(request) < 0 || progress(request) > 100) throw new IllegalArgumentException("进度必须在 0～100 之间");
+        if (request.handler() != null && request.handler().trim().length() > 32) throw new IllegalArgumentException("处理人不能超过 32 字符");
+        try {
+            java.time.LocalDateTime.parse(request.submitTime().trim(), java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm")
+                .withResolverStyle(java.time.format.ResolverStyle.STRICT));
+        } catch (RuntimeException invalid) { throw new IllegalArgumentException("提交时间格式须为 YYYY-MM-DD HH:mm"); }
+    }
+    private void requireText(String value, int maximum, String label) {
+        if (value == null || value.isBlank() || value.trim().length() > maximum) throw new IllegalArgumentException(label+"不能为空且不能超过 "+maximum+" 字符");
     }
 
     /**

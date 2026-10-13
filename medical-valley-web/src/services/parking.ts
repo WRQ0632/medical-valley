@@ -1,3 +1,4 @@
+import { listQueryString, type ListQuery } from '@/composables/useServerList'
 /**
  * 车位管理服务模块
  * 提供车位信息的增删改查操作
@@ -39,7 +40,7 @@ interface ParkingPageResponse {
  * 获取车位列表
  * @returns 车位分页数据
  */
-export const getParkingList = () => requestData<ParkingPageResponse>('/api/parkings')
+export const getParkingList = (query: ListQuery = {}) => requestData<ParkingPageResponse>(`/api/parkings${listQueryString(query)}`)
 
 /**
  * 获取车位详情

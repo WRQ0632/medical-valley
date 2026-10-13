@@ -21,7 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * AI 模型配置控制器（管理端）。
  * 权限说明：AuthUser 中 admin:* 权限仅 super 角色持有（park / property 均不含），
- * 故复用 admin:view 作为 super 专属门禁，无需为 AI 配置单独发明权限值。
+ * 读操作用 admin:view，写操作按语义细分 admin:create / admin:update / admin:delete
+ * （enable/disable/test 归为 admin:update），无需为 AI 配置单独发明权限值。
  * apiKey 在列表/详情中一律打码回显，只在新增/修改时写入。
  */
 @RestController
@@ -61,7 +62,7 @@ public class AiConfigController {
      * @return 新增后的配置
      */
     @PostMapping
-    @RequirePermission("admin:view")
+    @RequirePermission("admin:create")
     public ApiResponse<ModelConfigItem> create(@Valid @RequestBody ModelConfigUpsertRequest request) {
         return ApiResponse.success("配置创建成功", modelConfigService.create(request));
     }
@@ -73,7 +74,7 @@ public class AiConfigController {
      * @return 修改后的配置
      */
     @PutMapping("/{id}")
-    @RequirePermission("admin:view")
+    @RequirePermission("admin:update")
     public ApiResponse<ModelConfigItem> update(@PathVariable long id, @Valid @RequestBody ModelConfigUpsertRequest request) {
         return ApiResponse.success("配置更新成功", modelConfigService.update(id, request));
     }
@@ -84,7 +85,7 @@ public class AiConfigController {
      * @return 操作结果
      */
     @DeleteMapping("/{id}")
-    @RequirePermission("admin:view")
+    @RequirePermission("admin:delete")
     public ApiResponse<Void> delete(@PathVariable long id) {
         modelConfigService.delete(id);
         return ApiResponse.success("配置删除成功", null);
@@ -96,7 +97,7 @@ public class AiConfigController {
      * @return 操作结果
      */
     @PostMapping("/{id}/enable")
-    @RequirePermission("admin:view")
+    @RequirePermission("admin:update")
     public ApiResponse<Void> enable(@PathVariable long id) {
         modelConfigService.setEnabled(id, true);
         return ApiResponse.success("配置已启用", null);
@@ -108,7 +109,7 @@ public class AiConfigController {
      * @return 操作结果
      */
     @PostMapping("/{id}/disable")
-    @RequirePermission("admin:view")
+    @RequirePermission("admin:update")
     public ApiResponse<Void> disable(@PathVariable long id) {
         modelConfigService.setEnabled(id, false);
         return ApiResponse.success("配置已禁用", null);
@@ -121,7 +122,7 @@ public class AiConfigController {
      * @return 测试结果（含耗时）
      */
     @PostMapping("/test")
-    @RequirePermission("admin:view")
+    @RequirePermission("admin:update")
     public ApiResponse<ModelConfigTestResult> test(@Valid @RequestBody ModelConfigTestRequest request) {
         return ApiResponse.success(modelConfigService.test(request));
     }

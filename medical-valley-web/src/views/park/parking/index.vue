@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -21,7 +24,6 @@ const selectedSpace = ref<ParkingSpaceItem | null>(null)
 const showDetailDialog = ref(false)
 const showEditDialog = ref(false)
 const isEditMode = ref(false)
-const parkingSpaces = ref<ParkingSpaceItem[]>([])
 const editForm = ref({
   spaceNo: '',
   location: '',
@@ -34,35 +36,22 @@ const editFormRef = ref()
 
 const areas = ['A', 'B', 'C', 'D']
 
-const totalSpaces = computed(() => parkingSpaces.value.length)
-const occupiedSpaces = computed(() => parkingSpaces.value.filter(s => s.status === 'occupied').length)
-const idleSpaces = computed(() => parkingSpaces.value.filter(s => s.status === 'idle').length)
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('parking')
+const { records: parkingSpaces, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<ParkingSpaceItem>(getParkingList, () => ({ keyword: searchQuery.value, area: activeArea.value }), 20)
+
+const totalSpaces = computed(() => summary.value.total)
+const occupiedSpaces = computed(() => (summary.value.byStatus['occupied'] ?? 0))
+const idleSpaces = computed(() => (summary.value.byStatus['idle'] ?? 0))
 const usageRate = computed(() => (
   totalSpaces.value === 0 ? 0 : Math.round((occupiedSpaces.value / totalSpaces.value) * 100)
 ))
 
-const areaSpaces = computed(() => {
-  return parkingSpaces.value.filter(s => s.spaceNo.startsWith(activeArea.value))
-})
+const areaSpaces = computed(() => parkingSpaces.value)
 
-const filteredAreaSpaces = computed(() => {
-  return areaSpaces.value.filter(s => {
-    if (!searchQuery.value) return true
-    return s.spaceNo.includes(searchQuery.value) ||
-      s.plate.includes(searchQuery.value) ||
-      s.ownerName.includes(searchQuery.value)
-  })
-})
+const filteredAreaSpaces = computed(() => parkingSpaces.value)
 
-const loadParkingSpaces = async () => {
-  try {
-    const data = await getParkingList()
-    parkingSpaces.value = data.records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载车位数据失败', type: 'error', plain: true })
-  }
-}
+const loadParkingSpaces = async () => { await Promise.all([reload(), loadSummary()]) }
 
 const handleSpaceClick = (space: ParkingSpaceItem) => {
   selectedSpace.value = space
@@ -187,7 +176,8 @@ onMounted(() => {
     </header>
 
     <!-- 统计卡片 -->
-    <section class="stats-row">
+    <p style="color: var(--text-secondary); font-size: 12px">以下统计为全部记录，不随列表筛选或翻页变化</p>
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <div class="stat-card stat-card--blue">
         <div class="stat-card__icon">
           <el-icon :size="20"><Van /></el-icon>
@@ -283,7 +273,7 @@ onMounted(() => {
       <div class="list-panel">
         <div class="list-header">
           <h3>{{ activeArea }}区车位列表</h3>
-          <span class="list-count">{{ filteredAreaSpaces.length }} 个车位</span>
+          <span class="list-count">共 {{ total }} 个车位（当前页 {{ filteredAreaSpaces.length }} 个）</span>
         </div>
 
         <div class="list-search">
@@ -418,6 +408,12 @@ onMounted(() => {
         <button class="btn btn--primary" @click="handleSubmit">确定</button>
       </template>
     </el-dialog>
+    <el-alert v-if="summaryError" :title="'全量统计不可用：' + summaryError" type="error" :closable="false" show-icon />
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
+    <div v-loading="loading" style="min-height: 36px; margin-top: 16px">
+      <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+        :disabled="loading" layout="total, prev, pager, next, jumper" />
+    </div>
   </div>
 </template>
 

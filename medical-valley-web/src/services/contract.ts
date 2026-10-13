@@ -1,3 +1,4 @@
+import { listQueryString, type ListQuery } from '@/composables/useServerList'
 /**
  * 合同服务模块
  * 提供合同的增删改查操作
@@ -26,25 +27,15 @@ interface ContractPageResponse {
 }
 
 /** 合同查询参数 */
-interface ContractQuery {
-  keyword?: string                         // 关键词搜索
-  status?: string                          // 合同状态筛选
-  type?: string                            // 合同类型筛选
-}
+type ContractQuery = ListQuery
 
 /**
  * 获取合同列表
  * @param query - 查询条件（可选）
  * @returns 合同分页数据
  */
-export const getContractList = (query?: ContractQuery) => {
-  const params = new URLSearchParams()
-  if (query?.keyword) params.append('keyword', query.keyword)
-  if (query?.status) params.append('status', query.status)
-  if (query?.type) params.append('type', query.type)
-  const qs = params.toString()
-  return requestData<ContractPageResponse>(`/api/contracts${qs ? `?${qs}` : ''}`)
-}
+export const getContractList = (query: ContractQuery = {}) =>
+  requestData<ContractPageResponse>(`/api/contracts${listQueryString(query)}`)
 
 /**
  * 合同创建/更新请求载荷
@@ -105,3 +96,6 @@ export interface ContractAmountTrend {
  */
 export const getContractAmountTrend = () =>
   requestData<ContractAmountTrend>('/api/contracts/amount-trend')
+
+export const getExpiringContracts = (days = 3, limit = 10) =>
+  requestData<ContractPageResponse>(`/api/contracts/expiring?days=${days}&limit=${limit}`)

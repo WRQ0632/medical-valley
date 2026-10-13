@@ -52,8 +52,8 @@ const statusOptions = [
 ]
 
 const enterprises = ref<EnterpriseItem[]>([])
-// 分布统计数据（全量聚合，供图表使用，不受列表分页影响）
-const distribution = ref<EnterpriseDistribution>({ industries: [], scales: [] })
+// 分布统计数据（全量聚合，供图表与统计卡片使用，不受列表分页影响）
+const distribution = ref<EnterpriseDistribution>({ industries: [], scales: [], statuses: [] })
 const enterpriseForm = reactive<EnterprisePayload>({
   name: '',
   industry: '',
@@ -72,11 +72,24 @@ const scaleOptions = [
   { label: '500人以上', value: '500人以上', scaleValue: 4 },
 ]
 
+// 状态统计（全量聚合，来自统计接口，不受列表分页影响）
+const statusCounts = computed(() => {
+  const map: Record<string, number> = {}
+  distribution.value.statuses.forEach(item => {
+    map[item.status] = item.count
+  })
+  return map
+})
+
+const totalEnterprises = computed(() =>
+  distribution.value.statuses.reduce((sum, item) => sum + item.count, 0)
+)
+
 const stats = computed(() => [
-  { label: '入驻企业', value: enterprises.value.length, suffix: '家', trend: 0, trendLabel: '家', gradient: 'blue' as const },
-  { label: getDictLabel('enterprise_status', 'active'), value: enterprises.value.filter((item) => item.status === 'active').length, suffix: '家', trend: 0, trendLabel: '家', gradient: 'cyan' as const },
-  { label: getDictLabel('enterprise_status', 'pending'), value: enterprises.value.filter((item) => item.status === 'pending').length, suffix: '家', trend: 0, trendLabel: '家', gradient: 'orange' as const },
-  { label: getDictLabel('enterprise_status', 'expired'), value: enterprises.value.filter((item) => item.status === 'expired').length, suffix: '家', trend: 0, trendLabel: '家', gradient: 'purple' as const },
+  { label: '入驻企业', value: totalEnterprises.value, suffix: '家', trend: 0, trendLabel: '家', gradient: 'blue' as const },
+  { label: getDictLabel('enterprise_status', 'active'), value: statusCounts.value['active'] ?? 0, suffix: '家', trend: 0, trendLabel: '家', gradient: 'cyan' as const },
+  { label: getDictLabel('enterprise_status', 'pending'), value: statusCounts.value['pending'] ?? 0, suffix: '家', trend: 0, trendLabel: '家', gradient: 'orange' as const },
+  { label: getDictLabel('enterprise_status', 'expired'), value: statusCounts.value['expired'] ?? 0, suffix: '家', trend: 0, trendLabel: '家', gradient: 'purple' as const },
 ])
 
 // 品牌色常量

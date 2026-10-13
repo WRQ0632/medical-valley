@@ -44,6 +44,14 @@ public class InMemorySessionService implements SessionService {
     }
 
     @Override
+    public void removeOtherAdminSessions(long userId, String keepToken) {
+        adminSessions.entrySet().removeIf(entry ->
+            !entry.getKey().equals(keepToken)
+                && entry.getValue().user().userId() != null
+                && entry.getValue().user().userId() == userId);
+    }
+
+    @Override
     public void saveSettlementSession(String token, SettlementAuthUser user) {
         settlementSessions.put(token, new SettlementSession(user, System.currentTimeMillis() + SESSION_TTL_MS));
     }
@@ -64,5 +72,13 @@ public class InMemorySessionService implements SessionService {
     @Override
     public void removeSettlementSession(String token) {
         settlementSessions.remove(token);
+    }
+
+    @Override
+    public void removeOtherSettlementSessions(long userId, String keepToken) {
+        settlementSessions.entrySet().removeIf(entry ->
+            !entry.getKey().equals(keepToken)
+                && entry.getValue().user().enterpriseUserId() != null
+                && entry.getValue().user().enterpriseUserId() == userId);
     }
 }

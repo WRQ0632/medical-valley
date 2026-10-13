@@ -166,7 +166,7 @@ public class ModelConfigService {
      */
     private void refreshModels() {
         modelFactory.invalidate();
-        knowledgeService.invalidate();
+        knowledgeService.invalidateAfterCommit();
     }
 
     private ModelConfigRow requireRow(long id) {

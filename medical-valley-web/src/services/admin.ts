@@ -1,3 +1,4 @@
+import { listQueryString, type ListQuery } from '@/composables/useServerList'
 /**
  * 管理员服务模块
  * 提供管理员账户的增删改查操作
@@ -41,7 +42,7 @@ export interface AdminPayload {
  * 获取管理员列表
  * @returns 管理员分页数据
  */
-export const getAdminList = () => requestData<AdminPageResponse>('/api/admins')
+export const getAdminList = (query: ListQuery = {}) => requestData<AdminPageResponse>(`/api/admins${listQueryString(query)}`)
 
 /**
  * 按角色统计的管理员数量

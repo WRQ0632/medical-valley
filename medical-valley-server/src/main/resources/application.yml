@@ -3,6 +3,10 @@ spring:
     name: medical-valley-server
   jackson:
     default-property-inclusion: non_null
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   datasource:
     url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/medical_valley?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
     username: ${DB_USERNAME:root}
@@ -36,4 +40,10 @@ app:
     mock: false
     # 向量库序列化文件路径（避免每次重启重算 embedding）
     store-file: data/ai-embedding-store.ser
+    traffic:
+      requests-per-window: 10
+      window-seconds: 60
+      per-account-concurrency: 1
+      global-concurrency: 8
+      max-tracked-accounts: 10000
 

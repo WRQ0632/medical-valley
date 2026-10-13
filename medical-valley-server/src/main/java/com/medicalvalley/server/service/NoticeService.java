@@ -1,5 +1,6 @@
 package com.medicalvalley.server.service;
 
+import com.medicalvalley.server.common.PageBounds;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.notice.NoticeItem;
@@ -16,9 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class NoticeService {
 
     private final ParkQueryMapper parkQueryMapper;
+    private final com.medicalvalley.server.ai.service.KnowledgeService knowledgeService;
 
-    public NoticeService(ParkQueryMapper parkQueryMapper) {
+    public NoticeService(ParkQueryMapper parkQueryMapper, com.medicalvalley.server.ai.service.KnowledgeService knowledgeService) {
         this.parkQueryMapper = parkQueryMapper;
+        this.knowledgeService = knowledgeService;
     }
 
     /**
@@ -30,6 +33,7 @@ public class NoticeService {
      * @return 分页后的公告列表
      */
     public PageResponse<NoticeItem> listNotices(String range, int page, int pageSize) {
+        PageBounds.check(page, pageSize);
         int offset = (page - 1) * pageSize;
         List<NoticeItem> records = parkQueryMapper.listNotices(range, offset, pageSize);
         long total = parkQueryMapper.countNoticesByFilter(range);
@@ -60,6 +64,7 @@ public class NoticeService {
             request.status().trim(), normalizeNoticePublishTime(request.publishDate()),
             request.publishDate().trim(), request.publisher().trim(), request.views() == null ? 0 : request.views()
         );
+        knowledgeService.invalidateAfterCommit();
         return parkQueryMapper.getNotice(id);
     }
 
@@ -82,6 +87,7 @@ public class NoticeService {
             request.status().trim(), normalizeNoticePublishTime(request.publishDate()),
             request.publishDate().trim(), request.publisher().trim(), request.views() == null ? 0 : request.views()
         );
+        knowledgeService.invalidateAfterCommit();
         return parkQueryMapper.getNotice(id);
     }
 
@@ -98,6 +104,7 @@ public class NoticeService {
             throw new IllegalArgumentException("公告不存在");
         }
         parkQueryMapper.deleteNotice(id);
+        knowledgeService.invalidateAfterCommit();
     }
 
     /**

@@ -1,11 +1,13 @@
 package com.medicalvalley.server.service;
 
+import com.medicalvalley.server.common.PageBounds;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.admin.AdminDistributionResponse;
 import com.medicalvalley.server.modules.admin.AdminItem;
 import com.medicalvalley.server.modules.admin.AdminUpsertRequest;
 import com.medicalvalley.server.security.PasswordHasher;
+import com.medicalvalley.server.service.session.SessionService;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,10 +21,12 @@ public class AdminService {
 
     private final ParkQueryMapper parkQueryMapper;
     private final PasswordHasher passwordHasher;
+    private final SessionService sessionService;
 
-    public AdminService(ParkQueryMapper parkQueryMapper, PasswordHasher passwordHasher) {
+    public AdminService(ParkQueryMapper parkQueryMapper, PasswordHasher passwordHasher, SessionService sessionService) {
         this.parkQueryMapper = parkQueryMapper;
         this.passwordHasher = passwordHasher;
+        this.sessionService = sessionService;
     }
 
     /**
@@ -36,6 +40,7 @@ public class AdminService {
      * @return 分页后的管理员列表
      */
     public PageResponse<AdminItem> listAdmins(String keyword, String role, String department, int page, int pageSize) {
+        PageBounds.check(page, pageSize);
         int offset = (page - 1) * pageSize;
         List<AdminItem> records = parkQueryMapper.listAdmins(keyword, role, department, offset, pageSize);
         long total = parkQueryMapper.countAdminsByFilter(keyword, role, department);
@@ -87,7 +92,8 @@ public class AdminService {
 
     /**
      * 更新管理员信息
-     * 可选择性更新密码（仅当password字段不为空时）
+     * 可选择性更新密码（仅当password字段不为空时）；
+     * 改密成功后踢掉该管理员的全部会话（本接口拿不到被改者的 token，一律强制重新登录）
      *
      * @param id 管理员ID
      * @param request 新的管理员信息
@@ -107,6 +113,7 @@ public class AdminService {
         );
         if (request.password() != null && !request.password().isBlank()) {
             parkQueryMapper.updateAdminPassword(id, passwordHasher.hash(normalizePassword(request.password(), false)));
+            sessionService.removeOtherAdminSessions(id, null);
         }
         return parkQueryMapper.getAdmin(id);
     }

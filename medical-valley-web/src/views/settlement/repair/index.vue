@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { createRepairSubmission } from '@/utils/repairSubmission'
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
 import { ref, computed, inject, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -10,10 +14,10 @@ import {
 } from '@element-plus/icons-vue'
 import { getSettlementRepairList, submitSettlementRepair, type SettlementRepairItem } from '@/services/settlement'
 
-const repairRecords = ref<SettlementRepairItem[]>([])
+const { records: repairRecords, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<SettlementRepairItem>(getSettlementRepairList, () => ({}), 20)
 const dialogVisible = ref(false)
 const submitting = ref(false)
-const loading = ref(false)
 
 const repairForm = ref({
   repairType: '',
@@ -39,11 +43,13 @@ const typeOptions = [
   { label: '其他维修', value: 'other' },
 ]
 
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('repair', 'settlement')
+
 const stats = computed(() => [
-  { label: '全部报修', value: repairRecords.value.length, color: 'var(--accent)' },
-  { label: '待处理', value: repairRecords.value.filter(r => r.status === 'pending').length, color: 'var(--warning)' },
-  { label: '处理中', value: repairRecords.value.filter(r => r.status === 'processing').length, color: 'var(--accent)' },
-  { label: '已完成', value: repairRecords.value.filter(r => r.status === 'completed').length, color: 'var(--success)' },
+  { label: '全部报修', value: summary.value.total, color: 'var(--accent)' },
+  { label: '待处理', value: (summary.value.byStatus['pending'] ?? 0), color: 'var(--warning)' },
+  { label: '处理中', value: (summary.value.byStatus['processing'] ?? 0), color: 'var(--accent)' },
+  { label: '已完成', value: (summary.value.byStatus['completed'] ?? 0), color: 'var(--success)' },
 ])
 
 const typeMap: Record<string, string> = {
@@ -54,17 +60,7 @@ const typeMap: Record<string, string> = {
   other: '其他',
 }
 
-const loadRepairs = async () => {
-  loading.value = true
-  try {
-    repairRecords.value = (await getSettlementRepairList()).records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载报修数据失败', type: 'error', plain: true })
-  } finally {
-    loading.value = false
-  }
-}
+const loadRepairs = async () => { await Promise.all([reload(), loadSummary()]) }
 
 const openRepairDialog = () => {
   repairForm.value = {
@@ -76,7 +72,9 @@ const openRepairDialog = () => {
   dialogVisible.value = true
 }
 
+const submission = createRepairSubmission()
 const submitRepair = async () => {
+  if (submitting.value) return
   if (!repairForm.value.repairType || !repairForm.value.content.trim() || !repairForm.value.reporter.trim() || !repairForm.value.phone.trim()) {
     ElMessage({ message: '请填写必填项', type: 'warning', plain: true })
     return
@@ -84,12 +82,13 @@ const submitRepair = async () => {
 
   submitting.value = true
   try {
-    await submitSettlementRepair({
+    await submitSettlementRepair(submission.prepare({
       repairType: repairForm.value.repairType,
       content: repairForm.value.content,
       reporter: repairForm.value.reporter,
       phone: repairForm.value.phone,
-    })
+    }))
+    submission.reset()
     ElMessage({ message: '报修提交成功', type: 'success', plain: true })
     dialogVisible.value = false
     await loadRepairs()
@@ -120,7 +119,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <section class="stats-row">
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <div
         v-for="stat in stats"
         :key="stat.label"
@@ -204,6 +203,11 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitRepair">提交报修</el-button>
       </template>
     </el-dialog>
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" />
+    <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+      :disabled="loading" layout="total, prev, pager, next, jumper" />
+    <el-alert v-if="summaryError" :title="summaryError" type="error" :closable="false" />
+
   </div>
 </template>
 

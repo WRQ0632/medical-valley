@@ -93,7 +93,7 @@ public class RepairController {
     @PostMapping
     @RequirePermission("repair:create")
     public ApiResponse<RepairItem> create(@Valid @RequestBody RepairUpsertRequest request) {
-        return ApiResponse.success("创建成功", repairService.createRepair(request));
+        return ApiResponse.success("创建成功", repairService.createManagedRepair(request));
     }
 
     /**

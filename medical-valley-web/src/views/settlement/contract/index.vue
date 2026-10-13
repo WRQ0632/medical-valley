@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
+import { computed, onMounted } from 'vue'
 import {
   OfficeBuilding,
   Clock,
@@ -9,8 +11,8 @@ import {
 } from '@element-plus/icons-vue'
 import { getSettlementContractList, type SettlementContractItem } from '@/services/settlement'
 
-const contractRecords = ref<SettlementContractItem[]>([])
-const loading = ref(false)
+const { records: contractRecords, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<SettlementContractItem>(getSettlementContractList, () => ({}), 20)
 
 const statusMap: Record<string, { label: string; color: string; icon: typeof Clock }> = {
   active: { label: '生效中', color: 'var(--success)', icon: CircleCheck },
@@ -18,11 +20,13 @@ const statusMap: Record<string, { label: string; color: string; icon: typeof Clo
   expired: { label: '已到期', color: 'var(--danger)', icon: Warning },
 }
 
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('contract', 'settlement')
+
 const stats = computed(() => [
-  { label: '全部合同', value: contractRecords.value.length, color: 'var(--accent)' },
-  { label: '生效中', value: contractRecords.value.filter(c => c.status === 'active').length, color: 'var(--success)' },
-  { label: '即将到期', value: contractRecords.value.filter(c => c.status === 'expiring').length, color: 'var(--warning)' },
-  { label: '已到期', value: contractRecords.value.filter(c => c.status === 'expired').length, color: 'var(--danger)' },
+  { label: '全部合同', value: summary.value.total, color: 'var(--accent)' },
+  { label: '生效中', value: (summary.value.byStatus['active'] ?? 0), color: 'var(--success)' },
+  { label: '即将到期', value: (summary.value.byStatus['expiring'] ?? 0), color: 'var(--warning)' },
+  { label: '已到期', value: (summary.value.byStatus['expired'] ?? 0), color: 'var(--danger)' },
 ])
 
 const contractTypeMap: Record<string, string> = {
@@ -32,17 +36,7 @@ const contractTypeMap: Record<string, string> = {
   other: '其他合同',
 }
 
-const loadContracts = async () => {
-  loading.value = true
-  try {
-    contractRecords.value = (await getSettlementContractList()).records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载合同数据失败', type: 'error', plain: true })
-  } finally {
-    loading.value = false
-  }
-}
+const loadContracts = async () => { await Promise.all([reload(), loadSummary()]) }
 
 onMounted(() => {
   void loadContracts()
@@ -58,7 +52,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <section class="stats-row">
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <div
         v-for="stat in stats"
         :key="stat.label"
@@ -114,6 +108,11 @@ onMounted(() => {
         </div>
       </div>
     </section>
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" />
+    <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+      :disabled="loading" layout="total, prev, pager, next, jumper" />
+    <el-alert v-if="summaryError" :title="summaryError" type="error" :closable="false" />
+
   </div>
 </template>
 

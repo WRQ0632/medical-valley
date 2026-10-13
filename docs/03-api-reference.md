@@ -15,7 +15,7 @@
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/health` | 返回 `{"status":"ok"}` |
+| GET | `/api/health` | 聚合健康检查：返回 `status`（up/degraded）、`db`（up/down，`SELECT 1` 探测）、`ai`（enabled/mock/disabled）、`knowledgeIndex`（state/message）；任何组件异常降级为 degraded 而非 500，不泄露敏感信息 |
 
 ### 字典 `DictController`
 
@@ -39,7 +39,7 @@
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
 | GET | `/api/enterprises?keyword&status&page&pageSize` | 分页列表（默认 page=1, pageSize=10） | `enterprise:view` |
-| GET | `/api/enterprises/stats/distribution` | 企业分布统计（行业分布 + 规模分布，全量聚合供企业页图表使用，返回 `{ industries: [{industry, count}], scales: [{scale, count}] }`） | `enterprise:view` |
+| GET | `/api/enterprises/stats/distribution` | 企业分布统计（行业分布 + 规模分布 + 状态分布，全量聚合供企业页图表与统计卡片使用，返回 `{ industries: [{industry, count}], scales: [{scale, count}], statuses: [{status, count}] }`） | `enterprise:view` |
 | GET | `/api/enterprises/{id}` | 详情 | `enterprise:view` |
 | POST | `/api/enterprises` | 创建 | `enterprise:create` |
 | PUT | `/api/enterprises/{id}` | 更新 | `enterprise:update` |
@@ -93,8 +93,8 @@
 | GET | `/api/repairs?keyword&status&type&page&pageSize` | 分页工单列表 | `repair:view` |
 | GET | `/api/repairs/stats` | 工单统计（各状态工单数、处理中平均进度、完成率；工单无完成时间字段，不提供完成时效） | `repair:view` |
 | GET | `/api/repairs/{id}` | 工单详情 | `repair:view` |
-| POST | `/api/repairs` | 创建（自动生成 `repairNo`） | `repair:create` |
-| PUT | `/api/repairs/{id}` | 更新（派单/进度/状态流转） | `repair:update` |
+| POST | `/api/repairs` | 创建（自动生成 `repairNo`；必须携带 UUID `requestId` 幂等键：同账号同 `requestId` 重试返回首个响应快照，内容不同返回 409） | `repair:create` |
+| PUT | `/api/repairs/{id}` | 更新（派单/进度/状态流转；必须携带 `expectedRevision` 乐观锁，过期返回 409；`completed` 为终态不可回退） | `repair:update` |
 | DELETE | `/api/repairs/{id}` | 删除 | `repair:delete` |
 
 ### 公告管理 `NoticeController` — `/api/notices`
@@ -140,13 +140,13 @@
 
 ## 企业入驻端 `/api/settlement/**`
 
-使用 `settlement-` 前缀 Token；除 auth 外均需登录。**不使用 `@RequirePermission`**，数据隔离基于「只能看自己企业的数据」——按 `enterprise_id` 关联过滤为主，`enterprise_name` 字符串匹配兜底（覆盖未回填 `enterprise_id` 的历史数据）。各 list 接口均为服务端分页，返回 `PageResponse`，支持 `page`/`pageSize`（默认 1/500）。
+使用 `settlement-` 前缀 Token；除 auth 外均需登录。**不使用 `@RequirePermission`**，数据隔离按已核验企业 ID 与本人提交账号执行，无名称兜底；具体规则见 [企业隔离](11-enterprise-isolation.md)。各 list 接口均为服务端分页，返回 `PageResponse`，支持 `page`/`pageSize`（默认 1/500）。
 
 ### 企业认证 `SettlementAuthController` — `/api/settlement/auth`（拦截器放行）
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | `/api/settlement/auth/register` | 注册（注册即自动登录，返回 token） |
+| POST | `/api/settlement/auth/register` | 注册（pending、未核验，不按企业名称关联；自动登录返回 token） |
 | POST | `/api/settlement/auth/login` | 登录 |
 | POST | `/api/settlement/auth/logout` | 登出 |
 | GET | `/api/settlement/auth/me` | 当前企业用户信息 |
@@ -155,34 +155,34 @@
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/settlement/apply/list?page&pageSize` | 本企业申请记录分页（按 `enterprise_id` 过滤，企业名兜底） |
+| GET | `/api/settlement/apply/list?page&pageSize` | 已核验企业或本人提交的申请记录分页 |
 | POST | `/api/settlement/apply/submit` | 提交入驻申请（复用 `ApplyService` 建单，申请日期取服务端当天，回写企业用户 `status`/`apply_id`） |
 
 ### 合同 `SettlementContractController` — `/api/settlement/contracts`
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/settlement/contracts/list?page&pageSize` | 本企业合同分页列表（按 `enterprise_id` 过滤，企业名兜底） |
+| GET | `/api/settlement/contracts/list?page&pageSize` | 已核验企业合同分页列表（未核验无合同访问权限） |
 
 ### 报修 `SettlementRepairController` — `/api/settlement/repairs`
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/settlement/repairs/list?page&pageSize` | 本企业报修记录分页（按 `enterprise_id` 过滤，企业名兜底） |
-| POST | `/api/settlement/repairs/submit` | 提交报修（初始 `status=pending`、`progress=0`，写入 `enterprise_id`） |
+| GET | `/api/settlement/repairs/list?page&pageSize` | 已核验企业报修及本人提交且未关联企业的报修分页 |
+| POST | `/api/settlement/repairs/submit` | 提交报修（初始 `status=pending`、`progress=0`，写入提交账号 `owner_user_id` 与已核验企业 `enterprise_id`；必须携带 UUID `requestId` 幂等键：同账号同 `requestId` 重试返回首个响应快照，内容不同返回 409；禁用/删除账号返回 403） |
 
 ### 意见反馈 `SettlementFeedbackController` — `/api/settlement/feedbacks`
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/settlement/feedbacks/list?page&pageSize` | 本企业反馈记录分页（按 `enterprise_id` 过滤，`user_name = 企业名` 兜底） |
-| POST | `/api/settlement/feedbacks/submit` | 提交反馈（复用 `FeedbackService` 建单，初始 `status=pending`，写入 `enterprise_id`） |
+| GET | `/api/settlement/feedbacks/list?page&pageSize` | 已核验企业反馈及本人提交且未关联企业的反馈分页 |
+| POST | `/api/settlement/feedbacks/submit` | 提交反馈（复用 `FeedbackService` 建单，初始 `status=pending`，写入提交账号 `owner_user_id` 与已核验企业 `enterprise_id`） |
 
 ### 企业资料 `SettlementProfileController` — `/api/settlement/profile`
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/settlement/profile` | 查询本企业资料（账号/企业名/联系人/电话/最后登录） |
+| GET | `/api/settlement/profile` | 查询本企业资料（账号/企业名/联系人/电话/最后登录/核验状态） |
 | PUT | `/api/settlement/profile` | 更新联系资料（仅联系人、电话；账号与企业名不可改） |
 | PUT | `/api/settlement/profile/password` | 修改密码（校验原密码，新密码 PBKDF2 加密入库） |
 
@@ -218,7 +218,7 @@
 | POST | `/api/ai/chat` | 管理端流式聊天（`park-` token） |
 | POST | `/api/settlement/ai/chat` | 企业端流式聊天（`settlement-` token） |
 
-请求体：`{"sessionId": string|null, "message": string}`（`sessionId` 首轮传 null，多轮传上一轮 `done` 事件返回的值）。
+请求体：`{"sessionId": string|null, "message": string}`（`sessionId` 首轮传 null，多轮传上一轮 `done` 事件返回的 UUID；服务端按身份域和认证账号隔离历史）。
 
 响应：`Content-Type: text/event-stream`，每条事件为 `data: {json}\n\n`，事件类型：
 
@@ -227,6 +227,7 @@
 | 流式正文 | `{"type":"delta","content":"文本片段"}` | 逐段/逐字推送 |
 | 结束 | `{"type":"done","sessionId":"..."}` | sessionId 供后续多轮关联 |
 | 失败 | `{"type":"error","message":"..."}` | 含「未配置模型，请先在 AI 设置中配置」等降级提示 |
+| 参考资料 | `{"type":"sources","sources":[...]}` | 实际检索来源，含 kind/id/title/version/location/excerpt；mock 不检索 |
 | 确认卡片 | `{"type":"confirm","action":"repair:create","payload":{...}}` | 对话式报修：AI 起草的待确认表单（仅企业端；工具执行时立即发射，前端在流结束后展示确认卡片） |
 
 `confirm` 事件说明（第 2 步对话式报修）：
@@ -240,3 +241,39 @@
 ## 参数校验
 
 所有写操作请求体（`*UpsertRequest` record）使用 `jakarta.validation` 注解校验，包括 `@NotBlank` / `@NotNull` / `@Min` / `@Max` / `@Pattern("^1\\d{10}$")`（手机号）等；校验失败返回 400 及首个字段错误信息。
+
+## 企业账号核验
+
+| 方法 | 路径 | 权限与说明 |
+|---|---|---|
+| GET | `/api/enterprise-accounts` | `apply:view`；keyword、verified、page、pageSize |
+| GET | `/api/enterprise-accounts/targets` | `apply:update`；搜索可授权企业 |
+| POST | `/api/enterprise-accounts/{id}/verify` | `apply:update`；body `{enterpriseId, expectedRevision, evidence}` |
+| POST | `/api/enterprise-accounts/{id}/revoke` | `apply:update`；body `{expectedRevision, evidence}` |
+| GET | `/api/enterprise-accounts/{id}/audits` | `apply:view`；分页审计 |
+
+`evidence` 必填、最多 1000 字符；申请审批通过使用申请请求的 `reason` 保存依据，最多 255 字符。操作人从服务端认证上下文取得。授权规则见 [核验管理](12-enterprise-verification.md)。
+
+## 知识文档与来源
+
+文档管理前缀 `/api/ai/knowledge/documents`，仅 super 可访问。
+
+| 方法 | 路径（相对前缀） | 说明 |
+|---|---|---|
+| GET | 空路径 | page/pageSize 分页 |
+| POST | 空路径 | multipart：file 原件；metadata 为 application/json，含 title/category/version/visibility（public/internal） |
+| GET / PUT / DELETE | `/{id}` | 解析预览 / 更新元数据（回草稿） / 删除 |
+| POST | `/{id}/publish`、`/{id}/disable` | 发布 / 停用 |
+| GET | `/{id}/download` | 下载原文件 |
+| GET | `/index-status` | 索引状态 |
+| POST | `/reindex` | 安排后台索引重建，返回成功不等于已经重建完成 |
+
+来源预览：管理端 `GET /api/ai/knowledge/sources/{kind}/{id}`；企业端 `GET /api/settlement/ai/knowledge/sources/{kind}/{id}`。服务端按当前身份和文档状态重新鉴权；来源 ID 从 `sources` 事件取得。
+
+## 聊天拒绝与超时
+
+双端聊天在 SSE 建立前按认证账号准入。默认 10 次/60 秒、每账号并发 1、进程并发 8；超限 HTTP 429，响应为 `{success:false,message:...}` 并带 `Retry-After` 秒数。不要将此响应作为 SSE 解析或立即自动重试。请求建立后默认 300000 毫秒截止，连接可写时推送 error 后结束。模型实际工作结束前仍持有并发名额，配置与边界见 [流量控制](13-ai-traffic-control.md)。
+
+## 全量统计与分页口径（2026-10-13）
+
+新增 `GET /api/list-summary/{resource}`（管理端对应 `*:view` 权限）、`GET /api/settlement/list-summary/{resource}`（当前企业账号可见数据统计），以及 `GET /api/contracts/expiring?days=3&limit=10`（`contract:view`）。允许资源、返回字段与口径见 [分页与统计](14-server-pagination.md)。双端页面显式传 page/pageSize，不再依赖列表默认 500 条；统计接口不受列表筛选影响。

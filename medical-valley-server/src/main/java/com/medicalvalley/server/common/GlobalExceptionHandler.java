@@ -2,6 +2,7 @@ package com.medicalvalley.server.common;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -17,6 +18,27 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    @ResponseStatus(HttpStatus.PAYLOAD_TOO_LARGE)
+    public ApiResponse<Void> handleUploadSize(Exception e) {
+        return ApiResponse.failure("文件不能超过 5 MB");
+    }
+
+    @ExceptionHandler(com.medicalvalley.server.ai.service.AiTrafficRejectedException.class)
+    public org.springframework.http.ResponseEntity<ApiResponse<Void>> handleAiTraffic(
+            com.medicalvalley.server.ai.service.AiTrafficRejectedException e) {
+        return org.springframework.http.ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+            .header("Retry-After", String.valueOf(e.retryAfterSeconds()))
+            .body(ApiResponse.failure(e.getMessage()));
+    }
+
+    @ExceptionHandler(ResourceConflictException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiResponse<Void> handleConflict(ResourceConflictException e) {
+        return ApiResponse.failure(e.getMessage());
+    }
+
     /**
      * 处理非法参数异常。
      * @param e 非法参数异常
@@ -26,6 +48,17 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiResponse<Void> handleIllegalArgument(IllegalArgumentException e) {
         return ApiResponse.failure(e.getMessage());
+    }
+
+    /**
+     * 处理唯一键冲突异常（并发写入兜底，正常由业务预检拦截）。
+     * @param e 唯一键冲突异常
+     * @return 失败响应
+     */
+    @ExceptionHandler(DuplicateKeyException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiResponse<Void> handleDuplicateKey(DuplicateKeyException e) {
+        return ApiResponse.failure("数据已存在，请勿重复提交");
     }
 
     /**

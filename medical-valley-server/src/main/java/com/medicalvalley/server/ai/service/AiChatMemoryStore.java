@@ -5,7 +5,7 @@ import dev.langchain4j.store.memory.chat.ChatMemoryStore;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.LinkedHashMap;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,25 +20,33 @@ public class AiChatMemoryStore implements ChatMemoryStore {
     private static final int HISTORY_LIMIT = 20;
 
     private final ChatRecordService chatRecordService;
-    private final Map<Object, List<ChatMessage>> cache = new ConcurrentHashMap<>();
+    // 限制活跃会话数量，避免用户不断新建对话导致进程内记忆无限增长。
+    private final Map<Object, List<ChatMessage>> cache = new LinkedHashMap<>(32, 0.75f, true);
 
     public AiChatMemoryStore(ChatRecordService chatRecordService) {
         this.chatRecordService = chatRecordService;
     }
 
     @Override
-    public List<ChatMessage> getMessages(Object memoryId) {
-        return cache.computeIfAbsent(memoryId,
+    public synchronized List<ChatMessage> getMessages(Object memoryId) {
+        var messages = cache.computeIfAbsent(memoryId,
             id -> new ArrayList<>(chatRecordService.recentMessages(String.valueOf(id), HISTORY_LIMIT)));
+        evict();
+        return new ArrayList<>(messages);
     }
 
     @Override
-    public void updateMessages(Object memoryId, List<ChatMessage> messages) {
+    public synchronized void updateMessages(Object memoryId, List<ChatMessage> messages) {
         cache.put(memoryId, new ArrayList<>(messages));
+        evict();
     }
 
     @Override
-    public void deleteMessages(Object memoryId) {
+    public synchronized void deleteMessages(Object memoryId) {
         cache.remove(memoryId);
+    }
+
+    private void evict() {
+        while (cache.size() > 500) cache.remove(cache.keySet().iterator().next());
     }
 }

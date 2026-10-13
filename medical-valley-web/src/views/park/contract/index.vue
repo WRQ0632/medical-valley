@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, reactive, watch } from 'vue'
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
+import { ref, computed, onMounted, reactive } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import VChart from 'vue-echarts'
 import {
@@ -22,6 +25,7 @@ import {
   deleteContract,
   getContractAmountTrend,
   getContractList,
+  getExpiringContracts,
   updateContract,
   type ContractAmountTrend,
   type ContractItem,
@@ -43,9 +47,6 @@ type ContractStatus = ContractItem['status']
 const searchQuery = ref('')
 const statusFilter = ref<string>('all')
 const typeFilter = ref<string>('all')
-const currentPage = ref(1)
-const pageSize = 10
-const contracts = ref<ContractItem[]>([])
 const enterpriseOptions = ref<EnterpriseItem[]>([])
 const dialogVisible = ref(false)
 const dialogMode = ref<'create' | 'edit' | 'view'>('create')
@@ -85,37 +86,25 @@ const typeColors = {
   other: BRAND_COLORS.orange,
 }
 
-const activeContracts = computed(() => contracts.value.filter(c => c.status === 'active'))
-const expiringContracts = computed(() => contracts.value.filter(c => c.status === 'expiring'))
-const expiredContracts = computed(() => contracts.value.filter(c => c.status === 'expired'))
-const totalAmount = computed(() => contracts.value.reduce((sum, c) => sum + c.amount, 0))
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('contract')
+const { records: contracts, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<ContractItem>(getContractList, () => ({ keyword: searchQuery.value, status: statusFilter.value, type: typeFilter.value }), 10)
+
+const totalAmount = computed(() => summary.value.amount)
 
 const stats = computed(() => [
-  { title: '有效合同', value: activeContracts.value.length, suffix: '份', trend: 2, trendLabel: '份', gradient: 'blue' as GradientType },
-  { title: '即将到期', value: expiringContracts.value.length, suffix: '份', trend: -1, trendLabel: '份', gradient: 'orange' as GradientType },
-  { title: '已到期', value: expiredContracts.value.length, suffix: '份', trend: 0, trendLabel: '份', gradient: 'purple' as GradientType },
-  { title: '合同总金额', value: totalAmount.value, suffix: '元', trend: 8.5, trendLabel: '%', gradient: 'cyan' as GradientType },
+  { title: '有效合同', value: (summary.value.byStatus['active'] ?? 0), suffix: '份', trend: 0, trendLabel: '', gradient: 'blue' as GradientType },
+  { title: '即将到期', value: (summary.value.byStatus['expiring'] ?? 0), suffix: '份', trend: 0, trendLabel: '', gradient: 'orange' as GradientType },
+  { title: '已到期', value: (summary.value.byStatus['expired'] ?? 0), suffix: '份', trend: 0, trendLabel: '', gradient: 'purple' as GradientType },
+  { title: '合同总金额', value: totalAmount.value, suffix: '元', trend: 0, trendLabel: '', gradient: 'cyan' as GradientType },
 ])
 
-const filteredContracts = computed(() => {
-  return contracts.value.filter((c) => {
-    const matchesSearch =
-      c.contractNo.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      c.enterpriseName.includes(searchQuery.value)
-    const matchesStatus = statusFilter.value === 'all' || c.status === statusFilter.value
-    const matchesType = typeFilter.value === 'all' || c.contractType === typeFilter.value
-    return matchesSearch && matchesStatus && matchesType
-  })
-})
 
-const expiringWithin3Days = computed(() => {
-  const now = new Date()
-  const threeDaysLater = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000)
-  return contracts.value.filter(c => {
-    const expireDate = new Date(c.expireDate)
-    return expireDate >= now && expireDate <= threeDaysLater
-  })
-})
+const expiringWithin3Days = ref<ContractItem[]>([])
+const loadExpiring = async () => {
+  try { expiringWithin3Days.value = (await getExpiringContracts(3, 10)).records }
+  catch { expiringWithin3Days.value = []; ElMessage.error('加载到期提醒失败') }
+}
 
 // 合同金额月度趋势（接口返回单位为元，图表按万元展示）
 const monthlyTrend = ref<ContractAmountTrend>({ months: [], amounts: [] })
@@ -127,12 +116,7 @@ const monthlyTrendAverage = computed(() => {
   return Math.round(total / monthlyTrendData.value.length)
 })
 
-const totalPages = computed(() => Math.max(1, Math.ceil(filteredContracts.value.length / pageSize)))
-
-const paginatedContracts = computed(() => {
-  const start = (currentPage.value - 1) * pageSize
-  return filteredContracts.value.slice(start, start + pageSize)
-})
+const paginatedContracts = computed(() => contracts.value)
 
 const getStatusLabel = (status: ContractStatus) => {
   return getDictLabel('contract_status', status)
@@ -173,22 +157,17 @@ const resetContractForm = () => {
   contractForm.amount = 0
 }
 
-const loadContracts = async () => {
-  try {
-    const data = await getContractList()
-    contracts.value = data.records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载合同数据失败', type: 'error', plain: true })
-  }
-}
+const loadContracts = async () => { await Promise.all([reload(), loadSummary(), loadExpiring(), loadAmountTrend()]) }
 
-const loadEnterpriseOptions = async () => {
+let enterpriseRequest = 0
+const loadEnterpriseOptions = async (keyword = '') => {
+  const request = ++enterpriseRequest
   try {
-    const data = await getEnterpriseList({})
+    const data = await getEnterpriseList({ keyword, page: 1, pageSize: 30 })
+    if (request !== enterpriseRequest) return
     enterpriseOptions.value = data.records
     const firstEnterprise = enterpriseOptions.value[0]
-    if (!contractForm.enterpriseId && firstEnterprise) {
+    if (!keyword && !contractForm.enterpriseId && firstEnterprise) {
       contractForm.enterpriseId = firstEnterprise.id
     }
   } catch (error) {
@@ -204,7 +183,11 @@ const loadAmountTrend = async () => {
   }
 }
 
-const openContractDialog = (mode: 'create' | 'edit' | 'view', item?: ContractItem) => {
+let dialogRequest = 0
+const openContractDialog = async (mode: 'create' | 'edit' | 'view', item?: ContractItem) => {
+  const request = ++dialogRequest
+  if (item) await loadEnterpriseOptions(item.enterpriseName)
+  if (request !== dialogRequest) return
   dialogMode.value = mode
 
   if (!item) {
@@ -212,7 +195,7 @@ const openContractDialog = (mode: 'create' | 'edit' | 'view', item?: ContractIte
   } else {
     currentContractId.value = item.id
     contractForm.contractNo = item.contractNo
-    contractForm.enterpriseId = enterpriseOptions.value.find((enterprise) => enterprise.name === item.enterpriseName)?.id ?? 0
+    contractForm.enterpriseId = item.enterpriseId ?? enterpriseOptions.value.find((enterprise) => enterprise.name === item.enterpriseName)?.id ?? 0
     contractForm.contractType = item.contractType
     contractForm.signingDate = item.signingDate
     contractForm.expireDate = item.expireDate
@@ -307,12 +290,6 @@ const handleAction = async (action: string, row?: ContractItem) => {
   }
 }
 
-const goToPage = (page: number) => {
-  if (page < 1 || page > totalPages.value) {
-    return
-  }
-  currentPage.value = page
-}
 
 const tooltipStyle = computed(() => ({
   backgroundColor: chartTheme.value.tooltipBg,
@@ -398,10 +375,10 @@ const monthlyTrendOption = computed(() => ({
 
 const contractTypePieOption = computed(() => {
   const typeData = {
-    lease: contracts.value.filter(c => c.contractType === 'lease').length,
-    service: contracts.value.filter(c => c.contractType === 'service').length,
-    management: contracts.value.filter(c => c.contractType === 'management').length,
-    other: contracts.value.filter(c => c.contractType === 'other').length,
+    lease: (summary.value.byType['lease'] ?? 0),
+    service: (summary.value.byType['service'] ?? 0),
+    management: (summary.value.byType['management'] ?? 0),
+    other: (summary.value.byType['other'] ?? 0),
   }
   return {
     backgroundColor: 'transparent',
@@ -437,18 +414,9 @@ onMounted(() => {
   resetContractForm()
   void loadEnterpriseOptions()
   void loadContracts()
-  void loadAmountTrend()
 })
 
-watch([searchQuery, statusFilter, typeFilter], () => {
-  currentPage.value = 1
-})
 
-watch(totalPages, (value) => {
-  if (currentPage.value > value) {
-    currentPage.value = value
-  }
-})
 </script>
 
 <template>
@@ -472,7 +440,8 @@ watch(totalPages, (value) => {
     </header>
 
     <!-- 统计卡片 -->
-    <section class="stats-row">
+    <p style="color: var(--text-secondary); font-size: 12px">以下统计为全部记录，不随列表筛选或翻页变化</p>
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <StatCard
         v-for="stat in stats"
         :key="stat.title"
@@ -489,7 +458,7 @@ watch(totalPages, (value) => {
     <section class="charts-row">
       <!-- 左侧图表区 -->
       <div class="charts-left">
-        <ChartCard title="合同金额月度趋势" subtitle="近12个月合同金额变化" class="chart-flex-1 chart-flex-1--trend">
+        <ChartCard v-if="!summaryLoading && !summaryError" title="合同金额月度趋势" subtitle="近12个月合同金额变化" class="chart-flex-1 chart-flex-1--trend">
           <template #actions>
             <div class="chart-summary">
               <span class="chart-summary__item">
@@ -505,7 +474,7 @@ watch(totalPages, (value) => {
           </template>
           <v-chart :option="monthlyTrendOption" autoresize class="trend-chart" />
         </ChartCard>
-        <ChartCard title="合同类型分布" subtitle="各类型合同占比" class="chart-flex-1">
+        <ChartCard v-if="!summaryLoading && !summaryError" title="合同类型分布" subtitle="各类型合同占比" class="chart-flex-1">
           <v-chart :option="contractTypePieOption" autoresize class="pie-chart" />
         </ChartCard>
       </div>
@@ -516,7 +485,7 @@ watch(totalPages, (value) => {
           <div class="panel__header">
             <h3><el-icon :size="16"><Warning /></el-icon> 即将到期提醒</h3>
             <span class="badge badge--warning" v-if="expiringWithin3Days.length > 0">
-              {{ expiringWithin3Days.length }}份
+              {{ summary.nearExpiryCount }}份
             </span>
           </div>
           <div class="reminder-list" v-if="expiringWithin3Days.length > 0">
@@ -663,19 +632,7 @@ watch(totalPages, (value) => {
       </div>
 
       <!-- 分页 -->
-      <div class="pagination-bar">
-        <span class="pagination-info">共 {{ filteredContracts.length }} 条数据</span>
-        <div class="pagination">
-          <button class="pagination-btn" :disabled="currentPage === 1" @click="goToPage(currentPage - 1)">
-            &lt;
-          </button>
-          <button class="pagination-btn is-active">{{ currentPage }}</button>
-          <span class="pagination-summary">/ {{ totalPages }}</span>
-          <button class="pagination-btn" :disabled="currentPage === totalPages" @click="goToPage(currentPage + 1)">
-            &gt;
-          </button>
-        </div>
-      </div>
+
     </section>
 
     <el-dialog
@@ -689,7 +646,7 @@ watch(totalPages, (value) => {
           <el-input v-model="contractForm.contractNo" :disabled="dialogMode === 'view'" />
         </el-form-item>
         <el-form-item label="关联企业">
-          <el-select v-model="contractForm.enterpriseId" style="width: 100%" :disabled="dialogMode === 'view'">
+          <el-select filterable remote :remote-method="loadEnterpriseOptions" v-model="contractForm.enterpriseId" style="width: 100%" :disabled="dialogMode === 'view'">
             <el-option
               v-for="item in enterpriseOptions"
               :key="item.id"
@@ -745,6 +702,12 @@ watch(totalPages, (value) => {
         </div>
       </template>
     </el-dialog>
+    <el-alert v-if="summaryError" :title="'全量统计不可用：' + summaryError" type="error" :closable="false" show-icon />
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
+    <div v-loading="loading" style="min-height: 36px; margin-top: 16px">
+      <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+        :disabled="loading" layout="total, prev, pager, next, jumper" />
+    </div>
   </div>
 </template>
 

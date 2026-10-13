@@ -1,3 +1,4 @@
+import { listQueryString, type ListQuery } from '@/composables/useServerList'
 /**
  * 企业端服务模块
  * 提供入驻企业端用户的登录、申请、合同、报修、公告等操作
@@ -87,8 +88,8 @@ export const settlementRegister = (data: {
  * 获取企业端申请列表
  * @returns 申请分页数据
  */
-export const getSettlementApplyList = () =>
-  requestData<ApplyPageResponse>('/api/settlement/apply/list', {
+export const getSettlementApplyList = (query: ListQuery = {}) =>
+  requestData<ApplyPageResponse>(`/api/settlement/apply/list${listQueryString(query)}`, {
     tokenKey: 'settlement-token',
   })
 
@@ -124,8 +125,8 @@ export interface SettlementContractItem {
  * 获取企业端合同列表
  * @returns 合同分页数据
  */
-export const getSettlementContractList = () =>
-  requestData<ContractPageResponse>('/api/settlement/contracts/list', {
+export const getSettlementContractList = (query: ListQuery = {}) =>
+  requestData<ContractPageResponse>(`/api/settlement/contracts/list${listQueryString(query)}`, {
     tokenKey: 'settlement-token',
   })
 
@@ -160,6 +161,7 @@ export interface SettlementRepairItem {
  * 报修请求载荷（企业端）
  */
 export interface SettlementRepairPayload {
+  requestId: string                           // 同一提交重试必须复用的 UUID
   repairType: string                         // 报修类型
   content: string                             // 报修内容
   reporter: string                           // 报修人
@@ -170,8 +172,8 @@ export interface SettlementRepairPayload {
  * 获取企业端报修列表
  * @returns 报修分页数据
  */
-export const getSettlementRepairList = () =>
-  requestData<RepairPageResponse>('/api/settlement/repairs/list', {
+export const getSettlementRepairList = (query: ListQuery = {}) =>
+  requestData<RepairPageResponse>(`/api/settlement/repairs/list${listQueryString(query)}`, {
     tokenKey: 'settlement-token',
   })
 
@@ -222,8 +224,8 @@ export interface SettlementFeedbackPayload {
  * 获取企业端反馈列表
  * @returns 反馈分页数据
  */
-export const getSettlementFeedbackList = () =>
-  requestData<FeedbackPageResponse>('/api/settlement/feedbacks/list', {
+export const getSettlementFeedbackList = (query: ListQuery = {}) =>
+  requestData<FeedbackPageResponse>(`/api/settlement/feedbacks/list${listQueryString(query)}`, {
     tokenKey: 'settlement-token',
   })
 
@@ -254,6 +256,7 @@ export const submitSettlementFeedback = (payload: SettlementFeedbackPayload) =>
  * 企业资料结构（企业端）
  */
 export interface SettlementProfile {
+  enterpriseVerified: boolean
   account: string                            // 账号
   enterpriseName: string                     // 企业名称
   contactName: string                        // 联系人
@@ -314,8 +317,8 @@ export interface SettlementNoticeItem {
  * 获取企业端公告列表
  * @returns 公告分页数据
  */
-export const getSettlementNoticeList = () =>
-  requestData<NoticePageResponse>('/api/settlement/notices/list', {
+export const getSettlementNoticeList = (query: ListQuery = {}) =>
+  requestData<NoticePageResponse>(`/api/settlement/notices/list${listQueryString(query)}`, {
     tokenKey: 'settlement-token',
   })
 

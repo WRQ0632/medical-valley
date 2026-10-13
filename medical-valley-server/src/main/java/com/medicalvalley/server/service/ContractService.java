@@ -1,5 +1,6 @@
 package com.medicalvalley.server.service;
 
+import com.medicalvalley.server.common.PageBounds;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.contract.ContractAmountTrendResponse;
@@ -38,6 +39,7 @@ public class ContractService {
      * @return 分页后的合同列表
      */
     public PageResponse<ContractItem> listContracts(String keyword, String status, String type, int page, int pageSize) {
+        PageBounds.check(page, pageSize);
         int offset = (page - 1) * pageSize;
         List<ContractItem> records = parkQueryMapper.listContracts(keyword, status, type, offset, pageSize);
         long total = parkQueryMapper.countContractsByFilter(keyword, status, type);
@@ -114,25 +116,50 @@ public class ContractService {
     }
 
     /**
+     * 查询未来指定天数内即将到期的合同（合同到期预警）。
+     *
+     * @param days 未来天数（由调用方收敛边界）
+     * @param limit 最大返回条数
+     * @return 即将到期合同分页（单页，total 为范围内总数）
+     */
+    public PageResponse<ContractItem> listExpiringContracts(int days, int limit) {
+        PageBounds.check(1, limit);
+        List<ContractItem> records = parkQueryMapper.listExpiringContracts(days, limit);
+        long total = parkQueryMapper.countExpiringContractsWithin(days);
+        return PageResponse.of(records, total, 1, limit);
+    }
+
+    /**
      * 获取近12个月的合同金额月度趋势
      * 无合同签订的月份补零，保证返回完整的12个月序列
      *
      * @return 合同金额月度趋势数据（金额单位：元）
      */
     public ContractAmountTrendResponse getAmountTrend() {
+        return getAmountTrend(12);
+    }
+
+    /**
+     * 获取近 N 个月的合同金额月度趋势
+     * 无合同签订的月份补零，保证返回完整的 N 个月序列
+     *
+     * @param months 统计月数（由调用方收敛边界）
+     * @return 合同金额月度趋势数据（金额单位：元）
+     */
+    public ContractAmountTrendResponse getAmountTrend(int months) {
         Map<String, Long> amountByMonth = new HashMap<>();
-        for (ContractMonthlyAmount row : parkQueryMapper.listContractAmountByMonth()) {
+        for (ContractMonthlyAmount row : parkQueryMapper.listContractAmountSinceMonths(months - 1)) {
             amountByMonth.put(row.month(), row.amount());
         }
-        List<String> months = new ArrayList<>();
+        List<String> monthLabels = new ArrayList<>();
         List<Long> amounts = new ArrayList<>();
         YearMonth current = YearMonth.now();
-        for (int i = 11; i >= 0; i--) {
+        for (int i = months - 1; i >= 0; i--) {
             String month = current.minusMonths(i).toString();
-            months.add(month);
+            monthLabels.add(month);
             amounts.add(amountByMonth.getOrDefault(month, 0L));
         }
-        return new ContractAmountTrendResponse(months, amounts);
+        return new ContractAmountTrendResponse(monthLabels, amounts);
     }
 
     /**

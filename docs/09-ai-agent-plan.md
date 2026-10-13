@@ -1,10 +1,10 @@
 # 09 AI Agent 功能规划（讨论稿）
 
-> 本文档是 AI Agent 功能的讨论与规划汇总。状态：**第 1 步前后端已完成、第 2 步前后端已完成**（2026-08-14，均经 mock 联调 + build/lint 验证，待真实模型联调与 UI 人工点验），第 3~4 步仍在规划中。
+> 本文保留早期规划与阶段记录。2026-10-12 当前实现：双端聊天与模型配置、报修草稿确认、知识库管理和参考资料、企业核验审计、账号限流与并发控制、管理端只读运营统计工具底座。真实模型联调按项目安排暂缓，mock 不代表真实模型质量已验收。招商辅助与工单闭环仍在规划中；当前待办见 [已知问题](08-known-issues.md)。
 
 ## 一、产品定位（大前提）
 
-通用园区管理模板 + AI Agent，"改名即交付"——医疗园区、低空经济园区、孵化器、众创空间通用。目标客户是中小园区 / 民营产业园 / 孵化器，即头部厂商看不上、外包公司做不好的空档市场。
+产品设想为园区管理底座 + AI 服务，目标客户暂定中小园区、民营产业园与孵化器。跨园区交付需核对各客户流程、权限、知识材料与部署条件，不能只改名称就认定可交付；客户定位与竞争判断仍需实际试点验证。
 
 ## 二、技术方案（底座）
 
@@ -35,7 +35,7 @@
 **③ 自然语言查数**
 
 - 示例："30 天内到期的合同有哪些""上月工单平均处理时长" → 输出表格 + 图表
-- 实现约束：不放任模型自由写 SQL，提供一组预定义的只读统计工具函数供其选择；schema 仅十几张表，准确率可控
+- 实现约束：不放任模型自由写 SQL，提供一组预定义的只读统计工具函数供其选择；当前 bootstrap 有 18 张表，回答准确率仍须用业务问题集评测
 - 定位为演示杀手锏
 
 **④ 工单闭环 Agent（唯一的真 Agent）**
@@ -61,18 +61,27 @@
 |------|------|---------|------|
 | 1 | 模型配置底座 + 企业端智能客服 | 1~1.5 周（打通全链路） | **前后端已完成**（2026-08-14）。后端：`ai/` 包 + `mv_model_config` / `mv_ai_chat_record` 两表 + SSE 双端聊天接口 + RAG（公告 + ai-knowledge 文档）+ 企业端三个 @Tool；mock 验证通过，待真实模型联调。前端：`services/ai.ts`（配置 CRUD/启停/连通性测试 + fetch 流式解析 SSE，处理 data 粘包/跨 chunk 半行/心跳行，支持 AbortSignal 停止）、`components/ai/ChatWidget.vue`（双布局挂载的悬浮聊天窗，markdown-it `html:false` 渲染防 XSS，多轮 sessionId，Enter 发送/可中途停止/新对话）、`views/park/ai-setting`（super 专属模型设置页，路由 + 侧边栏菜单均已做 super 过滤）；build（vue-tsc）与 lint 0 错误，curl 联调双端 SSE、配置 CRUD、权限边界（park 角色 403、无 token 401）均通过；UI 未人工点验 |
 | 2 | 对话式报修 | 3~5 天 | **前后端已完成**（2026-08-14）。后端：`RepairTools` 起草工具（不写库，字段缺失让模型追问、类型映射字典 `repair_type` code）+ SSE `confirm` 事件（`action=repair:create`，payload 对齐 `/api/settlement/repairs/submit` 请求体，工具执行时立即发射）+ mock 报修场景（关键词触发演示 confirm）；mock 验证通过（企业端有 confirm、管理端无），待真实模型联调。前端：`streamChat` 增加 `onConfirm` 回调；ChatWidget 企业端渲染报修确认卡片（类型 `getDictLabel('repair_type', code)` 转中文，展示内容/位置/联系人/电话），confirm 先暂存、done 后再展示（兼容真实模型下与 delta 交错），「确认提交」走 `submitSettlementRepair`（成功显示工单号 + 追加 system 消息，失败保持可重试），「取消」置灰，卡片状态一次性；park 端忽略 confirm。build（vue-tsc）/lint 0 错误，curl 验证 mock confirm 事件格式与时序（delta 结束后、done 之前）及提交接口返回 `repairNo`；UI 未人工点验 |
-| 3 | 管理端自然语言查数 | 1 周（工具函数定义是细活） | 规划中 |
+| 3 | 管理端自然语言查数 | 1 周（工具函数定义是细活） | **工具底座已完成（2026-10-12），待真实模型联调**。后端：新增 `ai/tool/ParkStatsTools` 7 个 @Tool 只读统计方法（运营总览、到期合同预警 N 天默认 30 上限 365、合同金额趋势 N 月默认 12 上限 24、报修统计、反馈时效、企业行业/规模分布、场地车位使用率），全部委托现有 Service 只读方法、无自由 SQL；每个方法先查 UserContext 权限（复用 `*:view` 资源权限，运营总览对齐 DashboardController 挂 `space:view` 的现有先例），无权限返回提示文本不抛异常，参数越界自动纠正。`AiChatService.buildParkStream` 按请求 new ParkStatsTools 并挂载，仅管理端；企业端 SettlementTools 不变；ParkAssistant 系统提示新增统计类问题调用工具的规则。Mapper 新增只读 SQL 3 条（合同金额趋势、到期合同列表与计数），ContractService 相应新增两个重载。验证：`ParkStatsToolsTest` 13 例（Mockito 纯单元）+ `ContractStatsIsolationTest` 4 例（真实 MySQL 隔离库，覆盖到期过滤/排序/LIMIT/计数一致、趋势补零序列、边界纠正全链路）通过，全量后端 68 项测试 0 失败 0 跳过；未调用真实模型，工具选择准确率与回答质量待联调评测（mock 不触发真实工具调用）。输出目前只到文本/markdown 表格，规划中的图表未做；前端无改动（模型输出文本由 ChatWidget 现有 markdown 渲染） |
 | 4 | 工单闭环 Agent | 1~1.5 周（含定时任务） | 规划中 |
 
-## 六、配套商业结论
+## 六、商业假设（待客户验证）
 
-- **定价**：主报价 2.98 万/年（含 AI），续费 1.2 万/年；本地大模型部署版 4.98 万起；token 费用客户自充 Key，不打包；月付挂 2980 元/月作为锚点引导年付
+- **定价设想（未经成交与成本验证）**：主报价 2.98 万/年（含 AI），续费 1.2 万/年；本地大模型部署版 4.98 万起；token 费用客户自充 Key，不打包；月付挂 2980 元/月作为锚点引导年付
 - **AI 不拆卖**：全部打包进主版本，避免客户砍掉 AI 后产品失去差异化
 - **后续产品主线**：AI 之后向"管钱"（收费账单模块）与"管招商"（招商 CRM）升级，AI 催收话术、招商文案生成自然衔接
-- **竞争判断**：系统本身处红海，AI Agent 是唯一差异化，窗口期约 1~2 年——用 AI 抢客户，用续费留客户
+- **早期竞争观点**：AI 能力可能提供差异化，但不能据此认定它是唯一优势或预测具体市场窗口期；需用园区试点与客户付款意愿验证。
 - **商业化前置短板**（需在交付前补齐，详见 [08-已知问题](./08-known-issues.md)）：
   1. ~~会话持久化（Redis 替换内存会话）~~ **已完成（2026-08-14）**：按零新增中间件原则改为 MySQL `mv_session` 表持久化（未引入 Redis），重启不掉线
-  2. ~~真分页 + 企业 ID 数据隔离（替换 enterprise_name 字符串匹配）~~ **已完成（2026-08-14）**：全部列表接口改服务端真分页（`LIMIT/OFFSET` + `COUNT`，`page`/`pageSize` 默认 1/500，企业列表 1/10）；四张企业端相关表加 `enterprise_id` 列并按名回填（`sql/migration_enterprise_isolation.sql`），审批通过自动建档并回写关联，企业端查询 `enterprise_id` 为主、名称兜底，改名不断联（已回归验证）；企业页/管理员页分布图表改接 `/api/enterprises/stats/distribution`、`/api/admins/stats/distribution`
+  2. **分页与企业隔离已实现并再次修复（2026-10-12）**：列表使用服务端分页；新版企业访问按已核验企业 ID 与本人提交账号隔离，完全取消名称兜底，增加人工核验与审计。历史按名回填不能作为可信身份。
   3. ~~定时任务（合同到期 / 工单超时自动流转）~~ **已完成（2026-08-14）**：新增 `StatusScheduler`，合同每天 01:17（过期 / 临期）、工单每小时第 23 分钟（超时）自动流转，阈值走 `app.jobs.*` 配置，启动后立即执行一遍收敛存量数据
   4. ~~清理演示数据（`ParkQueryService`、`ParkDataStore`、前端硬编码图表）~~ **已完成（2026-08-14）**：grep 确认零引用后删除两个遗留类；前端合同趋势 / 报修 / 反馈三处硬编码图表及 `ParkHeader` 通知下拉改接真实统计接口（`/api/contracts/amount-trend`、`/api/repairs/stats`、`/api/feedbacks/stats/process-time`、`/api/notices?range=week`），报修因无完成时间字段改为展示状态统计 / 平均进度 / 完成率等真实指标
   5. ~~部署标准化（合并 SQL 脚本、一键初始化）~~ **已完成（2026-08-14）**：`dict_data.sql` / `optimization_v2.sql` / `settlement_enterprise_user.sql` 有效内容全部并入 `mysql_bootstrap.sql`（消除 `mv_dict` 两版结构冲突，保留代码兼容的 `(type, code)` 复合主键版；`mv_contract` 复合索引并入建表语句），新装一个脚本完成，旧脚本删除；新增 `sql/init.sh` 一键初始化（环境变量/交互输入连接信息 + 结果校验）；新增根目录 `docker-compose.yml`（mysql:8.0 + 自动初始化 + 健康检查）；`application.yml` 用户名密码改 `DB_USERNAME`/`DB_PASSWORD` 环境变量占位（默认值不变）；`application-mysql.example.yml` 删除无效的 `mapper-locations`；已用全新库 `medical_valley_test` 实测启动并抽查接口通过
+
+## 七、当前后续顺序
+
+1. 先在目标园区确定实际流程、知识材料与可验收问题集，形成试点范围；这是商业建议，不是代码已完成项。
+2. 不接付费模型期间可继续做知识整理、权限和业务回归、部署与备份恢复演练；mock 只用于流程展示。
+3. 恢复真实模型联调后评测问答、来源、拒答和报修工具行为，再决定是否验收 AI 能力。
+4. 管理端预定义只读统计工具已实现（2026-10-12），其真实模型工具选择准确率与回答质量随联调评测；若试点需要工单闭环，另行实现人工确认写操作，不将规划功能提前计入已交付范围。
+
+单实例聊天保护已完成，默认额度及验证见 [流量控制](13-ai-traffic-control.md)。多实例、费用预算与 OCR 当前均未完成。

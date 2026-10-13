@@ -1,3 +1,4 @@
+import { listQueryString, type ListQuery } from '@/composables/useServerList'
 /**
  * 入驻申请服务模块
  * 提供入驻申请单的增删改查操作
@@ -28,7 +29,7 @@ interface ApplyPageResponse {
  * 获取入驻申请列表
  * @returns 申请分页数据
  */
-export const getApplyList = () => requestData<ApplyPageResponse>('/api/applies')
+export const getApplyList = (query: ListQuery = {}) => requestData<ApplyPageResponse>(`/api/applies${listQueryString(query)}`)
 
 /**
  * 入驻申请创建/更新请求载荷

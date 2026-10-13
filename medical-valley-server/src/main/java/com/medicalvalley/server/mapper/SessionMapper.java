@@ -62,6 +62,21 @@ public interface SessionMapper {
     int deleteSession(@Param("token") String token, @Param("userType") String userType);
 
     /**
+     * 删除指定用户除保留 token 外的全部会话（改密后踢掉其他登录态）。
+     * @param userId 用户ID
+     * @param userType 用户类型（park / settlement）
+     * @param keepToken 需要保留的当前会话Token；为 null 时删除该用户全部会话
+     * @return 删除行数
+     */
+    @Delete("""
+        DELETE FROM mv_session
+        WHERE user_id = #{userId}
+          AND user_type = #{userType}
+          AND (#{keepToken} IS NULL OR token <> #{keepToken})
+        """)
+    int deleteUserSessions(@Param("userId") long userId, @Param("userType") String userType, @Param("keepToken") String keepToken);
+
+    /**
      * 清理所有过期会话（读写时顺带调用）。
      * @return 删除行数
      */

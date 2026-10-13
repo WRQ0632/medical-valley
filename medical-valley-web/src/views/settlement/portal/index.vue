@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getListSummary } from '@/services/listSummary'
 import { ref, computed, inject, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -10,7 +11,7 @@ import {
   CircleCheck,
   ArrowRight,
 } from '@element-plus/icons-vue'
-import { getSettlementApplyList, getSettlementNoticeList } from '@/services/settlement'
+import { getSettlementNoticeList } from '@/services/settlement'
 
 const router = useRouter()
 
@@ -56,14 +57,13 @@ const applyStatuses = computed<ApplyStatus[]>(() => [
 const loadPortalData = async () => {
   try {
     const [applyPage, noticePage] = await Promise.all([
-      getSettlementApplyList(),
-      getSettlementNoticeList(),
+      getListSummary('apply', 'settlement'),
+      getSettlementNoticeList({ page: 1, pageSize: 3 }),
     ])
-    const records = applyPage.records
     applyCounts.value = {
-      pending: records.filter(r => r.status === 'pending').length,
-      processing: records.filter(r => r.status === 'processing').length,
-      approved: records.filter(r => r.status === 'approved').length,
+      pending: applyPage.byStatus.pending ?? 0,
+      processing: applyPage.byStatus.processing ?? 0,
+      approved: applyPage.byStatus.approved ?? 0,
     }
     notices.value = noticePage.records.slice(0, 3).map(n => ({ title: n.title, date: n.publishDate }))
   } catch (error) {

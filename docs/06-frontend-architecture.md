@@ -63,6 +63,8 @@
 | `/park/feedback` | `park-feedback` | super / park / property |
 | `/park/admin` | `park-admin` | super |
 | `/park/ai-setting` | `park-ai-setting` | super |
+| `/park/knowledge` | `park-knowledge` | super |
+| `/park/enterprise-accounts` | `park-enterprise-accounts` | super / park / property（只读） |
 
 ### 路由守卫（`router/index.ts` 的 `beforeEach`）
 
@@ -89,7 +91,7 @@
 - `requestData<T>`：解包 `ApiEnvelope<T>`（`{success, message, data}`），`success=false` 时 ElMessage 报错并抛 `ApiError`。
 - 企业端接口通过 `tokenKey: 'settlement-token'` 请求选项注入企业端 token（`services/settlement.ts` 已统一改造，不再手动拼 `Authorization` 头）。
 
-### 业务服务层（`src/services/`，14 个模块）
+### 业务服务层（`src/services/`）
 
 | 模块 | 主要方法 → 接口 |
 |------|----------------|
@@ -106,7 +108,9 @@
 | `admin.ts` | `getAdminList`、增删改 → `/api/admins` |
 | `dict.ts` | `getAllDicts` / `getDictsByType` → `/api/dicts*`；`loadAllDicts`（模块级 `dictCache` 缓存）、`getDictLabel` / `getDictOptions`（同步读缓存） |
 | `settlement.ts` | 企业端全部接口：`settlementLogin` / `settlementRegister` / `getSettlementApplyList` / `submitSettlementApply` / `getSettlementContractList` / `getSettlementRepairList` / `submitSettlementRepair` / `getSettlementFeedbackList` / `submitSettlementFeedback` / `getSettlementProfile` / `updateSettlementProfile` / `changeSettlementPassword` / `getSettlementNoticeList` |
-| `ai.ts` | 模型配置 CRUD + 启停 + 连通性测试 → `/api/ai/config*`（仅 super，enable/disable 为 POST）；`streamChat(message, sessionId, callbacks, scope, signal)` → `POST /api/ai/chat`（park）/ `POST /api/settlement/ai/chat`（settlement），fetch + ReadableStream 自解析 SSE（不用 EventSource，因需 `Authorization` 头），处理 data 粘包/跨 chunk 半行/心跳注释行，回调 `onDelta`/`onDone`/`onError`/`onConfirm`（confirm 事件带 `action` + `payload`，如 `repair:create` 报修起草），支持 `AbortSignal` 中途停止 |
+| `knowledge.ts` | 知识文档上传、预览、发布、停用、下载、索引状态与来源预览 |
+| `enterpriseVerification.ts` | 企业账号分页查询、目标企业检索、核验、撤销与审计查询 |
+| `ai.ts` | 模型配置 CRUD + 启停 + 连通性测试 → `/api/ai/config*`（仅 super，enable/disable 为 POST）；`streamChat(message, sessionId, callbacks, scope, signal)` → `POST /api/ai/chat`（park）/ `POST /api/settlement/ai/chat`（settlement），fetch + ReadableStream 自解析 SSE（不用 EventSource，因需 `Authorization` 头），处理 data 粘包/跨 chunk 半行/心跳注释行，回调 `onDelta`/`onDone`/`onError`/`onConfirm`/`onSources`（confirm 事件带 `action` + `payload`，如 `repair:create` 报修起草），支持 `AbortSignal` 中途停止 |
 
 业务实体类型（`EnterpriseItem`、`SpaceItem`、`ContractItem` 等）就近定义在各 service 文件内并导出。
 
@@ -124,7 +128,7 @@
 
 ### `src/components/layout/`
 
-- `ParkSidebar.vue`：管理端侧边栏，菜单按 `authStore.userInfo.role` 过滤（四组：总览/园区管理/运营服务/系统管理，系统管理组含「管理员管理」「AI 设置」，均 `roles: ['super']`）
+- `ParkSidebar.vue`：管理端侧边栏，菜单按 `authStore.userInfo.role` 过滤（四组：总览/园区管理/运营服务/系统管理，系统管理组含「管理员管理」「AI 设置」「知识库管理」，均 `roles: ['super']`）
 - `ParkHeader.vue`：管理端头部（搜索、通知下拉【调 `/api/notices?range=week`，为空时回退最新 5 条已发布公告】、用户下拉、主题切换）
 
 ### `src/components/ai/`
@@ -143,8 +147,20 @@
 | 页面 | 图表 | 数据来源 |
 |------|------|----------|
 | `park/dashboard` | 场地使用趋势折线、企业入驻柱状、报修类型环形饼图、车位使用率仪表盘 | `/api/dashboard/chart-data` |
-| `park/enterprise` | 行业分布饼图、规模分布柱状图 | 列表数据前端聚合 |
-| `park/contract` | 合同金额月度趋势折线、类型分布饼图 | 趋势图 `/api/contracts/amount-trend`；饼图列表数据前端聚合 |
-| `park/repair` | 类型分布饼图、各状态工单数量柱状图（附处理中平均进度、完成率指标） | 饼图列表数据前端聚合；柱状图与指标 `/api/repairs/stats` |
-| `park/feedback` | 类型分布饼图、处理时效柱状图（按反馈类型分组的平均处理时长） | 饼图列表数据前端聚合；柱状图 `/api/feedbacks/stats/process-time` |
-| `park/admin` | 角色分布饼图、部门人员柱状图 | 列表数据前端聚合 |
+| `park/enterprise` | 行业分布饼图、规模分布柱状图 | `/api/enterprises/stats/distribution` |
+| `park/contract` | 合同金额月度趋势折线、类型分布饼图 | 趋势图 `/api/contracts/amount-trend`；类型图 `/api/list-summary/contract` 全量聚合 |
+| `park/repair` | 类型分布饼图、各状态工单数量柱状图（附处理中平均进度、完成率指标） | 饼图 `/api/list-summary/repair` 全量聚合；柱状图与指标 `/api/repairs/stats` |
+| `park/feedback` | 类型分布饼图、处理时效柱状图（按反馈类型分组的平均处理时长） | 饼图 `/api/list-summary/feedback` 全量聚合；柱状图 `/api/feedbacks/stats/process-time` |
+| `park/admin` | 角色分布饼图、部门人员柱状图 | `/api/admins/stats/distribution` |
+
+## 新增页面与聊天反馈
+
+知识库页面仅 super 可见，提供文档管理、解析预览和后台索引状态。聊天参考资料来自后端 `sources` 事件，点击后请求当前授权范围内的原文预览；参考资料代表检索命中，不能视为每个回答结论都已被证实。
+
+企业账号核验页面支持搜索、核验状态筛选、分页、核验/撤销依据填写与只读审计弹窗；property 无授权按钮。企业资料页显示身份核验状态，未核验账号仍可使用公开信息与本人服务。
+
+SSE 建立前的 429 JSON 与流内超时 error 均在聊天页显示；前端不自动重试聊天，避免反复消耗请求额度。
+
+## 列表与统计状态（2026-10-13）
+
+新增 `useServerList`、`useListSummary` 和 `services/listSummary.ts`，双端业务列表统一服务端分页，处理筛选变化、旧响应、末页删除与统计失败。管理端统计为全量口径，企业端为当前账号可见记录口径。前端 `npm test` 已包含 6 项行为回归，详见 [分页与统计](14-server-pagination.md)。

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -16,7 +19,6 @@ import { usePermission } from '@/composables/usePermission'
 
 const { hasPermission } = usePermission()
 
-const notices = ref<NoticeItem[]>([])
 const dialogVisible = ref(false)
 const submitting = ref(false)
 const editingId = ref<number | null>(null)
@@ -30,11 +32,18 @@ const noticeForm = ref({
   views: 0,
 })
 
+type FilterType = 'all' | 'week' | 'month' | 'older'
+const activeFilter = ref<FilterType>('all')
+
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('notice')
+const { records: notices, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<NoticeItem>(getNoticeList, () => ({ range: activeFilter.value }), 20)
+
 const stats = computed(() => [
-  { label: '全部公告', value: notices.value.length, gradient: 'blue', icon: Bell },
-  { label: '园区通知', value: notices.value.filter(n => n.type === 'park').length, gradient: 'cyan', icon: Calendar },
-  { label: '活动公告', value: notices.value.filter(n => n.type === 'activity').length, gradient: 'green', icon: Calendar },
-  { label: '系统公告', value: notices.value.filter(n => n.type === 'system').length, gradient: 'purple', icon: Calendar },
+  { label: '全部公告', value: summary.value.total, gradient: 'blue', icon: Bell },
+  { label: '园区通知', value: (summary.value.byType['park'] ?? 0), gradient: 'cyan', icon: Calendar },
+  { label: '活动公告', value: (summary.value.byType['activity'] ?? 0), gradient: 'green', icon: Calendar },
+  { label: '系统公告', value: (summary.value.byType['system'] ?? 0), gradient: 'purple', icon: Calendar },
 ])
 
 const BRAND_COLORS = {
@@ -45,35 +54,9 @@ const BRAND_COLORS = {
 }
 
 // 快捷筛选
-type FilterType = 'all' | 'week' | 'month' | 'older'
-const activeFilter = ref<FilterType>('all')
 
-const getWeekRange = () => {
-  const now = new Date()
-  const weekStart = new Date(now)
-  weekStart.setDate(now.getDate() - 7)
-  return weekStart
-}
 
-const filteredNotices = computed(() => {
-  let list = [...notices.value]
-
-  if (activeFilter.value === 'week') {
-    const weekStart = getWeekRange()
-    list = list.filter(n => new Date(n.publishDate) >= weekStart)
-  } else if (activeFilter.value === 'month') {
-    const now = new Date()
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
-    list = list.filter(n => new Date(n.publishDate) >= monthStart)
-  } else if (activeFilter.value === 'older') {
-    const monthStart = new Date()
-    monthStart.setMonth(monthStart.getMonth() - 1)
-    list = list.filter(n => new Date(n.publishDate) < monthStart)
-  }
-
-  // 按时间倒序
-  return list.sort((a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime())
-})
+const filteredNotices = computed(() => notices.value)
 
 const filterLabels: Record<FilterType, string> = {
   all: '全部',
@@ -99,15 +82,7 @@ const getStatusLabel = (status: NoticeItem['status']) => {
   return getDictLabel('notice_status', status)
 }
 
-const loadNotices = async () => {
-  try {
-    const data = await getNoticeList()
-    notices.value = data.records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载公告数据失败', type: 'error', plain: true })
-  }
-}
+const loadNotices = async () => { await Promise.all([reload(), loadSummary()]) }
 
 const resetForm = () => {
   noticeForm.value = {
@@ -251,12 +226,7 @@ onMounted(() => {
           @click="activeFilter = key"
         >
           {{ label }}
-          <span class="filter-btn__count">
-            {{ key === 'all' ? notices.length :
-               key === 'week' ? notices.filter(n => new Date(n.publishDate) >= getWeekRange()).length :
-               key === 'month' ? notices.filter(n => { const m = new Date(); m.setDate(1); m.setHours(0,0,0,0); return new Date(n.publishDate) >= m }).length :
-               notices.filter(n => { const m = new Date(); m.setMonth(m.getMonth() - 1); return new Date(n.publishDate) < m }).length }}
-          </span>
+
         </button>
       </div>
       <div class="filter-bar__right">
@@ -266,7 +236,8 @@ onMounted(() => {
     </div>
 
     <!-- 统计卡片 -->
-    <section class="stats-row">
+    <p style="color: var(--text-secondary); font-size: 12px">以下统计为全部记录，不随列表筛选或翻页变化</p>
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <div
         v-for="stat in stats"
         :key="stat.label"
@@ -382,6 +353,12 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitNotice">保存</el-button>
       </template>
     </el-dialog>
+    <el-alert v-if="summaryError" :title="'全量统计不可用：' + summaryError" type="error" :closable="false" show-icon />
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
+    <div v-loading="loading" style="min-height: 36px; margin-top: 16px">
+      <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+        :disabled="loading" layout="total, prev, pager, next, jumper" />
+    </div>
   </div>
 </template>
 

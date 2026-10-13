@@ -1,3 +1,4 @@
+import { listQueryString, type ListQuery } from '@/composables/useServerList'
 /**
  * 公告通知服务模块
  * 提供系统公告的增删改查操作
@@ -30,10 +31,8 @@ interface NoticePageResponse {
  * @param range - 时间范围筛选（可选）
  * @returns 公告分页数据
  */
-export const getNoticeList = (range?: string) => {
-  const params = range ? `?range=${range}` : ''
-  return requestData<NoticePageResponse>(`/api/notices${params}`)
-}
+export const getNoticeList = (query: string | ListQuery = {}) =>
+  requestData<NoticePageResponse>(`/api/notices${listQueryString(typeof query === 'string' ? { range: query } : query)}`)
 
 /**
  * 公告创建/更新请求载荷

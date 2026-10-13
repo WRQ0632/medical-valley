@@ -149,7 +149,7 @@ export async function request<T>(
     try {
       const response = await fetch(`${baseUrl}${path}`, {
         headers: {
-          'Content-Type': 'application/json',
+          ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...headers,
         },

@@ -11,6 +11,7 @@ import com.medicalvalley.server.modules.contract.ContractMonthlyAmount;
 import com.medicalvalley.server.modules.enterprise.EnterpriseIndustryCount;
 import com.medicalvalley.server.modules.enterprise.EnterpriseItem;
 import com.medicalvalley.server.modules.enterprise.EnterpriseScaleCount;
+import com.medicalvalley.server.modules.enterprise.EnterpriseStatusCount;
 import com.medicalvalley.server.modules.feedback.FeedbackItem;
 import com.medicalvalley.server.modules.feedback.FeedbackTypeProcessTime;
 import com.medicalvalley.server.modules.notice.NoticeItem;
@@ -21,6 +22,7 @@ import com.medicalvalley.server.modules.settlement.EnterpriseUserItem;
 import com.medicalvalley.server.modules.space.SpaceItem;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
@@ -34,6 +36,15 @@ import org.apache.ibatis.annotations.Update;
  */
 @Mapper
 public interface ParkQueryMapper {
+
+    // ==================== 健康检查相关 ====================
+
+    /**
+     * 轻量探活查询，验证数据库连通性（不访问任何业务表）。
+     * @return 固定返回 1
+     */
+    @Select("SELECT 1")
+    int ping();
 
     // ==================== ID生成相关 ====================
 
@@ -358,8 +369,9 @@ public interface ParkQueryMapper {
     int deleteContract(@Param("id") long id);
 
     /**
-     * 查询近12个月的合同金额月度汇总。
+     * 查询自当前月起向前 monthsBack 个月以来的合同金额月度汇总。
      * 仅返回有合同签订的月份，无数据月份由服务层补零。
+     * @param monthsBack 向前回溯的月数（0 表示仅当月）
      * @return 每月合同金额合计列表（按月份升序）
      */
     @Select("""
@@ -367,11 +379,49 @@ public interface ParkQueryMapper {
           DATE_FORMAT(signing_date, '%Y-%m') AS month,
           SUM(amount) AS amount
         FROM mv_contract
-        WHERE signing_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 11 MONTH), '%Y-%m-01')
+        WHERE signing_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL #{monthsBack} MONTH), '%Y-%m-01')
         GROUP BY DATE_FORMAT(signing_date, '%Y-%m')
         ORDER BY month
         """)
-    List<ContractMonthlyAmount> listContractAmountByMonth();
+    List<ContractMonthlyAmount> listContractAmountSinceMonths(@Param("monthsBack") int monthsBack);
+
+    /**
+     * 查询未来指定天数内即将到期的合同（未过期且到期日落在范围内）。
+     * @param days 未来天数
+     * @param limit 最大返回条数
+     * @return 即将到期合同列表（按到期日期升序）
+     */
+    @Select("""
+        SELECT
+          id,
+          contract_no AS contractNo,
+          enterprise_name AS enterpriseName,
+          contract_type AS contractType,
+          DATE_FORMAT(signing_date, '%Y-%m-%d') AS signingDate,
+          DATE_FORMAT(expire_date, '%Y-%m-%d') AS expireDate,
+          status,
+          amount
+        FROM mv_contract
+        WHERE status <> 'expired'
+          AND expire_date >= CURDATE()
+          AND expire_date <= DATE_ADD(CURDATE(), INTERVAL #{days} DAY)
+        ORDER BY expire_date ASC, id DESC
+        LIMIT #{limit}
+        """)
+    List<ContractItem> listExpiringContracts(@Param("days") int days, @Param("limit") int limit);
+
+    /**
+     * 统计未来指定天数内即将到期的合同数量。
+     * @param days 未来天数
+     * @return 即将到期合同数量
+     */
+    @Select("""
+        SELECT COUNT(*) FROM mv_contract
+        WHERE status <> 'expired'
+          AND expire_date >= CURDATE()
+          AND expire_date <= DATE_ADD(CURDATE(), INTERVAL #{days} DAY)
+        """)
+    long countExpiringContractsWithin(@Param("days") int days);
 
     // ==================== 申请管理相关 ====================
 
@@ -649,6 +699,20 @@ public interface ParkQueryMapper {
         ORDER BY scale_value
         """)
     List<EnterpriseScaleCount> countEnterprisesByScale();
+
+    /**
+     * 按状态统计企业数量（企业页统计卡片全量聚合，不受列表分页影响）。
+     * @return 各状态企业数量列表
+     */
+    @Select("""
+        SELECT
+          status,
+          COUNT(*) AS count
+        FROM mv_enterprise
+        GROUP BY status
+        ORDER BY status
+        """)
+    List<EnterpriseStatusCount> countEnterprisesByStatus();
 
     /**
      * 根据ID获取企业详情。
@@ -1163,7 +1227,7 @@ public interface ParkQueryMapper {
         "  DATE_FORMAT(submit_time, '%Y-%m-%d %H:%i') AS submitTime,",
         "  status,",
         "  handler_name AS handler,",
-        "  progress",
+        "  progress, revision",
         "FROM mv_repair_order",
         "<where>",
         "  <if test='keyword != null and keyword != \"\"'>",
@@ -1237,11 +1301,30 @@ public interface ParkQueryMapper {
           DATE_FORMAT(submit_time, '%Y-%m-%d %H:%i') AS submitTime,
           status,
           handler_name AS handler,
-          progress
+          progress, revision
         FROM mv_repair_order
         WHERE id = #{id}
         """)
     RepairItem getRepair(@Param("id") long id);
+
+    @Select("""
+        SELECT
+          id,
+          repair_no AS repairNo,
+          repair_type AS type,
+          content,
+          reporter,
+          phone,
+          DATE_FORMAT(submit_time, '%Y-%m-%d %H:%i') AS submitTime,
+          status,
+          handler_name AS handler,
+          progress, revision
+        FROM mv_repair_order
+        WHERE id = #{id} FOR UPDATE
+        """)
+    @Options(useCache=false, flushCache=Options.FlushCachePolicy.TRUE)
+    RepairItem lockRepair(@Param("id") long id);
+
 
     /**
      * 插入维修工单记录。
@@ -1282,7 +1365,8 @@ public interface ParkQueryMapper {
             submit_time = #{submitTime},
             status = #{status},
             handler_name = #{handler},
-            progress = #{progress}
+            progress = #{progress},
+            revision = revision + 1
         WHERE id = #{id}
         """)
     int updateRepair(
@@ -1865,7 +1949,8 @@ public interface ParkQueryMapper {
           phone,
           status,
           apply_id AS applyId,
-          DATE_FORMAT(last_login, '%Y-%m-%d %H:%i') AS lastLogin
+          DATE_FORMAT(last_login, '%Y-%m-%d %H:%i') AS lastLogin,
+          enterprise_verified AS enterpriseVerified
         FROM mv_enterprise_user
         WHERE account = #{account}
         LIMIT 1
@@ -1888,7 +1973,8 @@ public interface ParkQueryMapper {
           phone,
           status,
           apply_id AS applyId,
-          DATE_FORMAT(last_login, '%Y-%m-%d %H:%i') AS lastLogin
+          DATE_FORMAT(last_login, '%Y-%m-%d %H:%i') AS lastLogin,
+          enterprise_verified AS enterpriseVerified
         FROM mv_enterprise_user
         WHERE id = #{id}
         """)
@@ -1916,20 +2002,6 @@ public interface ParkQueryMapper {
         @Param("status") String status,
         @Param("applyId") Long applyId
     );
-
-    /**
-     * 审批通过后回写企业用户的企业ID并激活账号。
-     * 按申请ID定位企业用户（企业端提交申请时已写入 apply_id）。
-     * @param applyId 申请ID
-     * @param enterpriseId 企业ID
-     * @return 更新行数
-     */
-    @Update("""
-        UPDATE mv_enterprise_user
-        SET enterprise_id = #{enterpriseId}, status = 'active'
-        WHERE apply_id = #{applyId}
-        """)
-    int linkEnterpriseUserOnApproval(@Param("applyId") long applyId, @Param("enterpriseId") long enterpriseId);
 
     /**
      * 更新企业用户最后登录时间。
@@ -1972,9 +2044,9 @@ public interface ParkQueryMapper {
 
     /**
      * 分页查询指定企业的申请记录列表（企业入驻端）。
-     * 优先按 enterprise_id 匹配；enterprise_id 为空的老数据回退 enterprise_name 匹配。
+     * 仅按核验企业 ID 或记录提交账号匹配，禁止名称兜底。
      * @param enterpriseId 企业ID（未关联时为 null）
-     * @param enterpriseName 企业名称（回退匹配用）
+     * @param ownerUserId 提交账号ID
      * @param offset 偏移量
      * @param pageSize 每页大小
      * @return 申请记录列表
@@ -1994,13 +2066,13 @@ public interface ParkQueryMapper {
           DATE_FORMAT(a.submit_time, '%Y-%m-%d %H:%i') AS submitTime
         FROM mv_apply_record a
         WHERE (#{enterpriseId} IS NOT NULL AND a.enterprise_id = #{enterpriseId})
-           OR a.enterprise_name = #{enterpriseName}
+           OR a.owner_user_id = #{ownerUserId}
         ORDER BY a.submit_time DESC, a.id DESC
         LIMIT #{offset}, #{pageSize}
         """)
     List<com.medicalvalley.server.modules.settlement.SettlementApplyItem> listSettlementApplies(
         @Param("enterpriseId") Long enterpriseId,
-        @Param("enterpriseName") String enterpriseName,
+        @Param("ownerUserId") long ownerUserId,
         @Param("offset") int offset,
         @Param("pageSize") int pageSize
     );
@@ -2008,18 +2080,18 @@ public interface ParkQueryMapper {
     /**
      * 统计指定企业的申请记录数量（企业入驻端）。
      * @param enterpriseId 企业ID（未关联时为 null）
-     * @param enterpriseName 企业名称（回退匹配用）
+     * @param ownerUserId 提交账号ID
      * @return 申请记录数量
      */
     @Select("""
         SELECT COUNT(*)
         FROM mv_apply_record a
         WHERE (#{enterpriseId} IS NOT NULL AND a.enterprise_id = #{enterpriseId})
-           OR a.enterprise_name = #{enterpriseName}
+           OR a.owner_user_id = #{ownerUserId}
         """)
     long countSettlementApplies(
         @Param("enterpriseId") Long enterpriseId,
-        @Param("enterpriseName") String enterpriseName
+        @Param("ownerUserId") long ownerUserId
     );
 
     // ==================== 字典查询相关 ====================
@@ -2043,9 +2115,8 @@ public interface ParkQueryMapper {
 
     /**
      * 分页查询入驻企业的合同列表。
-     * 优先按 enterprise_id 匹配；enterprise_id 为空的老数据回退 enterprise_name 匹配。
+     * 仅按核验企业 ID 匹配，禁止名称兜底。
      * @param enterpriseId 企业ID（未关联时为 null）
-     * @param enterpriseName 企业名称（回退匹配用）
      * @param offset 偏移量
      * @param pageSize 每页大小
      * @return 合同列表
@@ -2062,13 +2133,11 @@ public interface ParkQueryMapper {
           amount
         FROM mv_contract
         WHERE (#{enterpriseId} IS NOT NULL AND enterprise_id = #{enterpriseId})
-           OR enterprise_name = #{enterpriseName}
         ORDER BY expire_date ASC, id DESC
         LIMIT #{offset}, #{pageSize}
         """)
     List<com.medicalvalley.server.modules.settlement.SettlementContractItem> listSettlementContracts(
         @Param("enterpriseId") Long enterpriseId,
-        @Param("enterpriseName") String enterpriseName,
         @Param("offset") int offset,
         @Param("pageSize") int pageSize
     );
@@ -2076,25 +2145,20 @@ public interface ParkQueryMapper {
     /**
      * 统计入驻企业的合同数量。
      * @param enterpriseId 企业ID（未关联时为 null）
-     * @param enterpriseName 企业名称（回退匹配用）
      * @return 合同数量
      */
     @Select("""
         SELECT COUNT(*)
         FROM mv_contract
         WHERE (#{enterpriseId} IS NOT NULL AND enterprise_id = #{enterpriseId})
-           OR enterprise_name = #{enterpriseName}
         """)
-    long countSettlementContracts(
-        @Param("enterpriseId") Long enterpriseId,
-        @Param("enterpriseName") String enterpriseName
-    );
+    long countSettlementContracts(@Param("enterpriseId") Long enterpriseId);
 
     /**
      * 分页查询入驻企业的维修工单列表。
-     * 优先按 enterprise_id 匹配；enterprise_id 为空的老数据回退 enterprise_name 匹配。
+     * 仅按核验企业 ID 或记录提交账号匹配，禁止名称兜底。
      * @param enterpriseId 企业ID（未关联时为 null）
-     * @param enterpriseName 企业名称（回退匹配用）
+     * @param ownerUserId 提交账号ID
      * @param offset 偏移量
      * @param pageSize 每页大小
      * @return 维修工单列表
@@ -2113,13 +2177,13 @@ public interface ParkQueryMapper {
           progress
         FROM mv_repair_order
         WHERE (#{enterpriseId} IS NOT NULL AND enterprise_id = #{enterpriseId})
-           OR enterprise_name = #{enterpriseName}
+           OR (enterprise_id IS NULL AND owner_user_id = #{ownerUserId})
         ORDER BY submit_time DESC, id DESC
         LIMIT #{offset}, #{pageSize}
         """)
     List<com.medicalvalley.server.modules.settlement.SettlementRepairItem> listSettlementRepairs(
         @Param("enterpriseId") Long enterpriseId,
-        @Param("enterpriseName") String enterpriseName,
+        @Param("ownerUserId") long ownerUserId,
         @Param("offset") int offset,
         @Param("pageSize") int pageSize
     );
@@ -2127,18 +2191,18 @@ public interface ParkQueryMapper {
     /**
      * 统计入驻企业的维修工单数量。
      * @param enterpriseId 企业ID（未关联时为 null）
-     * @param enterpriseName 企业名称（回退匹配用）
+     * @param ownerUserId 提交账号ID
      * @return 维修工单数量
      */
     @Select("""
         SELECT COUNT(*)
         FROM mv_repair_order
         WHERE (#{enterpriseId} IS NOT NULL AND enterprise_id = #{enterpriseId})
-           OR enterprise_name = #{enterpriseName}
+           OR (enterprise_id IS NULL AND owner_user_id = #{ownerUserId})
         """)
     long countSettlementRepairs(
         @Param("enterpriseId") Long enterpriseId,
-        @Param("enterpriseName") String enterpriseName
+        @Param("ownerUserId") long ownerUserId
     );
 
     /**
@@ -2177,9 +2241,9 @@ public interface ParkQueryMapper {
 
     /**
      * 分页查询入驻企业的意见反馈列表。
-     * 优先按 enterprise_id 匹配；enterprise_id 为空的老数据回退 user_name（企业名称）匹配。
+     * 仅按核验企业 ID 或记录提交账号匹配，禁止名称兜底。
      * @param enterpriseId 企业ID（未关联时为 null）
-     * @param userName 反馈人名称（企业端以企业名称作为反馈人，回退匹配用）
+     * @param ownerUserId 提交账号ID
      * @param offset 偏移量
      * @param pageSize 每页大小
      * @return 意见反馈列表
@@ -2194,13 +2258,13 @@ public interface ParkQueryMapper {
           process_time AS processTime
         FROM mv_feedback
         WHERE (#{enterpriseId} IS NOT NULL AND enterprise_id = #{enterpriseId})
-           OR user_name = #{userName}
+           OR (enterprise_id IS NULL AND owner_user_id = #{ownerUserId})
         ORDER BY submit_time DESC, id DESC
         LIMIT #{offset}, #{pageSize}
         """)
     List<com.medicalvalley.server.modules.settlement.SettlementFeedbackItem> listSettlementFeedbacks(
         @Param("enterpriseId") Long enterpriseId,
-        @Param("userName") String userName,
+        @Param("ownerUserId") long ownerUserId,
         @Param("offset") int offset,
         @Param("pageSize") int pageSize
     );
@@ -2208,18 +2272,18 @@ public interface ParkQueryMapper {
     /**
      * 统计入驻企业的意见反馈数量。
      * @param enterpriseId 企业ID（未关联时为 null）
-     * @param userName 反馈人名称（回退匹配用）
+     * @param ownerUserId 提交账号ID
      * @return 意见反馈数量
      */
     @Select("""
         SELECT COUNT(*)
         FROM mv_feedback
         WHERE (#{enterpriseId} IS NOT NULL AND enterprise_id = #{enterpriseId})
-           OR user_name = #{userName}
+           OR (enterprise_id IS NULL AND owner_user_id = #{ownerUserId})
         """)
     long countSettlementFeedbacks(
         @Param("enterpriseId") Long enterpriseId,
-        @Param("userName") String userName
+        @Param("ownerUserId") long ownerUserId
     );
 
     // ==================== Dashboard 统计查询 ====================
@@ -2247,4 +2311,52 @@ public interface ParkQueryMapper {
         ORDER BY DATE_FORMAT(signing_date, '%Y-%m')
         """)
     List<Integer> listContractTrendByMonth();
+
+    @Select("SELECT enterprise_id FROM mv_apply_record WHERE id = #{id}")
+    Long getApplyEnterpriseId(long id);
+
+    @Update("UPDATE mv_apply_record SET owner_user_id = #{ownerId}, enterprise_id = NULL WHERE id = #{id}")
+    int setApplyOwner(@Param("id") long id, @Param("ownerId") long ownerId);
+
+    @Update("UPDATE mv_repair_order SET owner_user_id = #{ownerId} WHERE id = #{id}")
+    int setRepairOwner(@Param("id") long id, @Param("ownerId") long ownerId);
+
+    @Update("UPDATE mv_feedback SET owner_user_id = #{ownerId} WHERE id = #{id}")
+    int setFeedbackOwner(@Param("id") String id, @Param("ownerId") long ownerId);
+
+    /** 锁定读取必须绕过缓存，直接返回数据库当前账号状态。 */
+    @Select("""
+        SELECT id, account, login_password AS passwordHash, enterprise_name AS enterpriseName,
+            enterprise_id AS enterpriseId, contact_name AS contactName, phone, status,
+            apply_id AS applyId, DATE_FORMAT(last_login, '%Y-%m-%d %H:%i') AS lastLogin,
+            enterprise_verified AS enterpriseVerified
+        FROM mv_enterprise_user WHERE id = #{id} FOR UPDATE
+        """)
+    @Options(useCache = false, flushCache = Options.FlushCachePolicy.TRUE)
+    EnterpriseUserItem lockEnterpriseUser(long id);
+
+    record LockedApply(String name, Long enterpriseId, String status) {}
+
+    @Select("SELECT enterprise_name AS name, enterprise_id AS enterpriseId, status FROM mv_apply_record WHERE id = #{id} FOR UPDATE")
+    @Options(useCache = false, flushCache = Options.FlushCachePolicy.TRUE)
+    LockedApply lockApply(long id);
+
+    @Select("SELECT owner_user_id FROM mv_apply_record WHERE id = #{id}")
+    Long getApplyOwner(long id);
+    @org.apache.ibatis.annotations.SelectProvider(type = ListSummaryMapper.Sql.class, method = "settlementBuckets")
+    @Options(useCache = false, flushCache = Options.FlushCachePolicy.TRUE)
+    List<ListSummaryMapper.Bucket> settlementStatusCounts(@Param("resource") String resource,
+        @Param("enterpriseId") Long enterpriseId, @Param("userId") long userId);
+    record RepairSubmission(String requestHash, String responseJson) {}
+    // FOR UPDATE：提交路径先锁账号再查凭证，必须用锁定读绕开 REPEATABLE READ 快照，
+    // 否则并发重试在对方提交后仍读到空快照，导致凭证 INSERT 撞主键。
+    @Select("SELECT request_hash AS requestHash,response_json AS responseJson FROM mv_repair_submission WHERE user_type=#{scope} AND user_id=#{userId} AND request_id=#{requestId} FOR UPDATE")
+    @Options(useCache=false, flushCache=Options.FlushCachePolicy.TRUE)
+    RepairSubmission repairSubmission(@Param("scope") String scope,@Param("userId") long userId,@Param("requestId") String requestId);
+    @Insert("INSERT INTO mv_repair_submission(user_type,user_id,request_id,request_hash,response_json) VALUES(#{scope},#{userId},#{requestId},#{hash},#{response})")
+    int saveRepairSubmission(@Param("scope") String scope,@Param("userId") long userId,@Param("requestId") String requestId,
+        @Param("hash") String hash,@Param("response") String response);
+    @Select("SELECT name,role_code AS role,id AS userId FROM mv_admin_user WHERE id=#{id} AND status='enabled' FOR UPDATE")
+    @Options(useCache=false, flushCache=Options.FlushCachePolicy.TRUE)
+    com.medicalvalley.server.modules.auth.AuthUser lockEnabledAdmin(long id);
 }

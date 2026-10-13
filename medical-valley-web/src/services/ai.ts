@@ -7,6 +7,15 @@ import { ApiError, requestData } from '@/api/http'
 /** AI 使用端：管理端 | 企业端 */
 export type AiScope = 'park' | 'settlement'
 
+export interface KnowledgeSource {
+  kind: 'document' | 'notice' | 'builtin'
+  id: string
+  title: string
+  version: string
+  location: string
+  excerpt: string
+}
+
 /**
  * 模型配置视图（apiKey 已打码，如 sk-****1234）
  */
@@ -146,6 +155,7 @@ export interface RepairConfirmPayload {
  * 流式聊天回调
  */
 export interface ChatStreamCallbacks {
+  onSources?: (sources: KnowledgeSource[]) => void
   onDelta?: (content: string) => void    // 收到流式文本片段（追加渲染）
   onDone?: (sessionId: string) => void   // 流结束（保存 sessionId 供下一轮带上）
   onError?: (message: string) => void    // 服务端 error 事件（如未配置模型）
@@ -254,6 +264,7 @@ export const streamChat = async (
       message?: string
       action?: string
       payload?: RepairConfirmPayload
+      sources?: KnowledgeSource[]
     }
     try {
       event = JSON.parse(data)
@@ -261,7 +272,14 @@ export const streamChat = async (
       // 忽略无法解析的事件数据
       return
     }
-    if (event.type === 'delta' && typeof event.content === 'string') {
+    if (event.type === 'sources' && Array.isArray(event.sources)) {
+      callbacks.onSources?.(event.sources.filter(source =>
+        source && ['document', 'notice', 'builtin'].includes(source.kind)
+        && typeof source.id === 'string' && typeof source.title === 'string'
+        && typeof source.version === 'string' && typeof source.location === 'string'
+        && typeof source.excerpt === 'string',
+      ))
+    } else if (event.type === 'delta' && typeof event.content === 'string') {
       callbacks.onDelta?.(event.content)
     } else if (event.type === 'done' && typeof event.sessionId === 'string') {
       callbacks.onDone?.(event.sessionId)

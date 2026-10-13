@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { createManagedRepairSubmission } from '@/utils/repairSubmission'
+import { ApiError } from '@/api/http'
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
 import { ref, computed, onMounted, reactive, watch } from 'vue'
 import type { Component } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -29,14 +34,12 @@ const { hasPermission } = usePermission()
 const searchQuery = ref('')
 const statusFilter = ref<string>('all')
 const typeFilter = ref<string>('all')
-const currentPage = ref(1)
-const pageSize = 10
-const repairs = ref<RepairItem[]>([])
 const dialogVisible = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
 const currentRepair = ref<RepairItem | null>(null)
 const submitting = ref(false)
 const repairForm = reactive<RepairPayload>({
+  expectedRevision: 0,
   type: 'water',
   content: '',
   reporter: '',
@@ -55,13 +58,18 @@ const statusOptions = [
 const typeOptions = [
   { label: '全部类型', value: 'all' },
   ...getDictOptions('repair_type').map(d => ({ label: d.label, value: d.code })),
+  ...(getDictOptions('repair_type').some(d => d.code === 'other') ? [] : [{ label: '其他', value: 'other' }]),
 ]
 
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('repair')
+const { records: repairs, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<RepairItem>(getRepairList, () => ({ keyword: searchQuery.value, status: statusFilter.value, type: typeFilter.value }), 10)
+
 const stats = computed(() => [
-  { label: getDictLabel('repair_status', 'pending'), value: repairs.value.filter(r => r.status === 'pending').length, gradient: 'orange' },
-  { label: getDictLabel('repair_status', 'processing'), value: repairs.value.filter(r => r.status === 'processing').length, gradient: 'blue' },
-  { label: getDictLabel('repair_status', 'completed'), value: repairs.value.filter(r => r.status === 'completed').length, gradient: 'cyan' },
-  { label: getDictLabel('repair_status', 'timeout'), value: repairs.value.filter(r => r.status === 'timeout').length, gradient: 'red' },
+  { label: getDictLabel('repair_status', 'pending'), value: (summary.value.byStatus['pending'] ?? 0), gradient: 'orange' },
+  { label: getDictLabel('repair_status', 'processing'), value: (summary.value.byStatus['processing'] ?? 0), gradient: 'blue' },
+  { label: getDictLabel('repair_status', 'completed'), value: (summary.value.byStatus['completed'] ?? 0), gradient: 'cyan' },
+  { label: getDictLabel('repair_status', 'timeout'), value: (summary.value.byStatus['timeout'] ?? 0), gradient: 'red' },
 ])
 
 const BRAND_COLORS = {
@@ -77,45 +85,26 @@ const typeColors = {
   ac: { bg: '#dcfce7', color: '#16a34a' },
   fire: { bg: '#fee2e2', color: '#dc2626' },
   access: { bg: '#fef3c7', color: '#d97706' },
+  other: { bg: '#f1f5f9', color: '#64748b' },
 }
 
-const typeChartColors = ['#2563eb', '#16a34a', '#dc2626', '#d97706']
+const typeChartColors = ['#2563eb', '#16a34a', '#dc2626', '#d97706', '#64748b']
 
-const filteredRepairs = computed(() => {
-  return repairs.value.filter((r) => {
-    const matchesSearch =
-      r.repairNo.includes(searchQuery.value) ||
-      r.content.includes(searchQuery.value) ||
-      r.reporter.includes(searchQuery.value)
-    const matchesStatus = statusFilter.value === 'all' || r.status === statusFilter.value
-    const matchesType = typeFilter.value === 'all' || r.type === typeFilter.value
-    return matchesSearch && matchesStatus && matchesType
-  })
-})
+const filteredRepairs = computed(() => repairs.value)
 
-const totalPages = computed(() => Math.max(1, Math.ceil(filteredRepairs.value.length / pageSize)))
+const paginatedRepairs = computed(() => repairs.value)
 
-const paginatedRepairs = computed(() => {
-  const start = (currentPage.value - 1) * pageSize
-  return filteredRepairs.value.slice(start, start + pageSize)
-})
-
-const goToPage = (page: number) => {
-  if (page < 1 || page > totalPages.value) {
-    return
-  }
-  currentPage.value = page
-}
 
 // 报修类型分布数据
 const typeDistribution = computed(() => {
-  const counts = { water: 0, ac: 0, fire: 0, access: 0 }
-  repairs.value.forEach(r => counts[r.type]++)
+  const counts = { water: summary.value.byType.water ?? 0, ac: summary.value.byType.ac ?? 0,
+    fire: summary.value.byType.fire ?? 0, access: summary.value.byType.access ?? 0 }
   return [
     { name: '水电维修', value: counts.water },
     { name: '空调维护', value: counts.ac },
     { name: '消防设施', value: counts.fire },
     { name: '门禁系统', value: counts.access },
+    { name: '其他', value: summary.value.byType.other ?? 0 },
   ]
 })
 
@@ -242,15 +231,7 @@ const getStatusInfo = (status: RepairItem['status']) => {
   }
 }
 
-const loadRepairs = async () => {
-  try {
-    const data = await getRepairList()
-    repairs.value = data.records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载报修数据失败', type: 'error', plain: true })
-  }
-}
+const loadRepairs = async () => { await Promise.all([reload(), loadSummary()]) }
 
 const loadRepairStats = async () => {
   try {
@@ -261,6 +242,7 @@ const loadRepairStats = async () => {
 }
 
 const resetRepairForm = () => {
+  repairForm.expectedRevision = 0
   currentRepair.value = null
   repairForm.type = 'water'
   repairForm.content = ''
@@ -278,6 +260,7 @@ const openRepairDialog = (mode: 'create' | 'edit', row?: RepairItem) => {
     resetRepairForm()
   } else {
     currentRepair.value = row
+    repairForm.expectedRevision = row.revision
     repairForm.type = row.type
     repairForm.content = row.content
     repairForm.reporter = row.reporter
@@ -285,12 +268,28 @@ const openRepairDialog = (mode: 'create' | 'edit', row?: RepairItem) => {
     repairForm.submitTime = row.submitTime
     repairForm.status = row.status
     repairForm.handler = row.handler ?? ''
-    repairForm.progress = row.progress ?? 0
+    repairForm.progress = row.status === 'completed' ? 100 : row.progress ?? 0
   }
   dialogVisible.value = true
 }
 
+const editableStatusOptions = computed(() => {
+  if (dialogMode.value === 'create') return statusOptions.filter(option => option.value === 'pending')
+  const allowed: Record<string, string[]> = {
+    pending: ['pending', 'processing', 'completed'], processing: ['processing', 'completed'],
+    timeout: ['timeout', 'processing', 'completed'], completed: ['completed'],
+  }
+  return statusOptions.filter(option => (allowed[currentRepair.value?.status ?? 'pending'] ?? []).includes(option.value))
+})
+watch(() => repairForm.status, status => {
+  if (status === 'completed') repairForm.progress = 100
+  else if (status === 'pending') repairForm.progress = 0
+  else if (status === 'processing' && (repairForm.progress ?? 0) >= 100) repairForm.progress = 99
+}, { flush: 'sync' })
+
+const managedSubmission = createManagedRepairSubmission()
 const submitRepair = async () => {
+  if (submitting.value) return
   if (!repairForm.content.trim() || !repairForm.reporter.trim()) {
     ElMessage({ message: '报修内容和报修人不能为空', type: 'warning', plain: true })
     return
@@ -303,7 +302,8 @@ const submitRepair = async () => {
   submitting.value = true
   try {
     if (dialogMode.value === 'create') {
-      await createRepair({ ...repairForm })
+      await createRepair(managedSubmission.prepare({ ...repairForm }))
+      managedSubmission.reset()
       ElMessage({ message: '报修创建成功', type: 'success', plain: true })
     } else if (currentRepair.value) {
       await updateRepair(currentRepair.value.id, { ...repairForm })
@@ -313,6 +313,7 @@ const submitRepair = async () => {
     await loadRepairs()
     void loadRepairStats()
   } catch (error) {
+    if (error instanceof ApiError && error.status === 409) await loadRepairs()
     ElMessage({ message: error instanceof Error ? error.message : '报修保存失败', type: 'error', plain: true })
   } finally {
     submitting.value = false
@@ -357,15 +358,7 @@ onMounted(() => {
   void loadRepairStats()
 })
 
-watch([searchQuery, statusFilter, typeFilter], () => {
-  currentPage.value = 1
-})
 
-watch(totalPages, (value) => {
-  if (currentPage.value > value) {
-    currentPage.value = value
-  }
-})
 </script>
 
 <template>
@@ -389,7 +382,8 @@ watch(totalPages, (value) => {
     </header>
 
     <!-- 统计卡片 - 左侧竖条样式 -->
-    <section class="stats-row">
+    <p style="color: var(--text-secondary); font-size: 12px">以下统计为全部记录，不随列表筛选或翻页变化</p>
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <div
         v-for="(stat, idx) in stats"
         :key="stat.label"
@@ -545,20 +539,6 @@ watch(totalPages, (value) => {
           </div>
         </div>
 
-        <!-- 分页 -->
-        <div class="pagination-bar">
-          <span class="pagination-info">共 {{ filteredRepairs.length }} 条数据</span>
-          <div class="pagination">
-            <button class="pagination-btn" :disabled="currentPage === 1" @click="goToPage(currentPage - 1)">
-              &lt;
-            </button>
-            <button class="pagination-btn is-active">{{ currentPage }}</button>
-            <span class="pagination-summary">/ {{ totalPages }}</span>
-            <button class="pagination-btn" :disabled="currentPage === totalPages" @click="goToPage(currentPage + 1)">
-              &gt;
-            </button>
-          </div>
-        </div>
       </div>
     </section>
 
@@ -584,18 +564,18 @@ watch(totalPages, (value) => {
           <el-input v-model="repairForm.phone" />
         </el-form-item>
         <el-form-item label="提交时间">
-          <el-input v-model="repairForm.submitTime" placeholder="YYYY-MM-DD HH:mm" />
+          <el-input :disabled="dialogMode === 'edit'" v-model="repairForm.submitTime" placeholder="YYYY-MM-DD HH:mm" />
         </el-form-item>
         <el-form-item label="处理状态">
           <el-select v-model="repairForm.status" style="width: 100%">
-            <el-option v-for="item in statusOptions.slice(1)" :key="item.value" :label="item.label" :value="item.value" />
+            <el-option v-for="item in editableStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
         <el-form-item label="处理人">
           <el-input v-model="repairForm.handler" />
         </el-form-item>
         <el-form-item label="处理进度">
-          <el-input-number v-model="repairForm.progress" :min="0" :max="100" style="width: 100%" />
+          <el-input-number v-model="repairForm.progress" :disabled="repairForm.status === 'pending' || repairForm.status === 'completed'" :min="0" :max="repairForm.status === 'processing' ? 99 : 100" style="width: 100%" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -603,6 +583,12 @@ watch(totalPages, (value) => {
         <el-button type="primary" :loading="submitting" @click="submitRepair">保存</el-button>
       </template>
     </el-dialog>
+    <el-alert v-if="summaryError" :title="'全量统计不可用：' + summaryError" type="error" :closable="false" show-icon />
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
+    <div v-loading="loading" style="min-height: 36px; margin-top: 16px">
+      <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+        :disabled="loading" layout="total, prev, pager, next, jumper" />
+    </div>
   </div>
 </template>
 

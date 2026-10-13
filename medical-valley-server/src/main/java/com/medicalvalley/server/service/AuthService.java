@@ -51,7 +51,7 @@ public class AuthService {
 
         String token = "park-" + UUID.randomUUID();
         parkQueryMapper.updateAdminLastLogin(admin.id());
-        AuthUser user = new AuthUser(admin.name(), admin.role());
+        AuthUser user = new AuthUser(admin.name(), admin.role(), admin.id());
         sessionService.saveAdminSession(token, user);
         return new LoginResponse(token, user);
     }
@@ -81,10 +81,15 @@ public class AuthService {
             throw new IllegalArgumentException("未登录或登录已过期");
         }
         AuthUser user = sessionService.getAdminUser(token);
-        if (user == null) {
+        if (user == null || user.userId() == null) {
             throw new IllegalArgumentException("未登录或登录已过期");
         }
-        return user;
+        var admin = parkQueryMapper.getAdmin(user.userId());
+        if (admin == null || !"enabled".equalsIgnoreCase(admin.status())) {
+            sessionService.removeAdminSession(token);
+            throw new IllegalArgumentException("账号已停用，请重新登录");
+        }
+        return new AuthUser(admin.name(), admin.role(), admin.id());
     }
 
     /**

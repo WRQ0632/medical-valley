@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
 import { ref, computed, inject, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -12,7 +15,8 @@ import { getSettlementApplyList, submitSettlementApply, type SettlementApplyItem
 
 const currentUser = inject<{ name: string; company: string }>('currentUser', { name: '企业用户', company: '企业名称' })
 
-const applyRecords = ref<SettlementApplyItem[]>([])
+const { records: applyRecords, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<SettlementApplyItem>(getSettlementApplyList, () => ({}), 20)
 const dialogVisible = ref(false)
 const submitting = ref(false)
 const applyForm = ref({
@@ -40,22 +44,16 @@ const statusMap = {
   rejected: { label: '已拒绝', color: 'var(--danger)', icon: Warning },
 }
 
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('apply', 'settlement')
+
 const stats = computed(() => [
-  { label: '全部申请', value: applyRecords.value.length, color: 'var(--accent)' },
-  { label: '待审核', value: applyRecords.value.filter(a => a.status === 'pending').length, color: 'var(--warning)' },
-  { label: '审核中', value: applyRecords.value.filter(a => a.status === 'processing').length, color: 'var(--accent)' },
-  { label: '已通过', value: applyRecords.value.filter(a => a.status === 'approved').length, color: 'var(--success)' },
+  { label: '全部申请', value: summary.value.total, color: 'var(--accent)' },
+  { label: '待审核', value: (summary.value.byStatus['pending'] ?? 0), color: 'var(--warning)' },
+  { label: '审核中', value: (summary.value.byStatus['processing'] ?? 0), color: 'var(--accent)' },
+  { label: '已通过', value: (summary.value.byStatus['approved'] ?? 0), color: 'var(--success)' },
 ])
 
-const loadApplies = async () => {
-  try {
-    const data = await getSettlementApplyList()
-    applyRecords.value = data.records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载申请数据失败', type: 'error', plain: true })
-  }
-}
+const loadApplies = async () => { await Promise.all([reload(), loadSummary()]) }
 
 const openApplyDialog = () => {
   applyForm.value = {
@@ -117,7 +115,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <section class="stats-row">
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <div
         v-for="stat in stats"
         :key="stat.label"
@@ -212,6 +210,11 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitApply">提交申请</el-button>
       </template>
     </el-dialog>
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" />
+    <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+      :disabled="loading" layout="total, prev, pager, next, jumper" />
+    <el-alert v-if="summaryError" :title="summaryError" type="error" :closable="false" />
+
   </div>
 </template>
 

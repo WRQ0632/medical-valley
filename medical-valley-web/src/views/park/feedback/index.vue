@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
 import { ref, computed, onMounted } from 'vue'
 import type { Component } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -32,7 +35,6 @@ const { hasPermission } = usePermission()
 const searchQuery = ref('')
 const statusFilter = ref<string>('all')
 const typeFilter = ref<string>('all')
-const feedbacks = ref<FeedbackItem[]>([])
 const dialogVisible = ref(false)
 const submitting = ref(false)
 const editingId = ref<string | null>(null)
@@ -56,11 +58,15 @@ const typeOptions = [
 ]
 
 // 统计数据
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('feedback')
+const { records: feedbacks, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<FeedbackItem>(getFeedbackList, () => ({ keyword: searchQuery.value, status: statusFilter.value, type: typeFilter.value }), 20)
+
 const stats = computed(() => [
-  { title: getDictLabel('feedback_status', 'pending'), value: feedbacks.value.filter(f => f.status === 'pending').length, suffix: '条', trend: 2, trendLabel: '较上周', gradient: 'orange' as const },
-  { title: getDictLabel('feedback_status', 'processing'), value: feedbacks.value.filter(f => f.status === 'processing').length, suffix: '条', trend: -1, trendLabel: '较上周', gradient: 'blue' as const },
-  { title: getDictLabel('feedback_status', 'replied'), value: feedbacks.value.filter(f => f.status === 'replied').length, suffix: '条', trend: 5, trendLabel: '较上周', gradient: 'cyan' as const },
-  { title: getDictLabel('feedback_status', 'closed'), value: feedbacks.value.filter(f => f.status === 'closed').length, suffix: '条', trend: 3, trendLabel: '较上周', gradient: 'purple' as const },
+  { title: getDictLabel('feedback_status', 'pending'), value: (summary.value.byStatus['pending'] ?? 0), suffix: '条', trend: 0, trendLabel: '', gradient: 'orange' as const },
+  { title: getDictLabel('feedback_status', 'processing'), value: (summary.value.byStatus['processing'] ?? 0), suffix: '条', trend: 0, trendLabel: '', gradient: 'blue' as const },
+  { title: getDictLabel('feedback_status', 'replied'), value: (summary.value.byStatus['replied'] ?? 0), suffix: '条', trend: 0, trendLabel: '', gradient: 'cyan' as const },
+  { title: getDictLabel('feedback_status', 'closed'), value: (summary.value.byStatus['closed'] ?? 0), suffix: '条', trend: 0, trendLabel: '', gradient: 'purple' as const },
 ])
 
 // 处理时效统计数据（按反馈类型分组的平均处理时长，单位：小时）
@@ -87,10 +93,10 @@ const tooltipStyle = computed(() => ({
 // 反馈类型分布饼图
 const feedbackTypePieOption = computed(() => {
   const typeCount = {
-    facility: feedbacks.value.filter(f => f.type === 'facility').length,
-    service: feedbacks.value.filter(f => f.type === 'service').length,
-    feature: feedbacks.value.filter(f => f.type === 'feature').length,
-    other: feedbacks.value.filter(f => f.type === 'other').length,
+    facility: (summary.value.byType['facility'] ?? 0),
+    service: (summary.value.byType['service'] ?? 0),
+    feature: (summary.value.byType['feature'] ?? 0),
+    other: (summary.value.byType['other'] ?? 0),
   }
 
   return {
@@ -200,17 +206,7 @@ const processTimeBarOption = computed(() => ({
   }],
 }))
 
-const filteredFeedbacks = computed(() => {
-  return feedbacks.value.filter((f) => {
-    const matchesSearch =
-      f.id.includes(searchQuery.value) ||
-      f.content.includes(searchQuery.value) ||
-      f.userName.includes(searchQuery.value)
-    const matchesStatus = statusFilter.value === 'all' || f.status === statusFilter.value
-    const matchesType = typeFilter.value === 'all' || f.type === typeFilter.value
-    return matchesSearch && matchesStatus && matchesType
-  })
-})
+const filteredFeedbacks = computed(() => feedbacks.value)
 
 const getStatusLabel = (status: FeedbackItem['status']) => {
   return getDictLabel('feedback_status', status)
@@ -230,15 +226,7 @@ const getTypeIcon = (type: FeedbackItem['type']): Component => {
   return map[type]
 }
 
-const loadFeedbacks = async () => {
-  try {
-    const data = await getFeedbackList()
-    feedbacks.value = data.records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载反馈数据失败', type: 'error', plain: true })
-  }
-}
+const loadFeedbacks = async () => { await Promise.all([reload(), loadSummary()]) }
 
 const loadProcessTimeStats = async () => {
   try {
@@ -379,7 +367,8 @@ onMounted(() => {
     </header>
 
     <!-- 统计卡片 -->
-    <section class="stats-row">
+    <p style="color: var(--text-secondary); font-size: 12px">以下统计为全部记录，不随列表筛选或翻页变化</p>
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <StatCard
         v-for="stat in stats"
         :key="stat.title"
@@ -397,12 +386,12 @@ onMounted(() => {
       <!-- 左侧图表区域 -->
       <div class="charts-section">
         <!-- 反馈类型分布 -->
-        <ChartCard title="反馈类型分布" subtitle="本月各类型反馈占比" class="chart-item">
+        <ChartCard v-if="!summaryLoading && !summaryError" title="反馈类型分布" subtitle="全部记录各类型反馈占比" class="chart-item">
           <v-chart :option="feedbackTypePieOption" autoresize style="height: 100%" />
         </ChartCard>
 
         <!-- 处理时效统计 -->
-        <ChartCard title="处理时效统计" subtitle="平均处理时长对比" class="chart-item">
+        <ChartCard v-if="!summaryLoading && !summaryError" title="处理时效统计" subtitle="平均处理时长对比" class="chart-item">
           <template #actions>
             <div class="avg-time-badge">
               <el-icon :size="12"><Clock /></el-icon>
@@ -542,6 +531,12 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitFeedback">保存</el-button>
       </template>
     </el-dialog>
+    <el-alert v-if="summaryError" :title="'全量统计不可用：' + summaryError" type="error" :closable="false" show-icon />
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
+    <div v-loading="loading" style="min-height: 36px; margin-top: 16px">
+      <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+        :disabled="loading" layout="total, prev, pager, next, jumper" />
+    </div>
   </div>
 </template>
 

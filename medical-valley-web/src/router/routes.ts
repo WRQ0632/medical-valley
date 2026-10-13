@@ -182,6 +182,18 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: 'AI 设置', roles: ['super'] },
         component: () => import('../views/park/ai-setting/index.vue'),
       },
+      {
+        path: 'enterprise-accounts',
+        name: 'park-enterprise-accounts',
+        meta: { title: '企业账号核验', roles: ['super', 'park', 'property'] },
+        component: () => import('../views/park/enterprise-accounts/index.vue'),
+      },
+      {
+        path: 'knowledge',
+        name: 'park-knowledge',
+        meta: { title: '知识库管理', roles: ['super'] },
+        component: () => import('../views/park/knowledge/index.vue'),
+      },
     ],
   },
 ]

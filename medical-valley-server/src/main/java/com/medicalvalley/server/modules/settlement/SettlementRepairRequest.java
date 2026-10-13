@@ -1,16 +1,16 @@
 package com.medicalvalley.server.modules.settlement;
 
-/**
- * 入驻平台维修申请请求参数。
- * @param repairType 维修类型
- * @param content 维修内容
- * @param reporter 报修人
- * @param phone 联系电话
- */
+import jakarta.validation.constraints.*;
+
 public record SettlementRepairRequest(
-    String repairType,
-    String content,
-    String reporter,
-    String phone
+    @NotBlank @Pattern(regexp="water|ac|fire|access|other") String repairType,
+    @NotBlank @Size(max=255) String content,
+    @NotBlank @Size(max=32) String reporter,
+    @NotBlank @Pattern(regexp="^1\\d{10}$") String phone,
+    @NotBlank @Pattern(regexp="(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$") String requestId
 ) {
+    // 保留 Java 调用方源兼容；HTTP 请求仍必须显式传入稳定 requestId。
+    public SettlementRepairRequest(String repairType,String content,String reporter,String phone) {
+        this(repairType,content,reporter,phone,java.util.UUID.randomUUID().toString());
+    }
 }

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { useServerList } from '@/composables/useServerList'
+
+import { onMounted } from 'vue'
 import { Bell } from '@element-plus/icons-vue'
 import { getSettlementNoticeList, type SettlementNoticeItem } from '@/services/settlement'
 
-const notices = ref<SettlementNoticeItem[]>([])
-const loading = ref(false)
+const { records: notices, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<SettlementNoticeItem>(getSettlementNoticeList, () => ({}), 20)
 
 const typeMap: Record<string, string> = {
   park: '园区公告',
@@ -14,17 +15,7 @@ const typeMap: Record<string, string> = {
   tips: '温馨提示',
 }
 
-const loadNotices = async () => {
-  loading.value = true
-  try {
-    notices.value = (await getSettlementNoticeList()).records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载公告数据失败', type: 'error', plain: true })
-  } finally {
-    loading.value = false
-  }
-}
+const loadNotices = async () => { await reload() }
 
 onMounted(() => {
   void loadNotices()
@@ -63,6 +54,10 @@ onMounted(() => {
         <p>暂无公告</p>
       </div>
     </section>
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" />
+    <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+      :disabled="loading" layout="total, prev, pager, next, jumper" />
+
   </div>
 </template>
 

@@ -1,5 +1,6 @@
 package com.medicalvalley.server.service;
 
+import com.medicalvalley.server.common.PageBounds;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.feedback.FeedbackItem;
@@ -33,6 +34,7 @@ public class FeedbackService {
      * @return 分页后的反馈列表
      */
     public PageResponse<FeedbackItem> listFeedbacks(String keyword, String status, String type, int page, int pageSize) {
+        PageBounds.check(page, pageSize);
         int offset = (page - 1) * pageSize;
         List<FeedbackItem> records = parkQueryMapper.listFeedbacks(keyword, status, type, offset, pageSize);
         long total = parkQueryMapper.countFeedbacksByFilter(keyword, status, type);

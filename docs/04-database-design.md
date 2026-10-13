@@ -6,13 +6,17 @@
 
 | 脚本 | 内容 |
 |------|------|
-| `mysql_bootstrap.sql` | **全新安装唯一脚本**：建表（共 15 张，含 `mv_dict` 字典表、`mv_enterprise_user` 企业端用户表、`mv_id_generator` 发号器表、`mv_session` 会话表、`mv_model_config` / `mv_ai_chat_record` AI 表，`mv_contract` 含 `(enterprise_id, status)` 复合索引）+ 15 类字典数据 + 递归 CTE（`WITH RECURSIVE`）生成种子数据；原 `dict_data.sql` / `optimization_v2.sql` / `settlement_enterprise_user.sql` 及各 migration 脚本内容均已并入本脚本（2026-08-14 合并，旧脚本已删除，git 历史可溯） |
+| `mysql_bootstrap.sql` | **全新安装唯一脚本**：建表（共 19 张，含 `mv_dict` 字典表、`mv_enterprise_user` 企业端用户表、`mv_id_generator` 发号器表、`mv_session` 会话表、`mv_model_config` / `mv_ai_chat_record` AI 表、`mv_repair_submission` 报修提交凭证表，`mv_contract` 含 `(enterprise_id, status)` 复合索引）+ 15 类字典数据 + 递归 CTE（`WITH RECURSIVE`）生成种子数据；原 `dict_data.sql` / `optimization_v2.sql` / `settlement_enterprise_user.sql` 及各 migration 脚本内容均已并入本脚本（2026-08-14 合并，旧脚本已删除，git 历史可溯） |
 | `init.sh` | 一键初始化：检查 mysql 客户端、读取环境变量/交互输入连接信息、建库并执行 `mysql_bootstrap.sql`、校验表数量与数据量 |
 | `migration_repair_enterprise_name.sql` | 存量库迁移：`mv_repair_order` 补 `enterprise_name` 列 |
 | `migration_id_generator.sql` | 存量库迁移：新增 `mv_id_generator` 发号器表 |
 | `migration_session.sql` | 存量库迁移：新增 `mv_session` 登录会话表 |
-| `migration_enterprise_isolation.sql` | 存量库迁移：`mv_enterprise_user` / `mv_apply_record` / `mv_repair_order` / `mv_feedback` 增加 `enterprise_id` 列（BIGINT NULL + 索引），并按企业名匹配回填（幂等，可重复执行；匹配不上的保留 NULL，查询端按名称兜底） |
+| `migration_enterprise_isolation.sql` | 存量库迁移：`mv_enterprise_user` / `mv_apply_record` / `mv_repair_order` / `mv_feedback` 增加 `enterprise_id` 列（BIGINT NULL + 索引），并按企业名匹配回填（幂等，可重复执行；匹配不上的保留 NULL，该历史回填不构成已核验授权，新版查询无名称兜底） |
+| `migration_knowledge.sql` | 新增知识文档与解析片段表 |
+| `migration_settlement_ownership.sql` | 新增账号核验标记和申请/报修/反馈提交者字段；历史账号默认未核验，不自动回填提交者 |
+| `migration_enterprise_verification.sql` | 新增核验修订号与审计表 |
 | `migration_ai.sql` | 存量库迁移：新增 `mv_model_config` AI 模型配置表、`mv_ai_chat_record` AI 对话记录表（幂等，可重复执行） |
+| `migration_repair_workflow.sql` | 存量库迁移：`mv_repair_order` 增加 `revision` 乐观锁列，新增 `mv_repair_submission` 提交凭证表（幂等，可重复执行，不删除业务数据） |
 
 种子数据量：企业 60、场地 120、入驻申请 80、合同 90、车位 180、报修 100、公告 36、管理员 18、反馈 100、字典 53；`mv_enterprise_user` / `mv_session` 无种子数据。入驻申请种子随 `enterprise_id` 一并生成（申请与企业按 ID 关联）；报修/反馈种子无企业归属，`enterprise_id` 为 NULL。**种子数据的日期字段（合同签订/到期日、报修与反馈提交时间、公告发布时间、企业入驻与申请日期等）均相对初始化当天（`CURDATE()`/`NOW()` 加减间隔）生成**：合同到期日按已过期 / 未来 30 天内（临期）/ 远期三组各约 1/3 分布，pending/processing 工单提交时间控制在 48h 内，公告散布近两个月且近一周内有数条——合同/工单种子状态统一写合理初值，expired/expiring/timeout 由启动时的状态流转定时任务按日期收敛。
 
@@ -28,7 +32,7 @@
 
 ### `mv_apply_record` — 入驻申请
 
-`uk apply_no`（编号规则 `SQ+yyyyMMdd+4位序号`），含企业名、联系人、电话、行业、规模、地址、简介、申请日期、提交时间、状态、驳回原因；`enterprise_id`（BIGINT NULL，索引）关联 `mv_enterprise`，创建时按企业名匹配写入，审批通过建档后回写；历史数据已按企业名回填，未匹配的保留 NULL。企业端提交入驻申请时行业/规模/地址/简介一并入库，审批通过自动建档时行业与规模取自申请单（缺省按"其他"/"50人以下"）。
+`uk apply_no`（编号规则 `SQ+yyyyMMdd+4位序号`），含企业名、联系人、电话、行业、规模、地址、简介、申请日期、提交时间、状态、驳回原因；`enterprise_id`（BIGINT NULL，索引）关联 `mv_enterprise`，企业自助申请由审批关联企业后回写；`owner_user_id` 保存提交账号，不以企业名授予访问权限。企业端提交入驻申请时行业/规模/地址/简介一并入库，审批通过自动建档时行业与规模取自申请单（缺省按"其他"/"50人以下"）。
 
 ### `mv_contract` — 合同
 
@@ -40,7 +44,11 @@
 
 ### `mv_repair_order` — 报修工单
 
-`uk repair_no`（编号规则 `BX+yyyyMMdd+4位序号`），含类型、报修内容、报修人、电话、提交时间、状态、处理人 `handler_name`、进度 `progress`；`idx status/type/submit_time`；企业端提交时写入 `enterprise_name` 与 `enterprise_id`（BIGINT NULL，索引，关联 `mv_enterprise`），历史数据已按企业名回填，未匹配的保留 NULL。
+`uk repair_no`（编号规则 `BX+yyyyMMdd+4位序号`），含类型、报修内容、报修人、电话、提交时间、状态、处理人 `handler_name`、进度 `progress`；`revision` 为乐观锁版本号（每次更新 +1，管理端更新须携带 `expectedRevision`，`completed` 为终态）；`idx status/type/submit_time`；企业端提交时写入 `enterprise_name` 与 `enterprise_id`（BIGINT NULL，索引，关联 `mv_enterprise`），`owner_user_id` 保存提交账号；历史无提交者记录不自动回填。
+
+### `mv_repair_submission` — 报修提交凭证
+
+主键 `(user_type, user_id, request_id)`：`user_type` 区分 `settlement`/`park` 命名空间，`request_id` 为客户端生成的 UUID 幂等键；`request_hash` 为请求内容 SHA-256，`response_json` 保存首个成功响应快照（重试重放用，不使用工单外键——工单删除后凭证仍保留，重试不会重新建单）。详见 [报修工作流](15-repair-workflow.md)。
 
 ### `mv_notice` — 公告
 
@@ -48,11 +56,11 @@
 
 ### `mv_admin_user` — 管理员
 
-`uk account`，`login_password` 存 PBKDF2 哈希（种子数据为明文 `123456`，首次登录时自动升级为哈希），含姓名、角色 `role_code`、部门、状态、`last_login`。
+`uk account`，`login_password` 存 PBKDF2 哈希（种子数据为预计算哈希，对应初始密码 `123456`），含姓名、角色 `role_code`、部门、状态、`last_login`。
 
 ### `mv_feedback` — 意见反馈
 
-**主键为 VARCHAR**（`FB+日期+序号`），含用户名、类型、内容、提交时间、状态、处理时长 `process_time`（小时）；企业端反馈以企业名为 `user_name` 提交，并写入 `enterprise_id`（BIGINT NULL，索引，关联 `mv_enterprise`），历史数据已按 `user_name = 企业名` 回填，未匹配的保留 NULL。
+**主键为 VARCHAR**（`FB+日期+序号`），含用户名、类型、内容、提交时间、状态、处理时长 `process_time`（小时）；企业端反馈以企业名为 `user_name` 提交，并写入 `enterprise_id`（BIGINT NULL，索引，关联 `mv_enterprise`），`owner_user_id` 保存提交账号，展示用名称不参与授权。
 
 ### `mv_dict` — 字典
 
@@ -64,15 +72,15 @@
 
 ### `mv_enterprise_user` — 企业端用户
 
-`uk account`，含密码哈希、企业名 `enterprise_name`、`enterprise_id`（BIGINT NULL，索引，关联 `mv_enterprise`；注册时企业已建档则写入，审批通过建档后按 `apply_id` 回写）、联系人、电话、状态（默认 `pending`）、`apply_id` 关联入驻申请（仅索引，无外键）、`last_login`。
+`uk account`，含密码哈希、企业名 `enterprise_name`、`enterprise_id`（BIGINT NULL，索引，关联 `mv_enterprise`；注册时不按企业名称关联，核验或本人最新申请审批通过后关联）、联系人、电话、状态（默认 `pending`）、`apply_id` 关联入驻申请（仅索引，无外键）、`last_login`；`enterprise_verified` 默认 false，`verification_revision` 用于防止过期页面覆盖授权。
 
 ### `mv_id_generator` — ID 发号器
 
-主键 `name`（序列名称，如 `notice`/`repair`/`feedback`），`value` 为当前序列值。所有表的 ID/序列号统一由此发号：`INSERT ... ON DUPLICATE KEY UPDATE value = LAST_INSERT_ID(value + 1)` 后读 `SELECT LAST_INSERT_ID()`，行锁 + 连接级取值保证并发安全。
+主键 `name`（序列名称，如 `notice`/`repair`/`feedback`），`value` 为当前序列值。主要业务表的 ID/序列号由此发号（AI 与审计等自增表除外）：`INSERT ... ON DUPLICATE KEY UPDATE value = LAST_INSERT_ID(value + 1)` 后读 `SELECT LAST_INSERT_ID()`，行锁 + 连接级取值保证并发安全。
 
 ### `mv_session` — 登录会话
 
-主键 `token`（`park-{UUID}` / `settlement-{UUID}`），管理端与企业端会话共表，按 `user_type`（`park` / `settlement`）区分；`user_id` 仅企业端会话有值（企业用户 ID），`payload` 为用户信息 JSON（管理端 `{name, role}`，企业端 `{account, enterpriseName, enterpriseUserId}`）；`expires_at` 为过期时间（创建后 8 小时），`idx expires_at` 供过期清理。过期会话由应用在读写时顺带删除，无定时任务；服务重启后登录态不丢失。
+主键 `token`（`park-{UUID}` / `settlement-{UUID}`），管理端与企业端会话共表，按 `user_type`（`park` / `settlement`）区分；`user_id` 保存各身份域内的稳定账号 ID，`payload` 为用户信息 JSON（管理端 `{userId, name, role}`，企业端 `{account, enterpriseName, enterpriseUserId}`）；`expires_at` 为过期时间（创建后 8 小时），`idx expires_at` 供过期清理。过期会话由应用在读写时顺带删除，无定时任务；服务重启后登录态不丢失。
 
 ### `mv_model_config` — AI 模型配置
 
@@ -80,7 +88,15 @@
 
 ### `mv_ai_chat_record` — AI 对话记录
 
-自增主键，含 `session_id`（索引）、`user_type`（`park` / `settlement`）、`user_name`、`role`（`user` / `assistant`）、`content`（MEDIUMTEXT）、`created_at`。每轮对话的 user 消息与 assistant 最终全文各落库一条，供审计与多轮记忆回放。
+自增主键，含 `session_id`（索引，身份域＋账号 ID＋客户端对话 UUID 的派生键）、`user_type`（`park` / `settlement`）、`user_name`、`role`（`user` / `assistant`）、`content`（MEDIUMTEXT）、`created_at`。每轮对话的 user 消息与 assistant 最终全文各落库一条，供审计与多轮记忆回放。
+
+### `mv_knowledge_document` / `mv_knowledge_chunk` — 知识文档与片段
+
+文档保存标题、分类、版本、可见范围（public/internal）、状态（draft/published/disabled）、文件名、大小、原件 MEDIUMBLOB 与片段数量。生成列与唯一索引确保同标题、同可见范围只有一份已发布版本。片段包含序号、位置与正文，按文档外键级联删除。向量索引存于应用内存及序列化缓存，不是数据库向量表。
+
+### `mv_enterprise_verification_audit` — 企业核验审计
+
+保存账号和操作人 ID/名称快照、操作来源、申请 ID、授予/撤销动作、前后企业 ID 与核验状态、核验依据及时间。核验状态与审计同事务写入；应用无修改/删除接口，未设账号外键以保留删除后的历史。数据库管理员仍可修改数据，不具备签名防篡改能力。
 
 ## 表关系
 
@@ -97,8 +113,8 @@ mv_apply_record ──< mv_enterprise_user (apply_id 索引关联)
 mv_notice / mv_session / mv_model_config / mv_ai_chat_record 独立存在
 ```
 
-- 强关联仅三处外键（`mv_space` / `mv_contract` / `mv_parking_space` → `mv_enterprise`）。
-- 企业端「我的申请/合同/报修/反馈」以 `enterprise_id` 关联过滤为主（企业改名不断联），`enterprise_name` / `user_name` 字符串匹配兜底（覆盖 `enterprise_id` 为 NULL 的历史数据）。
+- 业务企业关联有三处外键（`mv_space` / `mv_contract` / `mv_parking_space` → `mv_enterprise`）；另有知识片段 → 知识文档的级联删除外键。
+- 企业端查询只接受已核验企业 ID；申请另可按本人提交账号访问，报修/反馈另可按未关联企业且本人提交访问；合同必须有已核验企业身份。没有名称兜底，详见 [企业隔离](11-enterprise-isolation.md)。
 
 ## 主要状态枚举（字典定义）
 

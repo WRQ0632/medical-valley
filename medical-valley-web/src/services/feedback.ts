@@ -1,3 +1,4 @@
+import { listQueryString, type ListQuery } from '@/composables/useServerList'
 /**
  * 意见反馈服务模块
  * 提供用户意见反馈的增删改查操作
@@ -27,7 +28,7 @@ interface FeedbackPageResponse {
  * 获取意见反馈列表
  * @returns 反馈分页数据
  */
-export const getFeedbackList = () => requestData<FeedbackPageResponse>('/api/feedbacks')
+export const getFeedbackList = (query: ListQuery = {}) => requestData<FeedbackPageResponse>(`/api/feedbacks${listQueryString(query)}`)
 
 /**
  * 按反馈类型统计的平均处理时长
