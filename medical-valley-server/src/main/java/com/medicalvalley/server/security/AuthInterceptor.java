@@ -65,6 +65,12 @@ public class AuthInterceptor implements HandlerInterceptor {
                 var user = settlementService.getCurrentUser(token);
                 UserContext.setCurrentUser(user);
                 return true;
+            } catch (SecurityException exception) {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+                response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                objectMapper.writeValue(response.getWriter(), ApiResponse.failure(exception.getMessage()));
+                return false;
             } catch (IllegalArgumentException exception) {
                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                 response.setCharacterEncoding(StandardCharsets.UTF_8.name());
