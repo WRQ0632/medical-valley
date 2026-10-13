@@ -2,6 +2,7 @@
 import { getListSummary } from '@/services/listSummary'
 import { ref, computed, inject, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import {
   OfficeBuilding,
   Document,
@@ -12,6 +13,7 @@ import {
   ArrowRight,
 } from '@element-plus/icons-vue'
 import { getSettlementNoticeList } from '@/services/settlement'
+import { getDictLabel } from '@/services/dict'
 
 const router = useRouter()
 
@@ -49,9 +51,9 @@ interface ApplyStatus {
 }
 
 const applyStatuses = computed<ApplyStatus[]>(() => [
-  { label: '待审核', value: applyCounts.value.pending, color: 'var(--warning)' },
-  { label: '审核中', value: applyCounts.value.processing, color: 'var(--accent)' },
-  { label: '已通过', value: applyCounts.value.approved, color: 'var(--success)' },
+  { label: getDictLabel('apply_status', 'pending'), value: applyCounts.value.pending, color: 'var(--warning)' },
+  { label: getDictLabel('apply_status', 'processing'), value: applyCounts.value.processing, color: 'var(--accent)' },
+  { label: getDictLabel('apply_status', 'approved'), value: applyCounts.value.approved, color: 'var(--success)' },
 ])
 
 const loadPortalData = async () => {
@@ -68,6 +70,7 @@ const loadPortalData = async () => {
     notices.value = noticePage.records.slice(0, 3).map(n => ({ title: n.title, date: n.publishDate }))
   } catch (error) {
     console.error(error)
+    ElMessage({ message: error instanceof Error ? error.message : '工作台数据加载失败', type: 'error', plain: true })
   }
 }
 

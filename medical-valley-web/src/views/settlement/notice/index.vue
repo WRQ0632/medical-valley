@@ -4,16 +4,13 @@ import { useServerList } from '@/composables/useServerList'
 import { onMounted } from 'vue'
 import { Bell } from '@element-plus/icons-vue'
 import { getSettlementNoticeList, type SettlementNoticeItem } from '@/services/settlement'
+import { getDictLabel } from '@/services/dict'
 
 const { records: notices, total, currentPage, pageSize, loading, error: listError, reload } =
   useServerList<SettlementNoticeItem>(getSettlementNoticeList, () => ({}), 20)
 
-const typeMap: Record<string, string> = {
-  park: '园区公告',
-  activity: '活动通知',
-  system: '系统公告',
-  tips: '温馨提示',
-}
+// 公告类型文案统一走字典，与管理端同源
+const typeLabel = (type: string) => getDictLabel('notice_type', type)
 
 const loadNotices = async () => { await reload() }
 
@@ -38,7 +35,7 @@ onMounted(() => {
         class="notice-card"
       >
         <div class="notice-card__header">
-          <span class="notice-type">{{ typeMap[item.type] || item.type }}</span>
+          <span class="notice-type">{{ typeLabel(item.type) }}</span>
           <span class="notice-date">{{ item.publishDate }}</span>
         </div>
         <h3 class="notice-card__title">{{ item.title }}</h3>

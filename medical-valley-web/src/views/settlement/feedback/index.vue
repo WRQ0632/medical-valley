@@ -12,6 +12,7 @@ import {
   CircleClose,
 } from '@element-plus/icons-vue'
 import { getSettlementFeedbackList, submitSettlementFeedback, type SettlementFeedbackItem } from '@/services/settlement'
+import { getDictLabel, getDictOptions } from '@/services/dict'
 
 const { records: feedbackRecords, total, currentPage, pageSize, loading, error: listError, reload } =
   useServerList<SettlementFeedbackItem>(getSettlementFeedbackList, () => ({}), 20)
@@ -23,35 +24,29 @@ const feedbackForm = ref({
   content: '',
 })
 
-const statusMap: Record<string, { label: string; color: string; icon: typeof Clock }> = {
-  pending: { label: '待处理', color: 'var(--warning)', icon: Clock },
-  processing: { label: '处理中', color: 'var(--accent)', icon: Clock },
-  replied: { label: '已回复', color: 'var(--success)', icon: CircleCheck },
-  closed: { label: '已关闭', color: 'var(--text-muted)', icon: CircleClose },
+// 颜色/图标为展示属性保留在前端；文案统一走字典，与管理端同源
+const statusMeta: Record<string, { color: string; icon: typeof Clock }> = {
+  pending: { color: 'var(--warning)', icon: Clock },
+  processing: { color: 'var(--accent)', icon: Clock },
+  replied: { color: 'var(--success)', icon: CircleCheck },
+  closed: { color: 'var(--text-muted)', icon: CircleClose },
 }
+const statusColor = (status: string) => statusMeta[status]?.color
+const statusIcon = (status: string) => statusMeta[status]?.icon
+const statusLabel = (status: string) => getDictLabel('feedback_status', status)
 
-const typeOptions = [
-  { label: '设施环境', value: 'facility' },
-  { label: '园区服务', value: 'service' },
-  { label: '功能建议', value: 'feature' },
-  { label: '其他', value: 'other' },
-]
+const typeOptions = getDictOptions('feedback_type').map(d => ({ label: d.label, value: d.code }))
 
 const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('feedback', 'settlement')
 
 const stats = computed(() => [
   { label: '全部反馈', value: summary.value.total, color: 'var(--accent)' },
-  { label: '待处理', value: (summary.value.byStatus['pending'] ?? 0), color: 'var(--warning)' },
-  { label: '处理中', value: (summary.value.byStatus['processing'] ?? 0), color: 'var(--accent)' },
-  { label: '已回复', value: (summary.value.byStatus['replied'] ?? 0), color: 'var(--success)' },
+  { label: getDictLabel('feedback_status', 'pending'), value: (summary.value.byStatus['pending'] ?? 0), color: 'var(--warning)' },
+  { label: getDictLabel('feedback_status', 'processing'), value: (summary.value.byStatus['processing'] ?? 0), color: 'var(--accent)' },
+  { label: getDictLabel('feedback_status', 'replied'), value: (summary.value.byStatus['replied'] ?? 0), color: 'var(--success)' },
 ])
 
-const typeMap: Record<string, string> = {
-  facility: '设施环境',
-  service: '园区服务',
-  feature: '功能建议',
-  other: '其他',
-}
+const typeLabel = (type: string) => getDictLabel('feedback_type', type)
 
 const loadFeedbacks = async () => { await Promise.all([reload(), loadSummary()]) }
 
@@ -139,13 +134,13 @@ onMounted(() => {
               <td>
                 <span class="apply-no">{{ item.id }}</span>
               </td>
-              <td>{{ typeMap[item.type] || item.type }}</td>
+              <td>{{ typeLabel(item.type) }}</td>
               <td>{{ item.content }}</td>
               <td>{{ item.submitTime }}</td>
               <td>
-                <span class="status-tag" :style="{ '--tag-color': statusMap[item.status]?.color }">
-                  <el-icon :size="12"><component :is="statusMap[item.status]?.icon" /></el-icon>
-                  {{ statusMap[item.status]?.label || item.status }}
+                <span class="status-tag" :style="{ '--tag-color': statusColor(item.status) }">
+                  <el-icon :size="12"><component :is="statusIcon(item.status)" /></el-icon>
+                  {{ statusLabel(item.status) }}
                 </span>
               </td>
               <td>{{ item.status === 'pending' ? '-' : `${item.processTime} 小时` }}</td>

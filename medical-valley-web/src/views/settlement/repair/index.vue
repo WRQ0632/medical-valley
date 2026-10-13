@@ -13,6 +13,7 @@ import {
   Warning,
 } from '@element-plus/icons-vue'
 import { getSettlementRepairList, submitSettlementRepair, type SettlementRepairItem } from '@/services/settlement'
+import { getDictLabel, getDictOptions } from '@/services/dict'
 
 const { records: repairRecords, total, currentPage, pageSize, loading, error: listError, reload } =
   useServerList<SettlementRepairItem>(getSettlementRepairList, () => ({}), 20)
@@ -28,36 +29,29 @@ const repairForm = ref({
 
 const currentUser = inject<{ name: string; company: string }>('currentUser', { name: '企业用户', company: '企业名称' })
 
-const statusMap: Record<string, { label: string; color: string; icon: typeof Clock }> = {
-  pending: { label: '待处理', color: 'var(--warning)', icon: Clock },
-  processing: { label: '处理中', color: 'var(--accent)', icon: Clock },
-  completed: { label: '已完成', color: 'var(--success)', icon: CircleCheck },
-  timeout: { label: '超时', color: 'var(--danger)', icon: Warning },
+// 颜色/图标为展示属性保留在前端；文案统一走字典，与管理端同源
+const statusMeta: Record<string, { color: string; icon: typeof Clock }> = {
+  pending: { color: 'var(--warning)', icon: Clock },
+  processing: { color: 'var(--accent)', icon: Clock },
+  completed: { color: 'var(--success)', icon: CircleCheck },
+  timeout: { color: 'var(--danger)', icon: Warning },
 }
+const statusColor = (status: string) => statusMeta[status]?.color
+const statusIcon = (status: string) => statusMeta[status]?.icon
+const statusLabel = (status: string) => getDictLabel('repair_status', status)
 
-const typeOptions = [
-  { label: '水管维修', value: 'water' },
-  { label: '空调维修', value: 'ac' },
-  { label: '消防维修', value: 'fire' },
-  { label: '门禁维修', value: 'access' },
-]
+const typeOptions = getDictOptions('repair_type').map(d => ({ label: d.label, value: d.code }))
 
 const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('repair', 'settlement')
 
 const stats = computed(() => [
   { label: '全部报修', value: summary.value.total, color: 'var(--accent)' },
-  { label: '待处理', value: (summary.value.byStatus['pending'] ?? 0), color: 'var(--warning)' },
-  { label: '处理中', value: (summary.value.byStatus['processing'] ?? 0), color: 'var(--accent)' },
-  { label: '已完成', value: (summary.value.byStatus['completed'] ?? 0), color: 'var(--success)' },
+  { label: getDictLabel('repair_status', 'pending'), value: (summary.value.byStatus['pending'] ?? 0), color: 'var(--warning)' },
+  { label: getDictLabel('repair_status', 'processing'), value: (summary.value.byStatus['processing'] ?? 0), color: 'var(--accent)' },
+  { label: getDictLabel('repair_status', 'completed'), value: (summary.value.byStatus['completed'] ?? 0), color: 'var(--success)' },
 ])
 
-const typeMap: Record<string, string> = {
-  water: '水管维修',
-  ac: '空调维修',
-  fire: '消防维修',
-  access: '门禁维修',
-  other: '其他',
-}
+const typeLabel = (type: string) => getDictLabel('repair_type', type)
 
 const loadRepairs = async () => { await Promise.all([reload(), loadSummary()]) }
 
@@ -153,15 +147,15 @@ onMounted(() => {
               <td>
                 <span class="apply-no">{{ item.repairNo }}</span>
               </td>
-              <td>{{ typeMap[item.type] || item.type }}</td>
+              <td>{{ typeLabel(item.type) }}</td>
               <td>{{ item.content }}</td>
               <td>{{ item.reporter }}</td>
               <td>{{ item.phone }}</td>
               <td>{{ item.submitTime }}</td>
               <td>
-                <span class="status-tag" :style="{ '--tag-color': statusMap[item.status]?.color }">
-                  <el-icon :size="12"><component :is="statusMap[item.status]?.icon" /></el-icon>
-                  {{ statusMap[item.status]?.label || item.status }}
+                <span class="status-tag" :style="{ '--tag-color': statusColor(item.status) }">
+                  <el-icon :size="12"><component :is="statusIcon(item.status)" /></el-icon>
+                  {{ statusLabel(item.status) }}
                 </span>
               </td>
             </tr>

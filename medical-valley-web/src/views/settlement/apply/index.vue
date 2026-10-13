@@ -12,6 +12,7 @@ import {
   Warning,
 } from '@element-plus/icons-vue'
 import { getSettlementApplyList, submitSettlementApply, type SettlementApplyItem, type SettlementApplyPayload } from '@/services/settlement'
+import { getDictLabel } from '@/services/dict'
 
 const currentUser = inject<{ name: string; company: string }>('currentUser', { name: '企业用户', company: '企业名称' })
 
@@ -37,20 +38,24 @@ const scales = [
   '50人以下', '50-200人', '200-500人', '500人以上'
 ]
 
-const statusMap = {
-  pending: { label: '待审核', color: 'var(--warning)', icon: Clock },
-  processing: { label: '审核中', color: 'var(--accent)', icon: Clock },
-  approved: { label: '已通过', color: 'var(--success)', icon: CircleCheck },
-  rejected: { label: '已拒绝', color: 'var(--danger)', icon: Warning },
+// 颜色/图标为展示属性保留在前端；文案统一走字典，与管理端同源
+const statusMeta: Record<string, { color: string; icon: typeof Clock }> = {
+  pending: { color: 'var(--warning)', icon: Clock },
+  processing: { color: 'var(--accent)', icon: Clock },
+  approved: { color: 'var(--success)', icon: CircleCheck },
+  rejected: { color: 'var(--danger)', icon: Warning },
 }
+const statusColor = (status: string) => statusMeta[status]?.color
+const statusIcon = (status: string) => statusMeta[status]?.icon
+const statusLabel = (status: string) => getDictLabel('apply_status', status)
 
 const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('apply', 'settlement')
 
 const stats = computed(() => [
   { label: '全部申请', value: summary.value.total, color: 'var(--accent)' },
-  { label: '待审核', value: (summary.value.byStatus['pending'] ?? 0), color: 'var(--warning)' },
-  { label: '审核中', value: (summary.value.byStatus['processing'] ?? 0), color: 'var(--accent)' },
-  { label: '已通过', value: (summary.value.byStatus['approved'] ?? 0), color: 'var(--success)' },
+  { label: getDictLabel('apply_status', 'pending'), value: (summary.value.byStatus['pending'] ?? 0), color: 'var(--warning)' },
+  { label: getDictLabel('apply_status', 'processing'), value: (summary.value.byStatus['processing'] ?? 0), color: 'var(--accent)' },
+  { label: getDictLabel('apply_status', 'approved'), value: (summary.value.byStatus['approved'] ?? 0), color: 'var(--success)' },
 ])
 
 const loadApplies = async () => { await Promise.all([reload(), loadSummary()]) }
@@ -157,9 +162,9 @@ onMounted(() => {
               <td>{{ item.industry || '-' }}</td>
               <td>{{ item.submitTime }}</td>
               <td>
-                <span class="status-tag" :style="{ '--tag-color': statusMap[item.status].color }">
-                  <el-icon :size="12"><component :is="statusMap[item.status].icon" /></el-icon>
-                  {{ statusMap[item.status].label }}
+                <span class="status-tag" :style="{ '--tag-color': statusColor(item.status) }">
+                  <el-icon :size="12"><component :is="statusIcon(item.status)" /></el-icon>
+                  {{ statusLabel(item.status) }}
                 </span>
               </td>
               <td class="reason-cell">{{ item.status === 'rejected' && item.reason ? item.reason : '-' }}</td>

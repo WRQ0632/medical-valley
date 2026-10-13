@@ -120,3 +120,4 @@
 - **最后可用超级管理员保护**：`AdminService.updateAdmin` / `deleteAdmin` 拒绝删除、禁用或降级最后一个 enabled 的 super 账号（`countEnabledSuperAdmins()` 为 FOR UPDATE 锁定读）。新增 `AdminServiceTest`（7 例）。
 - **操作日志补全上下文**：新增 `RequestIdFilter`（每请求短 UUID 写入 MDC `requestId`），`OperationLogAspect` 日志在原有方法/类型/耗时之外携带操作者（管理端 姓名(角色)#ID、企业端 账号#ID）、资源 ID（首个 Long 参数）与请求关联 ID。新增 `OperationLogAspectTest`（3 例）。
 - **前后端契约检查**：新增 `tests/dict-contract.test.mjs`（前端引用的字典 type/code 必须与 `mysql_bootstrap.sql` 种子数据一致）与 `tests/api-contract.test.mjs`（前端消费的响应字段必须存在于后端 record）。后者落地即抓到两处真实漂移并已修复：`ContractItem`/`SpaceItem` 后端补返回 `enterpriseId`，前端合同与场地编辑表单不再按企业名称反查兜底（与车位问题 3 同类）。
+- ~~企业端前端状态/类型标签全部硬编码，与管理端字典源不一致（改字典文案企业端不跟随）；工作台加载失败静默。~~ **已修复（2026-10-13）**：企业端 repair/feedback/apply/contract/notice/portal 六页状态与类型文案改走 `getDictLabel`/`getDictOptions`（与管理端同源，字典由 `main.ts` 启动时加载），颜色/图标等展示属性保留在前端；portal 加载失败补 `ElMessage` 错误提示。剩余差异仅企业端登录态未收口 Pinia（收益低，继续挂账）。

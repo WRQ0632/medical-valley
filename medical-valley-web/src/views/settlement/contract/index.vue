@@ -10,31 +10,31 @@ import {
   Warning,
 } from '@element-plus/icons-vue'
 import { getSettlementContractList, type SettlementContractItem } from '@/services/settlement'
+import { getDictLabel } from '@/services/dict'
 
 const { records: contractRecords, total, currentPage, pageSize, loading, error: listError, reload } =
   useServerList<SettlementContractItem>(getSettlementContractList, () => ({}), 20)
 
-const statusMap: Record<string, { label: string; color: string; icon: typeof Clock }> = {
-  active: { label: '生效中', color: 'var(--success)', icon: CircleCheck },
-  expiring: { label: '即将到期', color: 'var(--warning)', icon: Clock },
-  expired: { label: '已到期', color: 'var(--danger)', icon: Warning },
+// 颜色/图标为展示属性保留在前端；文案统一走字典，与管理端同源
+const statusMeta: Record<string, { color: string; icon: typeof Clock }> = {
+  active: { color: 'var(--success)', icon: CircleCheck },
+  expiring: { color: 'var(--warning)', icon: Clock },
+  expired: { color: 'var(--danger)', icon: Warning },
 }
+const statusColor = (status: string) => statusMeta[status]?.color
+const statusIcon = (status: string) => statusMeta[status]?.icon
+const statusLabel = (status: string) => getDictLabel('contract_status', status)
 
 const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('contract', 'settlement')
 
 const stats = computed(() => [
   { label: '全部合同', value: summary.value.total, color: 'var(--accent)' },
-  { label: '生效中', value: (summary.value.byStatus['active'] ?? 0), color: 'var(--success)' },
-  { label: '即将到期', value: (summary.value.byStatus['expiring'] ?? 0), color: 'var(--warning)' },
-  { label: '已到期', value: (summary.value.byStatus['expired'] ?? 0), color: 'var(--danger)' },
+  { label: getDictLabel('contract_status', 'active'), value: (summary.value.byStatus['active'] ?? 0), color: 'var(--success)' },
+  { label: getDictLabel('contract_status', 'expiring'), value: (summary.value.byStatus['expiring'] ?? 0), color: 'var(--warning)' },
+  { label: getDictLabel('contract_status', 'expired'), value: (summary.value.byStatus['expired'] ?? 0), color: 'var(--danger)' },
 ])
 
-const contractTypeMap: Record<string, string> = {
-  lease: '租赁合同',
-  service: '服务合同',
-  management: '管理合同',
-  other: '其他合同',
-}
+const contractTypeLabel = (type: string) => getDictLabel('contract_type', type)
 
 const loadContracts = async () => { await Promise.all([reload(), loadSummary()]) }
 
@@ -88,14 +88,14 @@ onMounted(() => {
                 <span class="apply-no">{{ item.contractNo }}</span>
               </td>
               <td>{{ item.enterpriseName }}</td>
-              <td>{{ contractTypeMap[item.contractType] || item.contractType }}</td>
+              <td>{{ contractTypeLabel(item.contractType) }}</td>
               <td>{{ item.signingDate }}</td>
               <td>{{ item.expireDate }}</td>
               <td>¥{{ item.amount?.toLocaleString() }}</td>
               <td>
-                <span class="status-tag" :style="{ '--tag-color': statusMap[item.status]?.color }">
-                  <el-icon :size="12"><component :is="statusMap[item.status]?.icon" /></el-icon>
-                  {{ statusMap[item.status]?.label || item.status }}
+                <span class="status-tag" :style="{ '--tag-color': statusColor(item.status) }">
+                  <el-icon :size="12"><component :is="statusIcon(item.status)" /></el-icon>
+                  {{ statusLabel(item.status) }}
                 </span>
               </td>
             </tr>
