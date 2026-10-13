@@ -10,6 +10,8 @@
 - 会话存储于 MySQL `mv_session` 表（`DbSessionService`，`service/session/`），TTL 8 小时，用户信息以 JSON 存于 `payload` 列，读写时顺带清理过期行；**服务重启后登录态不丢失**。
 - `SessionService` 是接口，`InMemorySessionService`（内存实现）保留作回退/测试，`DbSessionService` 以 `@Primary` 生效。
 - **改密后其他会话失效（2026-10-12）**：`SessionMapper.deleteUserSessions(userId, userType, keepToken)` 按用户删除会话。企业端 `changePassword` 保留当前 Token、踢出其余会话；管理端 `updateAdmin` 改密后全量下线该管理员会话（接口拿不到当前 Token，若操作人改自己的密码需重新登录）。
+- **登录与改密串行化（2026-10-13）**：管理端登录（`AuthService.login`）、企业端登录（`SettlementService.login`）、管理端改密（`AdminService.updateAdmin`）、企业端改密（`SettlementService.changePassword`）都在事务内对账号行 `SELECT ... FOR UPDATE`（`lockAdminAuthByAccount` / `lockAdminById` / `lockEnterpriseUserByAccount` / `lockEnterpriseUser`），密码校验、会话签发与改密撤销共用同一把行锁，消除“已验证旧密码的登录在改密后仍签发有效会话”的竞态窗口。
+- **密码原文策略（2026-10-13）**：注册、登录、改密全流程保留密码原文（不做 trim），首尾含空白字符的密码在注册/改密时被明确拒绝，避免“能设置成功但任何输入都登不上”的口令。
 
 ### 拦截器（`AuthInterceptor`）
 
@@ -53,7 +55,7 @@
 
 1. **路由层**（`router/index.ts` 守卫）：先校验登录态——`/park/**` 要求 `park-token`，`/settlement/**` 要求 `settlement-token`，分别跳各自登录页；再对声明了 `meta.roles` 的路由做角色校验，无权限重定向回 `/park/dashboard`。角色信息存于 localStorage，可被篡改绕过前端校验，接口层由后端 403 兜底。
 2. **菜单层**（`ParkSidebar.vue`）：菜单项带 `roles` 数组，按当前用户角色过滤渲染——AI 设置、知识库与管理员管理仅 super 可见；企业账号核验三种角色均可见，property 只读；常规业务菜单按路由角色过滤。
-3. **操作层**（`usePermission.ts`）：`permissionConfig` 以 `"资源:操作"` 为键映射允许角色，暴露 `hasPermission` 等方法，页面用 `v-if="hasPermission('xxx:yyy')"` 控制按钮显隐。
+3. **操作层**（`usePermission.ts`）：`permissionConfig` 以 `"资源:操作"` 为键映射允许角色，暴露 `hasPermission` 等方法，页面用 `v-if="hasPermission('xxx:yyy')"` 控制按钮显隐。该表与后端 `AuthUser.permissions()` 为同一份矩阵（2026-10-13 对齐：park 拥有各资源删除权，property 拥有车位增改/分配与报修处理权，`space:assign` 更正为后端键 `space:allocate`，移除后端不存在的 `parking:checkin`）；后端 `AuthUserPermissionsTest` 快照与前端 `tests/permission-config.test.mjs` 双向防漂移。
 
 ## 双系统会话隔离
 

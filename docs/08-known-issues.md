@@ -86,6 +86,7 @@
 - ~~`ChatWidget.vue`：SSE error 事件在已有部分内容时 pop 气泡，已生成内容丢失。~~ **已修复（2026-10-12）**：已有部分内容时不再 pop 气泡，保留内容并追加 system 错误消息。
 - ~~`services/knowledge.ts` 的 `IndexStatus.state` 联合类型缺少 `'disabled'`。~~ **已修复（2026-10-12）**：已补齐，与后端 mock/AI 关闭时的索引停用状态一致。
 - 企业端登录态未纳入 Pinia，散落在 `settlement-*` localStorage 键中直接操作，与管理端风格不统一。
+- ~~前端「有界面没实现」项（两轮审计共 29+15 处，含 8 个导出死按钮、4 个假详情、顶栏搜索/记住我/联系管理员、合同快捷统计写死值等）。~~ **已修复（2026-10-13）**：导出统一接 `utils/exportCsv`（带 BOM CSV + 按筛选拉全量）；报修/公告/反馈/管理员「查看」接 `components/common/DetailDialog`；顶栏搜索新增 `/park/search` 结果页（⌘K 聚焦）；「记住我」持久化账号回填；「忘记密码/联系系统管理员」跳 `/help`；合同快捷统计接真实接口（本月签订/全部合同/平均金额/租赁占比）；notice/admin 列表头计数改用服务端 `total`；dashboard 图表月份标签按当前月生成、运营提醒初始改空态；「批量分配」「个人中心/账号设置」「数据报表」假按钮移除；审批拒绝补原因输入；公告浏览量只读；企业端报修类型删除字典外 `other` 选项。剩余未修：通知已读持久化与车位批量分配（均需后端接口）、空间楼栋与停车区域写死（待确认是否物理固定）、help 页联系方式占位值（待提供真实值）、企业端登录态 Pinia 收口。
 
 ## 文档与配置
 
@@ -98,3 +99,18 @@
 ## 分页与统计修复（2026-10-13）
 
 此前部分页面仅读取前 500 条并在前端筛选或计算统计，已修复管理端 8 个业务页面、企业端 5 个列表与工作台。全量统计与当前页数据分别读取；远程搜索、过期响应、末页删除与统计失败状态同步处理。完整后端 80 项、前端 6 项回归通过；范围和口径见 [分页与统计](14-server-pagination.md)。目标园区浏览器业务验收、就绪检查与完整交付部署包仍待完成。
+
+## 评审修复（2026-10-13，第二轮评审 4 高 6 中）
+
+- ~~密码重置完成后，竞态窗口内用旧密码验证过的登录仍能签发有效会话。~~ **已修复（2026-10-13）**：管理端/企业端登录与两侧改密共用账号行锁（`FOR UPDATE`），密码校验、会话签发、改密撤销串行；`AuthService.login` 补事务边界。`PasswordChangeSessionTest` 扩至 9 例。
+- ~~企业端改密原文哈希、登录却 trim，可保存一个无法登录的新密码。~~ **已修复（2026-10-13）**：注册/登录/改密全端保留密码原文，首尾空白密码在设置时被拒绝；前端注册与改密表单同步提示。
+- ~~车位编辑表单不传 `enterpriseId`，后端把缺省解释为解除关联，编辑即丢企业关联。~~ **已修复（2026-10-13）**：车位响应新增 `enterpriseId`（`ParkingSpaceItem` 与列表/详情 SQL），前端编辑表单回填并回传；`enterpriseId=null` 保留“明确解除关联”语义。`ServerPaginationIntegrationTest` 新增回环回归。
+- ~~企业端退出登录只清本地键，不撤销服务器会话（且残留 `settlement-user`）。~~ **已修复（2026-10-13）**：`handleLogout` 先调 `POST /api/settlement/auth/logout` 撤销服务端会话，finally 中清理全部四个 `settlement-*` 键再跳转；注销请求失败不阻塞本地退出。
+- ~~管理端公告列表固定 `status='published'`，草稿/已下线公告无法再找回编辑。~~ **已修复（2026-10-13）**：`listNotices`/`countNoticesByFilter` 新增 `status` 参数（缺省仍仅已发布，兼容顶栏通知铃铛；`all` 返回全部状态），公告页新增状态筛选下拉；`ListSummaryMapper` 公告汇总同步放开全状态。集成测试补 all/draft/缺省三组断言。
+- ~~企业管理页无请求序号保护，旧筛选响应可覆盖新结果。~~ **已修复（2026-10-13）**：迁移至 `useServerList`（自带代际保护与末页回退），保留回车搜索语义（`appliedKeyword`），导出口径与列表筛选一致。
+- ~~申请拒绝原因已保存但企业端不可见。~~ **已修复（2026-10-13）**：`SettlementApplyItem` 与查询补 `reason` 字段，企业端申请列表新增「审核备注」列展示驳回原因；`SettlementIsolationTest` 补贯通断言。
+- ~~仪表盘「场地使用趋势」实为按窗口最大值归一化的合同数量，任何非空窗口都出现 100% 峰值。~~ **已修复（2026-10-13）**：改为「合同签订趋势」——`DashboardChartDataResponse.spaceTrendData` 更名 `contractTrendData` 并返回原始月度签订数（不归一化），前端图表标题/副标题/Y 轴（去掉 50–100% 区间与 % 单位）同步更正。
+- ~~前后端权限矩阵漂移（park 删除权、property 车位增改、repair 处理权双向不一致）。~~ **已修复（2026-10-13）**：以前端对齐后端 `AuthUser` 与本文档矩阵（删除类放开给 park，车位增改/分配放开给 property，`repair:update` 不含 property、`repair:process` 含全部角色；报修编辑按钮按后端端点规则 `repair:update || repair:process` 显隐；`space:assign` 更名 `space:allocate`，移除无后端对应的 `parking:checkin`）。后端新增 `AuthUserPermissionsTest` 快照、前端新增 `tests/permission-config.test.mjs` 双向锁定矩阵。
+- ~~管理端新建报修默认时间用 `toISOString()`（UTC），上海时区偏差 8 小时。~~ **已修复（2026-10-13）**：默认提交时间改本地时区格式化；公告发布日期、企业入驻日期、入驻申请日期、合同签订/到期日期、管理端反馈提交时间五处同模式默认值一并修复（0–8 点会差一天）。
+
+验证：后端 `./mvnw test` 109 项通过（29 项库隔离用例按既有门禁跳过，未连接业务库）；前端 `npm test` 15 项、`npm run build`（含 vue-tsc）、`oxlint`/`eslint` 全部通过。公告状态筛选、车位关联回环等库级断言已随 `ServerPaginationIntegrationTest`/`SettlementIsolationTest` 更新，待下一次隔离库演练时执行确认。

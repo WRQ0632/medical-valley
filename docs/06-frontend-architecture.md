@@ -18,8 +18,8 @@
 
 | 布局 | 用途 | 结构 |
 |------|------|------|
-| `layouts/park/index.vue` | 园区管理端 | `ParkSidebar`（可折叠、按角色过滤菜单）+ `ParkHeader`（标题/主题/通知/用户下拉 + **AI 助手入口图标**）+ `<router-view>`（page 过渡动画）+ `ChatWidget`（AI 助手右侧抽屉，`v-model:open`，`scope="park"`），主题存 `park-theme` |
-| `layouts/settlement/index.vue` | 企业端 | 内联侧边栏（菜单硬编码：工作台/业务办理/服务支持，**服务支持组含「AI 助手」入口**，无 path 条目点击开抽屉）+ `ChatWidget`（AI 助手右侧抽屉，`v-model:open`，`scope="settlement"`），主题存 `settlement-theme` |
+| `layouts/park/index.vue` | 园区管理端 | `ParkSidebar`（可折叠、按角色过滤菜单）+ `ParkHeader`（标题/主题/通知/用户下拉 + **「✦ 园区助手」蓝底文字按钮**，位于日期左侧）+ `<router-view>`（page 过渡动画）+ `ChatWidget`（`v-model:open`，`scope="park"`），主题存 `park-theme`；≥1440px 时面板经 `.ai-dock` 列容器作为页面右侧单独一列推挤主内容，<1440px 降级为盖在页面上的抽屉 |
+| `layouts/settlement/index.vue` | 企业端 | 内联侧边栏（菜单硬编码：工作台/业务办理/服务支持，**服务支持组含「园区助手」入口**，无 path 条目点击开关面板）+ 顶栏（页面标题 + 「✦ 园区助手」按钮，<768px 按钮只显示 ✦ 图标）+ `ChatWidget`（`v-model:open`，`scope="settlement"`），主题存 `settlement-theme`；推挤列/抽屉规则与园区端一致，<768px 面板全屏 |
 
 ## 路由（`src/router/`）
 
@@ -53,6 +53,7 @@
 |------|------|-----------|
 | `/park/login` | `park-login` | —（不在布局内） |
 | `/park/dashboard` | `park-dashboard` | super / park / property |
+| `/park/search` | `park-search` | super / park / property |
 | `/park/enterprise` | `park-enterprise` | super / park |
 | `/park/space` | `park-space` | super / park |
 | `/park/apply` | `park-apply` | super / park |
@@ -124,16 +125,17 @@
 
 - `StatCard.vue`：统计卡片（趋势、渐变配色、loading，数字变化 `requestAnimationFrame` 缓动动画）
 - `ChartCard.vue`：图表容器卡片（标题 + 副标题 + actions 插槽 + loading 遮罩）
-- `SearchBox.vue`：搜索框；`ActionButton.vue`：通用按钮
+- `SearchBox.vue`：搜索框；`ActionButton.vue`：通用按钮；`DetailDialog.vue`：通用详情对话框（label/value 列表，报修/公告/反馈/管理员四页「查看」共用）。`utils/exportCsv.ts`：`exportCsv`（带 BOM UTF-8 CSV 下载）+ `fetchAllPages`（按筛选条件循环拉全量，每页 500），管理端 8 个列表页与仪表盘「导出」共用。
 
 ### `src/components/layout/`
 
 - `ParkSidebar.vue`：管理端侧边栏，菜单按 `authStore.userInfo.role` 过滤（四组：总览/园区管理/运营服务/系统管理，系统管理组含「管理员管理」「AI 设置」「知识库管理」，均 `roles: ['super']`）
-- `ParkHeader.vue`：管理端头部（搜索、通知下拉【调 `/api/notices?range=week`，为空时回退最新 5 条已发布公告】、用户下拉、主题切换）
+- `ParkHeader.vue`：管理端头部（全局搜索【回车跳 `/park/search` 结果页，⌘K/Ctrl+K 聚焦】、通知下拉【调 `/api/notices?range=week`，为空时回退最新 5 条已发布公告；「查看全部通知」跳 `/park/notice`】、「新建」下拉【带 `create=1` 跳转目标页自动弹新建对话框】、「✦ 园区助手」按钮、用户下拉、主题切换）
+- `views/park/search/index.vue`：全局搜索结果页（`/park/search?q=`），并行查企业/合同/报修接口（`keyword` 参数）与公告（接口无 keyword，前端按标题/内容过滤），按模块分组展示前 5 条与总数；单组 403/异常显示"暂不可用"，不影响其他组。
 
 ### `src/components/ai/`
 
-- `ChatWidget.vue`：AI 助手聊天抽屉（两套布局各挂一个，`scope` prop 区分 park/settlement，开关由布局通过 `v-model:open` 控制——park 端入口在 `ParkHeader` 顶栏图标，settlement 端入口在侧边栏「服务支持 → AI 助手」）。右侧滑出 400px 全高面板 + 遮罩，**点遮罩或头部关闭按钮收起**（滑入滑出过渡动画）；消息气泡（用户右/AI 左），AI 回复用 `markdown-it`（`html: false` 防 XSS）渲染；SSE 流式追加（打字机光标 + 自动滚底）、Enter 发送 / Shift+Enter 换行、发送中可 `AbortController` 停止、`sessionId` 组件内保存实现多轮上下文、「新对话」清空；样式全部走主题 CSS 变量。**报修确认卡片**（仅 settlement 端）：收到 `confirm` 事件（`repair:create`）先暂存，流结束（done）后追加卡片展示类型（`getDictLabel('repair_type', code)` 转中文）/内容/位置/联系人/电话；「确认提交」走 `submitSettlementRepair`（成功后卡片显示工单号并追加 system 消息，失败保持可重试），「取消」置灰，两操作均为一次性。
+- `ChatWidget.vue`：园区助手聊天面板（两套布局各挂一个，`scope` prop 区分 park/settlement，开关由布局通过 `v-model:open` 控制——park 端入口在 `ParkHeader` 顶栏「✦ 园区助手」按钮，settlement 端入口在顶栏按钮与侧边栏「服务支持 → 园区助手」）。标题「✦ 园区助手」，右上角关闭按钮，再点一次入口按钮也能收起。面板宽 480px，两种展开方式由布局按视口宽度（`useMediaQuery('(min-width: 1440px)')`）经 `docked` prop 切换：宽屏作为布局右侧列（静态占位、推挤主内容，宽度动画在布局 `.ai-dock` 容器上），窄屏为右侧滑出抽屉 + 半透明遮罩（点遮罩收起，<768px 全屏）。空状态显示「可以问我园区数据、政策和报修」+ 3 个按 scope 区分的示例问题按钮（点击直接发送）；消息气泡（用户蓝底白字靠右、AI 浅灰底靠左），仅带参考资料时气泡下方小字显示来源（点击可预览原文）；AI 回复用 `markdown-it`（`html: false` 防 XSS）渲染；SSE 流式追加（打字机光标 + 自动滚底）、Enter 发送 / Shift+Enter 换行、发送中可 `AbortController` 停止、`sessionId` 组件内保存实现多轮上下文、「新对话」清空；样式全部走主题 CSS 变量。**报修确认卡片**（仅 settlement 端）：白底卡片（暗色主题回落 `--bg-card`），缺失字段橙色标注「待补充」；收到 `confirm` 事件（`repair:create`）先暂存，流结束（done）后追加卡片展示类型（`getDictLabel('repair_type', code)` 转中文）/内容/位置/联系人/电话；「确认提交」走 `submitSettlementRepair`（成功后卡片显示工单号并追加 system 消息，失败保持可重试），「取消」置灰，两操作均为一次性。
 
 ### `src/composables/`
 

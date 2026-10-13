@@ -86,6 +86,8 @@
 | PUT | `/api/parkings/{id}` | 更新 | `parking:update` |
 | DELETE | `/api/parkings/{id}` | 删除 | `parking:delete` |
 
+注意：车位记录响应含 `enterpriseId`（无关联为 null），供编辑表单回填；更新接口中 `enterpriseId=null` 表示明确解除关联，编辑其他字段时必须回传当前值。
+
 ### 报修管理 `RepairController` — `/api/repairs`
 
 | 方法 | 路径 | 说明 | 权限 |
@@ -94,14 +96,14 @@
 | GET | `/api/repairs/stats` | 工单统计（各状态工单数、处理中平均进度、完成率；工单无完成时间字段，不提供完成时效） | `repair:view` |
 | GET | `/api/repairs/{id}` | 工单详情 | `repair:view` |
 | POST | `/api/repairs` | 创建（自动生成 `repairNo`；必须携带 UUID `requestId` 幂等键：同账号同 `requestId` 重试返回首个响应快照，内容不同返回 409） | `repair:create` |
-| PUT | `/api/repairs/{id}` | 更新（派单/进度/状态流转；必须携带 `expectedRevision` 乐观锁，过期返回 409；`completed` 为终态不可回退） | `repair:update` |
+| PUT | `/api/repairs/{id}` | 更新（派单/进度/状态流转；必须携带 `expectedRevision` 乐观锁，过期返回 409；`completed` 为终态不可回退） | `repair:update` 或 `repair:process` |
 | DELETE | `/api/repairs/{id}` | 删除 | `repair:delete` |
 
 ### 公告管理 `NoticeController` — `/api/notices`
 
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
-| GET | `/api/notices?range&page&pageSize` | 分页列表（range: `week`/`month`/`older`，仅已发布） | `notice:view` |
+| GET | `/api/notices?range&keyword&status&page&pageSize` | 分页列表（range: `week`/`month`/`older`；status 缺省仅返回已发布，`all` 返回全部状态含草稿/已下线，其余值精确过滤） | `notice:view` |
 | GET | `/api/notices/{id}` | 详情 | `notice:view` |
 | POST | `/api/notices` | 发布 | `notice:create` |
 | PUT | `/api/notices/{id}` | 更新 | `notice:update` |
@@ -136,7 +138,7 @@
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
 | GET | `/api/dashboard/overview` | 概览指标（企业数、场地/车位使用率、待处理报修/申请、临期合同、未读反馈） | `space:view` |
-| GET | `/api/dashboard/chart-data` | 图表数据（近 6 月场地趋势、企业增长、报修类型分布、车位使用率） | `space:view` |
+| GET | `/api/dashboard/chart-data` | 图表数据（近 6 月合同签订数量 `contractTrendData`、企业增长、报修类型分布、车位使用率） | `space:view` |
 
 ## 企业入驻端 `/api/settlement/**`
 
@@ -155,7 +157,7 @@
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/api/settlement/apply/list?page&pageSize` | 已核验企业或本人提交的申请记录分页 |
+| GET | `/api/settlement/apply/list?page&pageSize` | 已核验企业或本人提交的申请记录分页（含审核 `reason` 字段，驳回原因对企业可见） |
 | POST | `/api/settlement/apply/submit` | 提交入驻申请（复用 `ApplyService` 建单，申请日期取服务端当天，回写企业用户 `status`/`apply_id`） |
 
 ### 合同 `SettlementContractController` — `/api/settlement/contracts`
