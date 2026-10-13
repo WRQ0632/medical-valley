@@ -11,7 +11,7 @@ import { requestData } from '@/api/http'
 export interface ContractItem {
   id: number                              // 合同ID
   contractNo: string                      // 合同编号
-  enterpriseId?: number                   // 关联企业ID
+  enterpriseId: number | null             // 关联企业ID
   enterpriseName: string                  // 企业名称
   contractType: 'lease' | 'service' | 'management' | 'other'  // 合同类型：租赁 | 服务 | 管理 | 其他
   signingDate: string                     // 签订日期

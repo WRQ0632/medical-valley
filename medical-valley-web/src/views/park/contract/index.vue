@@ -248,7 +248,7 @@ const openContractDialog = async (mode: 'create' | 'edit' | 'view', item?: Contr
   } else {
     currentContractId.value = item.id
     contractForm.contractNo = item.contractNo
-    contractForm.enterpriseId = item.enterpriseId ?? enterpriseOptions.value.find((enterprise) => enterprise.name === item.enterpriseName)?.id ?? 0
+    contractForm.enterpriseId = item.enterpriseId ?? 0
     contractForm.contractType = item.contractType
     contractForm.signingDate = item.signingDate
     contractForm.expireDate = item.expireDate

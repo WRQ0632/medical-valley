@@ -157,7 +157,7 @@ const openSpaceDialog = async (mode: 'create' | 'edit', row?: SpaceItem) => {
     spaceForm.area = row.area
     spaceForm.capacity = row.capacity
     spaceForm.status = row.status
-    spaceForm.enterpriseId = enterpriseOptions.value.find((item) => item.name === row.enterprise)?.id ?? null
+    spaceForm.enterpriseId = row.enterpriseId ?? null
     selectedSpace.value = row
   }
   dialogVisible.value = true

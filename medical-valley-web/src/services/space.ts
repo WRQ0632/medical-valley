@@ -18,8 +18,8 @@ export interface SpaceItem {
   area: number                                   // 面积（平方米）
   capacity: number                               // 可容纳人数
   status: 'available' | 'reserved' | 'in-use' | 'maintenance'  // 状态：可用 | 已预约 | 使用中 | 维护中
-  enterpriseId?: number                         // 关联企业ID
-  enterprise?: string                           // 所属企业
+  enterpriseId: number | null                     // 关联企业ID（无关联为 null）
+  enterprise: string | null                       // 所属企业（无关联为 null）
 }
 
 /** 场地分页响应结构 */
