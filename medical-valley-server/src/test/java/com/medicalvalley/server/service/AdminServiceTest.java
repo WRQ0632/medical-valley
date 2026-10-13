@@ -46,29 +46,35 @@ class AdminServiceTest {
 
     @Test void demotingLastEnabledSuperAdminIsRejected() {
         var mapper = mock(ParkQueryMapper.class);
-        when(mapper.lockAdminById(1L)).thenReturn(superAdmin(1L));
+        when(mapper.getAdmin(1L)).thenReturn(superAdmin(1L));
         when(mapper.countEnabledSuperAdmins()).thenReturn(1);
+        when(mapper.lockAdminById(1L)).thenReturn(superAdmin(1L));
         var service = new AdminService(mapper, new PasswordHasher(), mock(SessionService.class));
         var request = new AdminUpsertRequest("root", " ", "超管", "park", "运营", "13800000000", "enabled");
-        assertThrows(IllegalArgumentException.class, () -> service.updateAdmin(1L, request));
+        var error = assertThrows(IllegalArgumentException.class, () -> service.updateAdmin(1L, request));
+        assertTrue(error.getMessage().contains("超级管理员"));
         verify(mapper, never()).updateAdmin(anyLong(), any(), any(), any(), any(), any(), any());
     }
 
     @Test void disablingLastEnabledSuperAdminIsRejected() {
         var mapper = mock(ParkQueryMapper.class);
-        when(mapper.lockAdminById(1L)).thenReturn(superAdmin(1L));
+        when(mapper.getAdmin(1L)).thenReturn(superAdmin(1L));
         when(mapper.countEnabledSuperAdmins()).thenReturn(1);
+        when(mapper.lockAdminById(1L)).thenReturn(superAdmin(1L));
         var service = new AdminService(mapper, new PasswordHasher(), mock(SessionService.class));
         var request = new AdminUpsertRequest("root", " ", "超管", "super", "运营", "13800000000", "disabled");
-        assertThrows(IllegalArgumentException.class, () -> service.updateAdmin(1L, request));
+        var error = assertThrows(IllegalArgumentException.class, () -> service.updateAdmin(1L, request));
+        assertTrue(error.getMessage().contains("超级管理员"));
         verify(mapper, never()).updateAdmin(anyLong(), any(), any(), any(), any(), any(), any());
     }
 
     @Test void demotingSuperAdminIsAllowedWhenAnotherEnabledSuperExists() {
         var mapper = mock(ParkQueryMapper.class);
-        when(mapper.lockAdminById(1L)).thenReturn(superAdmin(1L));
+        when(mapper.getAdmin(1L))
+            .thenReturn(superAdmin(1L))
+            .thenReturn(new AdminItem(1L, "root", "超管", "park", "运营", "13800000000", null, "enabled"));
         when(mapper.countEnabledSuperAdmins()).thenReturn(2);
-        when(mapper.getAdmin(1L)).thenReturn(new AdminItem(1L, "root", "超管", "park", "运营", "13800000000", null, "enabled"));
+        when(mapper.lockAdminById(1L)).thenReturn(superAdmin(1L));
         var service = new AdminService(mapper, new PasswordHasher(), mock(SessionService.class));
         var request = new AdminUpsertRequest("root", " ", "超管", "park", "运营", "13800000000", "enabled");
         service.updateAdmin(1L, request);
@@ -77,8 +83,8 @@ class AdminServiceTest {
 
     @Test void updatingSuperAdminWithoutRoleOrStatusChangeSkipsGuard() {
         var mapper = mock(ParkQueryMapper.class);
-        when(mapper.lockAdminById(1L)).thenReturn(superAdmin(1L));
         when(mapper.getAdmin(1L)).thenReturn(superAdmin(1L));
+        when(mapper.lockAdminById(1L)).thenReturn(superAdmin(1L));
         var service = new AdminService(mapper, new PasswordHasher(), mock(SessionService.class));
         var request = new AdminUpsertRequest("root", " ", "超管新名", "super", "运营", "13800000000", "enabled");
         service.updateAdmin(1L, request);

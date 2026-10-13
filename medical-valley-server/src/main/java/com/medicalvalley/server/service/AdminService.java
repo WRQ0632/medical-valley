@@ -103,15 +103,26 @@ public class AdminService {
      */
     @Transactional
     public AdminItem updateAdmin(long id, AdminUpsertRequest request) {
-        AdminItem current = parkQueryMapper.lockAdminById(id);
+        AdminItem current = parkQueryMapper.getAdmin(id);
         if (current == null) {
             throw new IllegalArgumentException("管理员不存在");
         }
-        // 最后一个可用超级管理员不允许被降级或禁用，否则系统将无人可管理管理员
-        boolean demoteOrDisableSuper = "super".equals(current.role()) && "enabled".equals(current.status())
-            && (!"super".equals(request.role().trim()) || !"enabled".equals(request.status().trim()));
-        if (demoteOrDisableSuper && parkQueryMapper.countEnabledSuperAdmins() <= 1) {
-            throw new IllegalArgumentException("系统至少保留一个可用的超级管理员");
+        if (isEnabledSuper(current) && demotesOrDisablesSuper(request)) {
+            // 锁序统一为「先锁全部可用超管行（计数），再锁目标行」，避免两个并发降级互持行锁死锁
+            int enabledSupers = parkQueryMapper.countEnabledSuperAdmins();
+            current = parkQueryMapper.lockAdminById(id);
+            if (current == null) {
+                throw new IllegalArgumentException("管理员不存在");
+            }
+            // 最后一个可用超级管理员不允许被降级或禁用，否则系统将无人可管理管理员
+            if (isEnabledSuper(current) && demotesOrDisablesSuper(request) && enabledSupers <= 1) {
+                throw new IllegalArgumentException("系统至少保留一个可用的超级管理员");
+            }
+        } else {
+            current = parkQueryMapper.lockAdminById(id);
+            if (current == null) {
+                throw new IllegalArgumentException("管理员不存在");
+            }
         }
         validateAdminAccount(request.account(), id);
         parkQueryMapper.updateAdmin(
@@ -152,6 +163,14 @@ public class AdminService {
         if (parkQueryMapper.countAdminByAccount(account.trim(), excludeId) > 0) {
             throw new IllegalArgumentException("管理员账号已存在");
         }
+    }
+
+    private boolean isEnabledSuper(AdminItem admin) {
+        return "super".equals(admin.role()) && "enabled".equals(admin.status());
+    }
+
+    private boolean demotesOrDisablesSuper(AdminUpsertRequest request) {
+        return !"super".equals(request.role().trim()) || !"enabled".equals(request.status().trim());
     }
 
     /**
