@@ -1,6 +1,7 @@
 package com.medicalvalley.server.service;
 
 import com.medicalvalley.server.mapper.ParkQueryMapper;
+import com.medicalvalley.server.mapper.DashboardQueries.MonthlyCount;
 import com.medicalvalley.server.modules.dashboard.DashboardChartDataResponse;
 import com.medicalvalley.server.modules.dashboard.DashboardOverviewResponse;
 import java.util.List;
@@ -79,9 +80,9 @@ public class DashboardService {
     }
 
     /** 按月份键对齐稀疏聚合，缺失月份补零。 */
-    private int[] alignMonths(List<String> months, List<ParkQueryMapper.MonthlyCount> rows) {
+    private int[] alignMonths(List<String> months, List<MonthlyCount> rows) {
         Map<String, Integer> counts = rows.stream().collect(Collectors.toMap(
-            ParkQueryMapper.MonthlyCount::month, ParkQueryMapper.MonthlyCount::count));
+            MonthlyCount::month, MonthlyCount::count));
         return months.stream().mapToInt(month -> counts.getOrDefault(month, 0)).toArray();
     }
 
