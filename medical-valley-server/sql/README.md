@@ -13,6 +13,7 @@
 - `migration_notice_read_state.sql` — 新增按园区用户隔离的公告已读状态表；外键在用户或公告删除时级联清理，不改写现有数据。
 - `migration_apply_material.sql` — 入驻申请补充材料表 `mv_apply_material`（文件内容存 MEDIUMBLOB；格式与份数上限由服务端校验，见 ApplyMaterialService）。在已存在的目标库中执行，可重复执行，不删除业务数据。
 - `migration_apply_task.sql` — 新增企业助手办理草稿与材料表；依赖 `mv_apply_material` 已存在，不回写历史申请。
+- `migration_apply_record_profile.sql` — 为 `mv_apply_record` 幂等补齐行业、规模、地址、简介和提交时间字段；历史空提交时间按 `created_at` 回填。先核对目标库结构并选择目标 schema 后执行，不固定 `USE`。
 - `migration_ai_conversation.sql` — 企业助手可恢复会话表及聊天记录归属/卡片事件列；依赖 `mv_ai_chat_record` 已存在（必要时先执行 `migration_ai.sql`），执行前选择目标 schema，可重复执行，不固定 `USE`，不回填旧聊天记录。
 
 ## 适用环境
