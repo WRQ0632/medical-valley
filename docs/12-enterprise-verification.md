@@ -28,13 +28,14 @@
 
 ## 升级
 
-已有库依次执行适用的增量脚本：
+已有库先核对目标 schema 的现有列、类型和索引，再按缺项执行适用的增量脚本：
 
-1. 尚未安装企业归属修复的库，先执行 `migration_settlement_ownership.sql`。
-2. 执行 `medical-valley-server/sql/migration_enterprise_verification.sql`，新增核验版本字段和审计表。
-3. 部署新版前后端；旧客户端的首次审批没有依据时会被拒绝。
+1. 企业用户、申请、报修或反馈表缺少 `enterprise_id` 列/索引时，先执行 `migration_enterprise_isolation_schema.sql`。该脚本只补结构，不按名称回填。
+2. 尚未安装企业归属字段的库，执行 `migration_settlement_ownership.sql`。
+3. 执行 `medical-valley-server/sql/migration_enterprise_verification.sql`，新增核验版本字段和审计表。
+4. 部署新版前后端；旧客户端的首次审批没有依据时会被拒绝。
 
-脚本须连接实际目标库，可重复执行，不按企业名称自动回填身份。当前 bootstrap 已包含这些字段及审计表，共 24 张表；不要对存量库执行 bootstrap。存量库实际迁移状态须在目标 schema 上核对，见 [SQL 使用说明](../medical-valley-server/sql/README.md)。
+执行前必须选择并核实实际目标 schema。不要运行历史脚本 `migration_enterprise_isolation.sql`：它会按名称回填企业 ID，不能证明账号身份或记录归属。当前 bootstrap 已包含这些字段及审计表；不要对存量库执行 bootstrap。存量库实际迁移状态须在目标 schema 上核对，见 [SQL 使用说明](../medical-valley-server/sql/README.md)。
 
 ## 接口
 

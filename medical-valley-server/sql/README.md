@@ -89,7 +89,7 @@ mysql --host="$TARGET_DB_HOST" --port="$TARGET_DB_PORT" --user="$TARGET_DB_USER"
 
 ## 企业身份与记录归属升级
 
-存量库先执行 `migration_settlement_ownership.sql` 再部署新版服务。历史账号默认未核验，历史提交账号不自动回填；需要管理员按实际身份依据核实并恢复授权。详见 [升级与验收说明](../../docs/11-enterprise-isolation.md)。脚本可重复执行，须连接正确目标库。
+存量库先检查企业用户、申请、报修、反馈表的 `enterprise_id` 列和索引。缺少时，先在已选择并核实的目标 schema 执行 `migration_enterprise_isolation_schema.sql`（只补结构，不回填数据），再按缺项执行 `migration_settlement_ownership.sql` 和 `migration_enterprise_verification.sql`，然后部署匹配版本。历史账号默认未核验，历史提交者和业务记录归属不自动回填；需要依据实际身份和记录证据人工核实。详见 [升级与验收说明](../../docs/11-enterprise-isolation.md)。
 
 ## 企业账号核验管理升级
 
@@ -104,7 +104,8 @@ mysql --host="$TARGET_DB_HOST" --port="$TARGET_DB_PORT" --user="$TARGET_DB_USER"
 | `migration_repair_enterprise_name.sql` | 早期脚本，文件中固定 `USE medical_valley`；需要先确认目标 schema，且当前列尚不存在。 |
 | `migration_id_generator.sql` | 早期脚本，固定 `USE medical_valley`；依赖基础业务表。会依据现有最大 ID 初始化发号器。 |
 | `migration_session.sql` | 早期脚本，固定 `USE medical_valley`；仅在 `mv_session` 不存在时需要。 |
-| `migration_enterprise_isolation.sql` | 早期脚本，固定 `medical_valley` 并按企业名回填归属；执行前核对目标 schema 与名称唯一性。名称回填不等于身份核验。 |
+| `migration_enterprise_isolation_schema.sql` | 仅为企业用户、申请、报修、反馈表补齐缺失的 `enterprise_id` 列和索引；使用当前选中的 `DATABASE()`，不执行 `USE`，不回填数据。运行前仍须核实目标 schema 和现有列/索引定义。 |
+| `migration_enterprise_isolation.sql` | 历史脚本，固定 `medical_valley` 并按企业名回填归属；名称匹配不等于身份或记录归属核验。保留供历史追溯，不用于当前补结构或常规升级。 |
 | `migration_settlement_ownership.sql` | 依赖企业账号、申请、报修、反馈基础表；补核验标记与提交账号字段，不回填历史提交者。 |
 | `migration_enterprise_verification.sql` | 依赖企业账号表；补修订号与审计表。 |
 | `migration_knowledge.sql` | 新增知识文档、片段表。 |

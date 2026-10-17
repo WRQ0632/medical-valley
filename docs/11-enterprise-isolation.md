@@ -19,9 +19,9 @@
 
 ## 存量升级
 
-先备份数据库，在已确认的目标 schema 核对相关字段；仅缺少时执行 `medical-valley-server/sql/migration_settlement_ownership.sql`，再部署匹配版本的服务及前端。不要在存量库运行 bootstrap，也不要从迁移文件存在与否推断目标库状态。新装 bootstrap 已包含这些字段。
+先备份数据库，在已确认的目标 schema 核对相关字段、类型和索引。企业用户、申请、报修或反馈表缺少 `enterprise_id` 列/索引时，仅执行 `medical-valley-server/sql/migration_enterprise_isolation_schema.sql` 补结构；再按目标库实际缺项执行 `migration_settlement_ownership.sql` 和 `migration_enterprise_verification.sql`，然后部署匹配版本的服务及前端。不要运行按名称回填的历史脚本 `migration_enterprise_isolation.sql`，不要在存量库运行 bootstrap，也不要从迁移文件存在与否推断目标库状态。新装 bootstrap 已包含这些字段。
 
-迁移仅加字段和索引，不删除记录、不修改原企业 ID、不自动回填提交账号。所有历史账号默认未核验。重复执行迁移不会清空后来完成的核验。
+结构迁移只添加缺失列和索引，不更新业务记录；归属迁移添加核验标记和提交账号字段，不删除记录、不自动回填提交账号或将历史账号标记为已核验。重复执行结构迁移不会修改既有 `enterprise_id` 值；执行前仍须检查列类型和索引定义是否符合预期。
 
 历史企业 ID 曾经可能来自名称自动关联，不能直接批量标记为已核验。管理员应逐账号核对真实企业归属后，在新增的企业账号核验页面选择明确企业 ID 并填写依据，系统统一记录授权与审计；不要手工改核验标记或用企业名称批量 JOIN 授权。见 [企业账号核验管理](12-enterprise-verification.md)。
 

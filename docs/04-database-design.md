@@ -11,7 +11,8 @@
 | `migration_repair_enterprise_name.sql` | 存量库迁移：`mv_repair_order` 补 `enterprise_name` 列 |
 | `migration_id_generator.sql` | 存量库迁移：新增 `mv_id_generator` 发号器表 |
 | `migration_session.sql` | 存量库迁移：新增 `mv_session` 登录会话表 |
-| `migration_enterprise_isolation.sql` | 存量库迁移：`mv_enterprise_user` / `mv_apply_record` / `mv_repair_order` / `mv_feedback` 增加 `enterprise_id` 列（BIGINT NULL + 索引），并按企业名匹配回填（幂等，可重复执行；匹配不上的保留 NULL，该历史回填不构成已核验授权，新版查询无名称兜底） |
+| `migration_enterprise_isolation_schema.sql` | 存量库结构迁移：为 `mv_enterprise_user` / `mv_apply_record` / `mv_repair_order` / `mv_feedback` 补齐缺失的 `enterprise_id` 列（BIGINT NULL）和索引；按当前选中的 schema 定位，不回填数据 |
+| `migration_enterprise_isolation.sql` | 历史迁移：按企业名称回填 `enterprise_id`；名称匹配不构成身份核验或记录归属证据，不用于当前升级 |
 | `migration_knowledge.sql` | 新增知识文档与解析片段表 |
 | `migration_settlement_ownership.sql` | 新增账号核验标记和申请/报修/反馈提交者字段；历史账号默认未核验，不自动回填提交者 |
 | `migration_enterprise_verification.sql` | 新增核验修订号与审计表 |
