@@ -10,7 +10,7 @@ USE medical_valley;
 
 -- ==================== 加列（幂等） ====================
 
--- mv_enterprise_user.enterprise_id
+-- 为 mv_enterprise_user 表添加 enterprise_id 列。
 SET @sql := (
     SELECT IF(
         COUNT(*) = 0,
@@ -26,7 +26,7 @@ PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
--- mv_apply_record.enterprise_id
+-- 为 mv_apply_record 表添加 enterprise_id 列。
 SET @sql := (
     SELECT IF(
         COUNT(*) = 0,
@@ -42,7 +42,7 @@ PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
--- mv_repair_order.enterprise_id
+-- 为 mv_repair_order 表添加 enterprise_id 列。
 SET @sql := (
     SELECT IF(
         COUNT(*) = 0,
@@ -58,7 +58,7 @@ PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
--- mv_feedback.enterprise_id
+-- 为 mv_feedback 表添加 enterprise_id 列。
 SET @sql := (
     SELECT IF(
         COUNT(*) = 0,

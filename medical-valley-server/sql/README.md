@@ -4,11 +4,16 @@
 
 ## 文件
 
-- `mysql_bootstrap.sql` — 全新安装唯一脚本：19 张表结构（含知识文档、知识片段、企业核验审计与报修提交凭证表）+ 15 类字典数据 + 种子数据。业务数据日期基于执行当天生成，便于仪表盘和状态流转演示。
+- `mysql_bootstrap.sql` — 全新安装唯一脚本：24 张表结构（含知识文档、知识片段、企业核验审计、报修提交凭证、公告已读状态、入驻申请材料表和企业助手会话表）+ 15 类字典数据 + 种子数据。业务数据日期基于执行当天生成，便于仪表盘和状态流转演示。
 - `init.sh` — 一键初始化：检查 mysql 客户端、读取环境变量或交互输入连接信息、建库并执行 bootstrap、校验表数量与数据量。
 - `migration_*.sql` — 存量库升级脚本（新装库无需执行，内容已并入 bootstrap）。
-- `migration_knowledge.sql` — 知识库管理所需的两张新表。在已存在的目标库中执行，可重复执行，不删除业务数据。升级示例：`mysql -uroot -p medical_valley < migration_knowledge.sql`。
+- `migration_knowledge.sql` — 知识库管理所需的两张新表。在已确认的目标 schema 中核对缺项后执行，可重复执行，不删除业务数据。连接命令见下方隔离目标示例。
 - `migration_repair_workflow.sql` — 报修乐观锁与提交幂等：`mv_repair_order.revision` 列与 `mv_repair_submission` 凭证表。在已存在的目标库中执行，可重复执行，不删除业务数据。
+- `migration_feedback_reply.sql` — 为 `mv_feedback` 增加可空的 `reply_content` 列。在已存在的目标库中执行，可重复执行；历史回复正文未知，保持为空，不从原反馈内容回填。
+- `migration_notice_read_state.sql` — 新增按园区用户隔离的公告已读状态表；外键在用户或公告删除时级联清理，不改写现有数据。
+- `migration_apply_material.sql` — 入驻申请补充材料表 `mv_apply_material`（文件内容存 MEDIUMBLOB；格式与份数上限由服务端校验，见 ApplyMaterialService）。在已存在的目标库中执行，可重复执行，不删除业务数据。
+- `migration_apply_task.sql` — 新增企业助手办理草稿与材料表；依赖 `mv_apply_material` 已存在，不回写历史申请。
+- `migration_ai_conversation.sql` — 企业助手可恢复会话表及聊天记录归属/卡片事件列；依赖 `mv_ai_chat_record` 已存在（必要时先执行 `migration_ai.sql`），执行前选择目标 schema，可重复执行，不固定 `USE`，不回填旧聊天记录。
 
 ## 适用环境
 
@@ -17,30 +22,38 @@
 
 脚本里使用了 `WITH RECURSIVE` 生成种子数据，所以不建议在 MySQL 5.7 上执行。
 
+> 安全边界：`mysql_bootstrap.sql` 会 DROP 重建业务表，绝不能用于存量库。当前工作区禁止连接 `127.0.0.1:3306/medical_valley`，包括只读查询；运行迁移前先核实目标主机、端口和 schema。下方 `medical_valley_dev` 和 `REVIEW_DB_*` 仅作隔离目标示例，须替换为已确认配置。
+
 ## 一键初始化（推荐）
 
 ```bash
-./init.sh
+DB_HOST="$TARGET_DB_HOST" DB_PORT="$TARGET_DB_PORT" DB_USER="$TARGET_DB_USER" DB_NAME=medical_valley_dev ./init.sh
 # 或指定连接信息：
-# DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=root DB_PASSWORD=123456 DB_NAME=medical_valley ./init.sh
+# 先从本地安全配置读取 TARGET_DB_HOST / TARGET_DB_PORT / TARGET_DB_USER，再执行此命令
 ```
 
 注意：bootstrap 会 DROP 重建业务表，仅用于全新安装；目标库已有业务表时 `init.sh` 会提示确认。
 
 ## 手动导入
 
-先创建数据库：
+先从本地安全配置读取并核实隔离目标，再显式连接该目标创建新 schema：
 
-```sql
-CREATE DATABASE medical_valley
-DEFAULT CHARACTER SET utf8mb4
-DEFAULT COLLATE utf8mb4_unicode_ci;
+```bash
+mysql --host="$TARGET_DB_HOST" --port="$TARGET_DB_PORT" --user="$TARGET_DB_USER" --password \
+  -e 'CREATE DATABASE medical_valley_dev DEFAULT CHARACTER SET utf8mb4 DEFAULT COLLATE utf8mb4_unicode_ci;'
 ```
 
 然后导入：
 
 ```bash
-mysql -uroot -p medical_valley < mysql_bootstrap.sql
+mysql --host="$TARGET_DB_HOST" --port="$TARGET_DB_PORT" --user="$TARGET_DB_USER" --password \
+  --database=medical_valley_dev < mysql_bootstrap.sql
+```
+
+存量迁移示例（先对已确认目标做只读 schema 核对，仅执行缺项）：
+
+```bash
+mysql --host="$TARGET_DB_HOST" --port="$TARGET_DB_PORT" --user="$TARGET_DB_USER" --password --database="$TARGET_DB_NAME" < migration_knowledge.sql
 ```
 
 ## 导入后数据规模
@@ -62,10 +75,12 @@ mysql -uroot -p medical_valley < mysql_bootstrap.sql
 - 企业管理: `mv_enterprise`
 - 场地管理: `mv_space`
 - 入驻申请: `mv_apply_record`
+- 入驻申请材料: `mv_apply_material`
 - 合同管理: `mv_contract`
 - 车位管理: `mv_parking_space`
 - 报修管理: `mv_repair_order`
 - 公告通知: `mv_notice`
+- 公告已读: `mv_notice_read_state`
 - 管理员管理: `mv_admin_user`
 - 建议反馈: `mv_feedback`
 - 数据字典: `mv_dict`
@@ -79,17 +94,45 @@ mysql -uroot -p medical_valley < mysql_bootstrap.sql
 
 执行 `migration_enterprise_verification.sql` 后部署前后端。核验与撤销通过管理页面完成并留下审计，请勿直接修改核验标记。见 [核验管理说明](../../docs/12-enterprise-verification.md)。
 
-## 本轮存量升级顺序
+## 存量库迁移清单与依赖
 
-对已经完成早期迁移的数据库，在本目录依次执行：
+仓库没有已应用迁移版本表；脚本存在或 bootstrap 含目标结构，都不能证明某个存量库已执行对应迁移。先对明确的目标库做 schema 检查并确认备份可恢复，再只执行缺失项。不得对存量库执行 `mysql_bootstrap.sql`。
 
-```bash
-mysql -u root -p medical_valley < migration_knowledge.sql
-mysql -u root -p medical_valley < migration_settlement_ownership.sql
-mysql -u root -p medical_valley < migration_enterprise_verification.sql
-mysql -u root -p medical_valley < migration_repair_workflow.sql
-```
+| 迁移 | 依赖 / 注意事项 |
+|---|---|
+| `migration_repair_enterprise_name.sql` | 早期脚本，文件中固定 `USE medical_valley`；需要先确认目标 schema，且当前列尚不存在。 |
+| `migration_id_generator.sql` | 早期脚本，固定 `USE medical_valley`；依赖基础业务表。会依据现有最大 ID 初始化发号器。 |
+| `migration_session.sql` | 早期脚本，固定 `USE medical_valley`；仅在 `mv_session` 不存在时需要。 |
+| `migration_enterprise_isolation.sql` | 早期脚本，固定 `medical_valley` 并按企业名回填归属；执行前核对目标 schema 与名称唯一性。名称回填不等于身份核验。 |
+| `migration_settlement_ownership.sql` | 依赖企业账号、申请、报修、反馈基础表；补核验标记与提交账号字段，不回填历史提交者。 |
+| `migration_enterprise_verification.sql` | 依赖企业账号表；补修订号与审计表。 |
+| `migration_knowledge.sql` | 新增知识文档、片段表。 |
+| `migration_ai.sql` → `migration_ai_conversation.sql` | 会话迁移依赖 `mv_ai_chat_record`；先补模型配置和聊天记录表，再补会话及事件字段。 |
+| `migration_repair_workflow.sql` | 依赖 `mv_repair_order`；补 revision 与幂等提交凭证表。 |
+| `migration_feedback_reply.sql` | 依赖 `mv_feedback`；部署读取 `reply_content` 的服务前执行。 |
+| `migration_notice_read_state.sql` | 依赖管理员与公告表。 |
+| `migration_apply_material.sql` → `migration_apply_task.sql` | 办理任务迁移依赖材料表；先补正式申请材料表，再补任务与任务材料表。 |
+| `migration_interface_copy.sql` | 可选的数据标签兼容更新；逐项只替换匹配到的旧标签，不改字典代码或业务记录。 |
 
-先备份并将示例库名替换为实际目标库。更早版本先核对缺失的历史迁移，部分历史脚本含固定库名及按名称回填逻辑，执行前检查；历史关联不等于已核验授权。新增脚本可重复执行，不自动补历史提交者。升级后旧管理端会话重新登录，历史企业账号通过核验页面恢复授权。
+上述脚本面向不同历史版本，不应机械地对每个库全部重放。带固定 `USE medical_valley` 的早期脚本不能仅靠命令行指定其他 schema 覆盖其目标；执行前必须核对并按目标库调整。迁移顺序应以实际缺项和依赖为准，详细字段见 [数据库设计](../../docs/04-database-design.md)。
+
+### 迁移状态核对（2026-10-15）
+
+本次只核对了仓库脚本、bootstrap、Mapper 依赖与文档，未连接任何业务数据库；当前目标库的实际迁移状态仍未知。此前交接记录称 `migration_apply_material.sql` 和 `migration_apply_task.sql` 已在业务库执行，而本文件原有段落称任务迁移未在业务库执行；两条记录冲突，不能据此判定当前 schema。需要在确认目标环境后，通过只读 schema 检查逐项对照上表，再更新本节记录。没有授权时不得执行迁移。
+
+反馈回复迁移必须在部署读取新字段的服务版本前完成。历史企业账号需按核验流程恢复授权；历史提交者不会自动回填。升级后旧管理端会话重新登录。
 
 聊天限流不新增表，不需要 SQL 迁移。知识文档、片段、核验审计及模型/聊天记录也是备份范围。新装、升级与测试数据库步骤见 [部署与配置](../../docs/07-deployment-and-configuration.md)。
+
+## 界面文案统一
+
+`migration_interface_copy.sql` 仅更新已确认的旧字典标签（水电维修、设施建议、预留、到期、超时），不改变类型、代码或业务记录。脚本无固定 `USE`，可重复执行，非约定旧标签不会被覆盖。部署前核实目标库；本轮仅准备脚本，未执行迁移。新版前端按字典类型和代码统一显示旧库返回的标签，因此页面更新不依赖执行此脚本。初始化脚本已同步新标签。
+
+
+### 企业助手办理任务（2026-10-15）
+
+`migration_apply_task.sql` 新建 `mv_apply_task`、`mv_apply_task_material`。存量库先确保已执行 `migration_apply_material.sql`，再执行任务迁移；无固定 `USE`，无存量数据改写。新装 bootstrap 已并入两表。部署前需核实目标数据库并备份；是否已在业务库执行以本文件「迁移状态核对」为准，当前记录存在冲突且尚未通过 schema 查询消解。
+
+任务归属为登录企业账号 ID，所有写操作按账号 → 任务加锁，revision 防止旧草稿覆盖；材料先保存在任务中，确认提交时在同一事务内创建申请、复制材料、记录申请编号。重复提交同一已提交任务返回原结果。任务草稿和正式材料各自保留文件内容。
+
+隔离回归需额外设置 `APPLY_TASK_DB_TEST=true`，且 `DB_URL` 必须明确指向经核实的隔离 MySQL schema；用本地实例时选择独立端口，不要复制历史端口作为当前目标。未满足门禁的测试是跳过而非验证通过。不得使用业务库或业务备份。

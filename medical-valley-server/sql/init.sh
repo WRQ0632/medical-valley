@@ -7,8 +7,8 @@
 #
 # 用法：
 #   ./init.sh                      # 交互式确认，使用默认连接 127.0.0.1:3306 root
-#   DB_NAME=medical_valley_test ./init.sh
-#   DB_HOST=... DB_PORT=... DB_USER=... DB_PASSWORD=... DB_NAME=... ./init.sh
+#   使用测试库名称：DB_NAME=medical_valley_test ./init.sh
+#   指定连接参数：DB_HOST=... DB_PORT=... DB_USER=... DB_PASSWORD=... DB_NAME=... ./init.sh
 #
 set -euo pipefail
 
@@ -73,11 +73,11 @@ DICT_COUNT=$(mysql "${MYSQL_ARGS[@]}" -N -e "SELECT COUNT(*) FROM \`${DB_NAME}\`
 ENTERPRISE_COUNT=$(mysql "${MYSQL_ARGS[@]}" -N -e "SELECT COUNT(*) FROM \`${DB_NAME}\`.mv_enterprise;")
 
 echo "初始化完成："
-echo "  业务表数量：${TABLE_COUNT}（预期 19）"
+echo "  业务表数量：${TABLE_COUNT}（预期 24）"
 echo "  字典数据：${DICT_COUNT} 行（预期 53）"
 echo "  企业种子数据：${ENTERPRISE_COUNT} 条（预期 60）"
 
-if [[ "${TABLE_COUNT}" != "19" || "${DICT_COUNT}" != "53" || "${ENTERPRISE_COUNT}" != "60" ]]; then
+if [[ "${TABLE_COUNT}" != "24" || "${DICT_COUNT}" != "53" || "${ENTERPRISE_COUNT}" != "60" ]]; then
     echo "警告：校验结果与预期不一致，请检查 ${BOOTSTRAP_SQL} 执行输出。" >&2
     exit 1
 fi

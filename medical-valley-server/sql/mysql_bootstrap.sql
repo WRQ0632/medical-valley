@@ -1,6 +1,8 @@
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS mv_apply_task_material;
+DROP TABLE IF EXISTS mv_apply_task;
 DROP TABLE IF EXISTS mv_knowledge_chunk;
 DROP TABLE IF EXISTS mv_knowledge_document;
 
@@ -9,13 +11,16 @@ DROP TABLE IF EXISTS mv_repair_submission;
 DROP TABLE IF EXISTS mv_enterprise_verification_audit;
 DROP TABLE IF EXISTS mv_enterprise_user;
 DROP TABLE IF EXISTS mv_ai_chat_record;
+DROP TABLE IF EXISTS mv_ai_conversation;
 DROP TABLE IF EXISTS mv_model_config;
 DROP TABLE IF EXISTS mv_feedback;
+DROP TABLE IF EXISTS mv_notice_read_state;
 DROP TABLE IF EXISTS mv_admin_user;
 DROP TABLE IF EXISTS mv_notice;
 DROP TABLE IF EXISTS mv_repair_order;
 DROP TABLE IF EXISTS mv_parking_space;
 DROP TABLE IF EXISTS mv_contract;
+DROP TABLE IF EXISTS mv_apply_material;
 DROP TABLE IF EXISTS mv_apply_record;
 DROP TABLE IF EXISTS mv_space;
 DROP TABLE IF EXISTS mv_enterprise;
@@ -80,6 +85,20 @@ CREATE TABLE mv_apply_record (
     KEY idx_mv_apply_record_enterprise_id (enterprise_id),
     KEY idx_mv_apply_record_status (status),
     KEY idx_mv_apply_record_date (apply_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 入驻申请补充材料（与 migration_apply_material.sql 同结构；不使用申请外键，申请调整不得级联删除已传材料）
+CREATE TABLE IF NOT EXISTS mv_apply_material (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    apply_id BIGINT NOT NULL,
+    owner_user_id BIGINT NOT NULL,
+    file_name VARCHAR(255) NOT NULL,
+    mime_type VARCHAR(64) NOT NULL,
+    size_bytes BIGINT NOT NULL,
+    content MEDIUMBLOB NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_apply_id (apply_id),
+    KEY idx_owner_user_id (owner_user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE mv_contract (
@@ -181,6 +200,16 @@ CREATE TABLE mv_admin_user (
     KEY idx_mv_admin_user_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE mv_notice_read_state (
+    user_id BIGINT NOT NULL,
+    notice_id BIGINT NOT NULL,
+    read_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, notice_id),
+    KEY idx_mv_notice_read_notice (notice_id),
+    CONSTRAINT fk_mv_notice_read_user FOREIGN KEY (user_id) REFERENCES mv_admin_user (id) ON DELETE CASCADE,
+    CONSTRAINT fk_mv_notice_read_notice FOREIGN KEY (notice_id) REFERENCES mv_notice (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE mv_feedback (
     owner_user_id BIGINT NULL,
     KEY idx_mv_feedback_owner (owner_user_id),
@@ -192,6 +221,7 @@ CREATE TABLE mv_feedback (
     submit_time DATETIME NOT NULL,
     status VARCHAR(16) NOT NULL,
     process_time INT NULL,
+    reply_content VARCHAR(1000) NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     KEY idx_mv_feedback_enterprise_id (enterprise_id),
@@ -511,8 +541,25 @@ CREATE TABLE mv_ai_chat_record (
     user_name VARCHAR(64) NOT NULL DEFAULT '',
     role VARCHAR(16) NOT NULL,
     content MEDIUMTEXT NOT NULL,
+    owner_user_id BIGINT NULL,
+    external_session_id CHAR(36) NULL,
+    event_type VARCHAR(32) NULL,
+    event_id CHAR(36) NULL,
+    event_payload MEDIUMTEXT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    KEY idx_mv_ai_chat_record_session (session_id)
+    KEY idx_mv_ai_chat_record_session (session_id),
+    KEY idx_mv_ai_chat_record_owner_external (owner_user_id, external_session_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 企业端可恢复会话索引；所有会话按登录账号 owner_user_id 隔离
+CREATE TABLE mv_ai_conversation (
+    session_id CHAR(36) NOT NULL PRIMARY KEY,
+    owner_user_id BIGINT NOT NULL,
+    title VARCHAR(160) NOT NULL,
+    preview VARCHAR(240) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_mv_ai_conversation_owner_updated (owner_user_id, updated_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 数据字典表：统一管理系统中的状态、类型等枚举值
@@ -537,7 +584,7 @@ INSERT INTO mv_dict (type, code, label, sort_order) VALUES
 -- 场地状态
 INSERT INTO mv_dict (type, code, label, sort_order) VALUES
 ('space_status', 'available', '可用', 1),
-('space_status', 'reserved', '已预约', 2),
+('space_status', 'reserved', '已预留', 2),
 ('space_status', 'in-use', '使用中', 3),
 ('space_status', 'maintenance', '维护中', 4);
 
@@ -545,7 +592,7 @@ INSERT INTO mv_dict (type, code, label, sort_order) VALUES
 INSERT INTO mv_dict (type, code, label, sort_order) VALUES
 ('contract_status', 'active', '生效中', 1),
 ('contract_status', 'expiring', '即将到期', 2),
-('contract_status', 'expired', '已过期', 3);
+('contract_status', 'expired', '已到期', 3);
 
 -- 合同类型
 INSERT INTO mv_dict (type, code, label, sort_order) VALUES
@@ -556,7 +603,7 @@ INSERT INTO mv_dict (type, code, label, sort_order) VALUES
 
 -- 报修类型
 INSERT INTO mv_dict (type, code, label, sort_order) VALUES
-('repair_type', 'water', '水管维修', 1),
+('repair_type', 'water', '水电维修', 1),
 ('repair_type', 'ac', '空调维修', 2),
 ('repair_type', 'fire', '消防维修', 3),
 ('repair_type', 'access', '门禁维修', 4);
@@ -566,7 +613,7 @@ INSERT INTO mv_dict (type, code, label, sort_order) VALUES
 ('repair_status', 'pending', '待处理', 1),
 ('repair_status', 'processing', '处理中', 2),
 ('repair_status', 'completed', '已完成', 3),
-('repair_status', 'timeout', '超时', 4);
+('repair_status', 'timeout', '已超时', 4);
 
 -- 公告状态
 INSERT INTO mv_dict (type, code, label, sort_order) VALUES
@@ -590,7 +637,7 @@ INSERT INTO mv_dict (type, code, label, sort_order) VALUES
 
 -- 反馈类型
 INSERT INTO mv_dict (type, code, label, sort_order) VALUES
-('feedback_type', 'facility', '设施问题', 1),
+('feedback_type', 'facility', '设施建议', 1),
 ('feedback_type', 'service', '服务投诉', 2),
 ('feedback_type', 'feature', '功能建议', 3),
 ('feedback_type', 'other', '其他', 4);
@@ -599,7 +646,7 @@ INSERT INTO mv_dict (type, code, label, sort_order) VALUES
 INSERT INTO mv_dict (type, code, label, sort_order) VALUES
 ('parking_status', 'occupied', '已占用', 1),
 ('parking_status', 'idle', '空闲', 2),
-('parking_status', 'reserved', '已预约', 3);
+('parking_status', 'reserved', '已预留', 3);
 
 -- 企业状态
 INSERT INTO mv_dict (type, code, label, sort_order) VALUES
@@ -707,4 +754,30 @@ CREATE TABLE IF NOT EXISTS mv_repair_submission (
  response_json JSON NOT NULL,
  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
  PRIMARY KEY(user_type,user_id,request_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 企业助手办理草稿（独立账号归属）
+-- 仅在已核实的目标库执行；无固定 USE，不修改存量申请。先执行 migration_apply_material.sql。
+CREATE TABLE IF NOT EXISTS mv_apply_task (
+    id VARCHAR(36) PRIMARY KEY,
+    owner_user_id BIGINT NOT NULL,
+    status VARCHAR(20) NOT NULL,
+    revision INT NOT NULL DEFAULT 0,
+    payload TEXT NOT NULL,
+    apply_id BIGINT NULL,
+    apply_no VARCHAR(64) NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    KEY idx_task_owner (owner_user_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS mv_apply_task_material (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    task_id VARCHAR(36) NOT NULL,
+    file_name VARCHAR(255) NOT NULL,
+    mime_type VARCHAR(64) NOT NULL,
+    size_bytes BIGINT NOT NULL,
+    content MEDIUMBLOB NOT NULL,
+    category VARCHAR(32) NOT NULL,
+    recognition_status VARCHAR(32) NOT NULL,
+    suggested_enterprise_name VARCHAR(255) NULL,
+    KEY idx_task_material (task_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
