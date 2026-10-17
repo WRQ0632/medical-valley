@@ -11,7 +11,7 @@
 
 ## 当前状态（2026-10-17）
 
-主要业务模块已有代码实现，代表性业务流程曾在独立 MySQL 9.6 临时环境中验收。目标库迁移状态、目标 MySQL 8 回归及修复后的业务页面流程仍待核实，真实模型/RAG 质量也尚未验收。最近一次前端本地验证记录为 73 项测试通过、类型检查/构建和 lint 通过；本轮维护性拆分尚未运行验证。新增 GitHub Actions 工作流会在一次性 MySQL 8.4 schema 上运行前后端检查，首次运行结果尚未确认。详细边界见 [双端业务验收](docs/16-business-acceptance.md)、[SQL 迁移清单](medical-valley-server/sql/README.md) 和 [已知问题](docs/08-known-issues.md)。
+主要业务模块已有代码实现，代表性业务流程曾在独立 MySQL 9.6 临时环境中验收。目标库迁移状态、目标 MySQL 8 回归及修复后的业务页面流程仍待核实，真实模型/RAG 质量也尚未验收。2026-10-17 前端复核：`npm test` 77 项通过，lint 与含类型检查的生产构建通过。ECharts 与 zrender 已拆为独立 vendor chunk，构建不再提示单块超过 500 KB；拆分用于隔离缓存，并未降低图表路由首访总传输量。后端 MySQL 8.4 全量回归本机未完成：本地 MySQL 9.6 在临时实例启动时崩溃；GitHub Actions 已配置一次性 MySQL 8.4 检查，但尚无首次运行结果。详细边界见 [双端业务验收](docs/16-business-acceptance.md)、[SQL 迁移清单](medical-valley-server/sql/README.md) 和 [已知问题](docs/08-known-issues.md)。
 
 ## 技术栈
 

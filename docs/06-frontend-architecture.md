@@ -6,7 +6,7 @@
 
 - **依赖**（`package.json`）：`vue ^3.5.29`、`vue-router ^5.0.3`、`pinia ^3.0.4`、`element-plus ^2.11.4`、`echarts ^6.0.0` + `vue-echarts ^8.0.1`、`markdown-it ^15`（AI 回复 Markdown 渲染，配套 dev 依赖 `@types/markdown-it`）。Node 要求 `^20.19.0 || >=22.12.0`。**无 axios**，HTTP 基于原生 `fetch` 封装。
 - **脚本**：`dev`（vite）、`build`（先 `vue-tsc` 类型检查再构建）、`preview`、`lint`/`lint:check`（只读 oxlint + eslint）、`lint:fix`（显式自动修复）、`format`。
-- **`vite.config.ts`**：别名 `@` → `./src`；**未配置 `server.proxy`**，后端地址通过环境变量 `VITE_API_BASE_URL` 注入（默认 `http://localhost:8080`），前端直接跨域请求后端。
+- **`vite.config.ts`**：别名 `@` → `./src`；Rollup 将 `echarts` 与 `zrender` 拆到独立 vendor chunk，以隔离缓存；图表路由仍通过 `src/router/routes.ts` 动态导入，非图表路由不会请求这些块。拆分降低单块原始体积，不代表降低图表页首访总传输量；**未配置 `server.proxy`**，后端地址通过环境变量 `VITE_API_BASE_URL` 注入（默认 `http://localhost:8080`），前端直接跨域请求后端。
 - **TS 配置**：`tsconfig.app.json` 继承 `@vue/tsconfig/tsconfig.dom.json`，开启 `noUncheckedIndexedAccess`。
 
 ## 入口与布局
@@ -151,7 +151,7 @@
 - `aiChatTypes.ts`：集中定义聊天消息、确认卡片和按端共享状态类型；供聊天和办理流程共用。
 - `useRepairChartOptions.ts`：园区报修页的 ECharts 主题、统计数据映射和图表配置；报修视图保留工单列表、筛选、导出和操作流程。
 - `useContractManagement.ts`：合同列表筛选、统计/提醒加载、表单校验和 CRUD/导出流程；合同视图保留图表选项与页面模板。
-- `useEcharts.ts`：单例式按需注册 ECharts 模块（CanvasRenderer、Line/Bar/Pie/Gauge、Grid/Tooltip/Legend）；用 `MutationObserver` 监听 `data-theme` 返回响应式 `isDark`，图表配色跟随主题。
+- `useEcharts.ts`：只注册共享的 CanvasRenderer、Grid、Tooltip、Legend，并用 `MutationObserver` 监听 `data-theme` 返回响应式 `isDark`；各页面再通过 `registerDashboardCharts`、`registerContractCharts` 或 `registerBarPieCharts` 注册本页使用的图表类型。
 - `usePermission.ts`：操作级权限控制（`hasPermission` / `isSuperAdmin` 等），详见 [05-安全与权限](./05-security-and-permissions.md)。
 
 ### `src/components/common/`
@@ -164,7 +164,7 @@
 
 ## 图表（ECharts）
 
-通过 `vue-echarts` 的 `<v-chart>` + `useEcharts()` 按需注册，共 6 个页面使用（全部在管理端）：
+通过 `vue-echarts` 的 `<v-chart>` 展示，共 6 个页面使用（全部在管理端）。路由组件采用动态导入；进入图表页后加载公共渲染组件与该页面依赖的图表注册模块：
 
 | 页面 | 图表 | 数据来源 |
 |------|------|----------|

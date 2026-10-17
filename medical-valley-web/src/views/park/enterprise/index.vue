@@ -50,7 +50,7 @@ import { getLocalToday } from '@/utils/date'
 // 权限控制
 const { hasPermission } = usePermission()
 
-// ECharts 注册
+// 注册本页使用的柱状图和饼图类型
 const { isDark } = useEcharts()
 registerBarPieCharts()
 // 图表主题色（canvas 无法解析 CSS 变量，需按主题取实色）

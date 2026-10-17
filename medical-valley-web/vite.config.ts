@@ -14,7 +14,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          // 图表引擎与渲染器分开缓存，且不进入非图表路由的首屏请求。
+          // 按 vendor 分块以隔离缓存；图表页仍需加载这些 chunk，路由懒加载由 routes.ts 控制。
           if (id.includes('/node_modules/zrender/')) return 'zrender'
           if (id.includes('/node_modules/echarts/')) return 'echarts'
         },

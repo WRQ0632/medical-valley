@@ -45,7 +45,7 @@ medical-valley/
 
 ## 当前状态（2026-10-17）
 
-功能实现与交付验收闭环是两件事。历史记录对申请材料/办理任务迁移是否执行存在冲突，目标库实际 schema 未核实；目标 MySQL 8 后端回归、修复后的双端业务浏览器流程仍未完成。本机 MySQL 9.6 隔离库初始化失败，无法在本地完成数据库回归；最近一次前端本地复核记录为 73 项测试通过、类型检查/构建和 lint 通过，但当前维护性拆分尚未重新验证。仓库新增前后端 GitHub Actions 检查，后端使用一次性 MySQL 8.4 schema，首次运行结果尚未确认。完整边界与证据见 [双端业务验收](16-business-acceptance.md)、[已知问题](08-known-issues.md) 和 [SQL 使用说明](../medical-valley-server/sql/README.md)。
+功能实现与交付验收闭环是两件事。历史记录对申请材料/办理任务迁移是否执行存在冲突，目标库实际 schema 未核实；目标 MySQL 8 后端全量回归、修复后的双端业务浏览器流程仍未完成。本机只有 MySQL 9.6；临时数据目录可初始化，但 mysqld 启动时发生 SIGSEGV，因此本地未运行后端全量回归。2026-10-17 前端 `npm test` 77 项通过，类型检查/构建和 lint 通过；ECharts 与 zrender vendor 分块后构建不再出现 500 KB 单块警告，但这只隔离缓存，图表路由 gzip 首访总量约增加 17.4 KB。仓库 GitHub Actions 后端使用一次性 MySQL 8.4 schema，首次运行结果尚未确认。完整边界与证据见 [双端业务验收](16-business-acceptance.md)、[已知问题](08-known-issues.md) 和 [SQL 使用说明](../medical-valley-server/sql/README.md)。
 
 ## 历史阶段记录（2026-10-12 至 2026-10-13）
 
