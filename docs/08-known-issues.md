@@ -7,12 +7,17 @@
 | 项目 | 当前事实 | 后续工作 |
 |---|---|---|
 | 真实模型与 RAG 质量 | 模型接入代码已实现，按项目安排暂缓真实联调；mock 不检索 | 使用目标模型验证检索命中、拒答、工具调用和费用 |
-| 交付环境验收 | 临时库回归、部分 HTTP/UI 检查通过；备份恢复演练与单实例负载实测（非正式基准）已在独立临时实例完成（见 [部署与配置](07-deployment-and-configuration.md)） | 目标数据库兼容性、实际业务流程、正式环境备份恢复复核与持续负载验收 |
+| 交付环境验收 | 2026-10-14 的 MySQL 9.6 临时库有代表性业务流程记录；目标库迁移状态、目标 MySQL 8 回归和修复后的双端业务浏览器流程仍未核实。本机 MySQL 9.6 隔离实例初始化失败；已新增 GitHub Actions 一次性 MySQL 8.4 回归，尚无首次运行结果（见 [双端业务验收](16-business-acceptance.md)） | 确认目标 schema 并完成双端浏览器流程验收；跟进首次 CI 结果 |
+| 前端维护与检查 | 2026-10-17：企业助手办理任务已从 `useAiChat` 拆到 `useAiApplyTask`，报修图表配置已拆到 `useRepairChartOptions`；`npm run lint` 改为只读检查，`npm run lint:fix` 才会自动修复。拆分后 `npm test` 75/75、lint 与构建通过；构建仍提示 `chartTheme` 分块 511.22 KB。GitHub Actions 已配置，但尚无首次运行结果 | 跟进首次 CI；工作台数据加载已改为独立处理各接口失败。继续拆页面应由重复逻辑、业务变化或测试需求驱动，不按行数机械拆分 |
 | 多实例 AI 保护 | 单进程限流与并发控制已实现；重启清零 | 多副本部署前补共享限流与索引协调 |
 | 知识规模 | 内存索引、全量重建；检索前检查摘要并读取语料 | 用真实规模测量，优化摘要查询、增量索引或采用向量数据库 |
 | 文档能力 | PDF/DOCX/MD/TXT；无 OCR，不支持部门/企业私有知识域 | 按实际客户需求补扫描件解析与更细权限 |
 | 模型中断与预算 | SSE 截止会关连接，真实调用持有名额到结束；不统计费用配额 | 如有需求，补供应商取消机制、Token 预算及监控 |
-| AI Agent 后续业务 | 智能客服与报修草稿确认已实现；管理端自然语言查数的只读统计工具底座已完成（2026-10-12，见 [AI 规划](09-ai-agent-plan.md) 步骤 3） | 真实模型工具选择准确率与回答质量待联调验证；招商辅助、工单闭环仍待实施 |
+| AI Agent 后续业务 | 企业助手办理申请草稿与材料流程已实现；管理端只读统计工具底座已完成（见 [AI 规划](09-ai-agent-plan.md)）。普通业务侧的入驻申请和报修流转已有对应实现 | 真实模型工具选择准确率与回答质量待联调；AI 自主招商辅助和未经用户确认的写入工具不在当前验收范围 |
+
+2026-10-14 双端业务验收新增问题已在代码中修复：反馈新增独立 `reply_content` 持久化与企业端展示，管理端更新保留原始反馈内容；新转为“已回复”时服务端要求填写回复。property 仪表盘快捷操作和新增企业按钮现按 `usePermission()` 过滤。存量库部署新版本前须确认并执行 `migration_feedback_reply.sql`。截至 2026-10-15，这些修复尚未在浏览器业务流程中复验，且迁移实际状态未知。
+
+2026-10-15 收尾核对：无数据库后端单元回归 127 项通过；本机 MySQL 9.6 初始化隔离库时发生 SIGSEGV，因此未启动后端或执行数据库回归。浏览器仅实看 `/park/login` 与 `/settlement/login`，未登录或连接业务 API。数据库状态与本轮范围详见 [双端业务验收](16-business-acceptance.md) 和 [SQL 使用说明](../medical-valley-server/sql/README.md)。
 
 2026-10-12 阶段完整后端构建为 71 项测试通过（0 失败、0 跳过，2026-10-12，独立临时库 `medical_valley_isolation_test@127.0.0.1:13316`，用后已销毁，未调用真实模型）；前端 vue-tsc 构建与 oxlint/eslint 通过。本轮修复明细见下文各分类「已修复（2026-10-12）」条目。此前阶段性验收记录保留在专题文档。本清单不能视为已经完成商业交付认证。以下保留早期修复记录。
 
@@ -52,7 +57,7 @@
 
 ### 设计局限
 
-- ~~**内存会话**：Token 存于 `ConcurrentHashMap`，重启即全员掉线，不支持多实例。`SessionService` 接口已预留替换空间（如 Redis）。~~ **已修复（2026-08-14）**：新增 `mv_session` 表 + `SessionMapper` + `DbSessionService`（`@Primary`），会话持久化到 MySQL（用户信息 JSON 存 `payload` 列，TTL 8 小时不变，读写时顺带清理过期行），重启后登录态不失效，多实例可共享会话；`InMemorySessionService` 保留作回退/测试；存量库执行 `sql/migration_session.sql` 迁移。
+- ~~**内存会话**：Token 存于 `ConcurrentHashMap`，重启即全员掉线，不支持多实例。`SessionService` 接口已预留替换空间（如 Redis）。~~ **已修复（2026-08-14）**：新增 `mv_session` 表 + `SessionMapper` + `DbSessionService`（当时以 `@Primary` 生效），会话持久化到 MySQL（用户信息 JSON 存 `payload` 列，TTL 8 小时不变，读写时顺带清理过期行），重启后登录态不失效，多实例可共享会话；当时保留的 `InMemorySessionService` 因没有可用的切换路径，于 2026-10-16 清理；存量库执行 `sql/migration_session.sql` 迁移。
 - ~~**无定时任务**：合同「即将到期」（`expiring`）与工单「超时」（`timeout`）均靠状态字段手工维护，无自动流转。~~ **已修复（2026-08-14）**：启动类加 `@EnableScheduling`，新增 `job/StatusScheduler` + `mapper/StatusJobMapper` + `config/AppJobsProperties`（`app.jobs` 前缀）；合同每天 01:17 流转（过期置 `expired`、30 天内到期置 `expiring`，阈值 `app.jobs.contract-expiring-days`），工单每小时第 23 分钟流转（超 48 小时未完成置 `timeout`，阈值 `app.jobs.repair-timeout-hours`），启动后经 `ApplicationRunner` 立即执行一遍收敛存量数据；管理端手工改状态能力保留。
 - ~~**ID 生成**：全部 `SELECT MAX(id)+1` 应用层取号，高并发下有主键冲突风险。~~ **已修复（2026-08-11）**：改为 `mv_id_generator` 发号器表取号（行锁 + `LAST_INSERT_ID`），并发安全；存量库执行 `sql/migration_id_generator.sql` 迁移。
 - ~~**「伪分页」**：除企业列表外，所有列表接口全量返回后包分页壳，数据量大时有性能隐患。~~ **已修复（2026-08-14）**：管理端 spaces/applies/contracts/parkings/repairs/notices/feedbacks/admins 与企业端 5 个 list 全部改为服务端真分页（`LIMIT/OFFSET` + 独立 `COUNT`，筛选条件下推 `WHERE`），`PageResponse` 结构不变；各列表新增可选 `page`/`pageSize` 参数（默认 1/500，企业列表保持 1/10），对齐前端无分页 UI、全量展示的现状；企业页行业/规模分布、管理员页角色/部门分布两处「前端聚合当前页数据」的图表改由新增统计接口供数（`GET /api/enterprises/stats/distribution`、`GET /api/admins/stats/distribution`）。
@@ -73,7 +78,7 @@
 - ~~`park/repair` 的处理时效值（响应 25 分钟、完成 4.5 小时）为硬编码；~~ **已接入真实接口（2026-08-14）**：`mv_repair_order` 无完成时间字段，无法计算真实完成时效，故该卡片改为「工单处理统计」——新增 `GET /api/repairs/stats`，展示处理中平均进度、工单完成率及各状态工单数量柱状图，均为真实聚合数据；
 - ~~`park/feedback` 处理时效柱状图数据为硬编码；~~ **已接入真实接口（2026-08-14）**：新增 `GET /api/feedbacks/stats/process-time`（基于 `mv_feedback.process_time` 按类型分组求平均处理时长），柱状图改为按反馈类型展示真实平均处理时长；
 - ~~企业端 `settlement/portal` 工作台的申请状态统计与公告列表为静态数据，未接接口；~~ **已接入真实接口（2026-08-11）**：申请状态统计改为按本企业申请列表聚合，最新公告调 `/api/settlement/notices/list`；
-- ~~`ParkHeader.vue` 通知下拉内容为硬编码 mock。~~ **已接入真实接口（2026-08-14）**：改为调 `GET /api/notices?range=week`（近一周已发布公告），为空时回退取最新 5 条已发布公告；未读标记为前端本地状态（后端无已读记录），「全部已读」仅影响当前会话。
+- ~~`ParkHeader.vue` 通知下拉内容为硬编码 mock。~~ **已接入真实接口（2026-08-14）**：通知来自已发布公告。**已修复（2026-10-14）**：顶栏改用 `/api/notifications` 收件箱，已读状态写入 `mv_notice_read_state` 并按管理员用户 ID 隔离，刷新后保持；存量库执行 `migration_notice_read_state.sql`。
 
 ### 已封装未使用的组件
 
@@ -84,9 +89,10 @@
 
 - ~~企业端接口未走统一请求封装的 token 注入与 401 处理：`http.ts` 的 401 跳转写死 `/park/login`，企业端 token 失效后会被错误地导向管理端登录页。~~ **已修复（2026-08-11）**：`http.ts` 的 401 处理改为按当前路径前缀区分所属系统——企业端清除 `settlement-*` 会话并跳 `/settlement/login`，管理端清除 `park-*` 会话并跳 `/park/login`；同时 `http.ts` 新增 `tokenKey` 请求选项，`services/settlement.ts` 已全部改为通过该选项注入企业端 token，不再手动拼 `Authorization` 头。
 - ~~`ChatWidget.vue`：SSE error 事件在已有部分内容时 pop 气泡，已生成内容丢失。~~ **已修复（2026-10-12）**：已有部分内容时不再 pop 气泡，保留内容并追加 system 错误消息。
+- ~~`ChatWidget.vue` 消息气泡中 `<span v-else>` 错配到「参考资料」的 `v-if`，无引用来源的 AI 回复整体重复渲染一次。~~ **已修复（2026-10-14，存量缺陷本轮顺带修复）**：助手文本节点改为显式 `v-if="message.role !== 'assistant'"`，与参考资料分支互斥。
 - ~~`services/knowledge.ts` 的 `IndexStatus.state` 联合类型缺少 `'disabled'`。~~ **已修复（2026-10-12）**：已补齐，与后端 mock/AI 关闭时的索引停用状态一致。
-- 企业端登录态未纳入 Pinia，散落在 `settlement-*` localStorage 键中直接操作，与管理端风格不统一。
-- ~~前端「有界面没实现」项（两轮审计共 29+15 处，含 8 个导出死按钮、4 个假详情、顶栏搜索/记住我/联系管理员、合同快捷统计写死值等）。~~ **已修复（2026-10-13）**：导出统一接 `utils/exportCsv`（带 BOM CSV + 按筛选拉全量）；报修/公告/反馈/管理员「查看」接 `components/common/DetailDialog`；顶栏搜索新增 `/park/search` 结果页（⌘K 聚焦）；「记住我」持久化账号回填；「忘记密码/联系系统管理员」跳 `/help`；合同快捷统计接真实接口（本月签订/全部合同/平均金额/租赁占比）；notice/admin 列表头计数改用服务端 `total`；dashboard 图表月份标签按当前月生成、运营提醒初始改空态；「批量分配」「个人中心/账号设置」「数据报表」假按钮移除；审批拒绝补原因输入；公告浏览量只读；企业端报修类型删除字典外 `other` 选项。剩余未修：通知已读持久化与车位批量分配（均需后端接口）、空间楼栋与停车区域写死（待确认是否物理固定）、help 页联系方式占位值（待提供真实值）、企业端登录态 Pinia 收口。
+- ~~企业端登录态未纳入 Pinia，散落在 `settlement-*` localStorage 键中直接操作，与管理端风格不统一。~~ **已收口**：当前由 `useSettlementAuthStore` 管理响应式登录状态，持久化仍通过 `utils/settlementAuth.ts` 统一读写；双认证域状态和跨标签同步见 [前端架构](06-frontend-architecture.md#状态管理-srcstores)。
+- ~~前端「有界面没实现」项（两轮审计共 29+15 处，含 8 个导出死按钮、4 个假详情、顶栏搜索/记住我/联系管理员、合同快捷统计写死值等）。~~ **已修复（2026-10-13）**：导出统一接 `utils/exportCsv`（带 BOM CSV + 按筛选拉全量）；报修/公告/反馈/管理员「查看」接 `components/common/DetailDialog`；顶栏搜索新增 `/park/search` 结果页（⌘K 聚焦）；「记住我」持久化账号回填；合同快捷统计接真实接口（本月签订/全部合同/平均金额/租赁占比）；notice/admin 列表头计数改用服务端 `total`；dashboard 图表月份标签按当前月生成、运营提醒初始改空态；审批拒绝补原因输入；公告浏览量只读；企业端报修类型删除字典外 `other` 选项。**2026-10-14 修复**：车位编辑/新增增加企业选择、批量关联 API 与权限校验；场地楼栋与停车区域由服务端现有记录动态提供，并允许创建时输入新值；管理员可为企业账号重置密码（PBKDF2 并撤销该账号会话）；帮助页不再展示虚构联系方式，真实信息待园区提供。当时仍有架构遗留；该项后续已由 useSettlementAuthStore 收口。
 
 ## 文档与配置
 
@@ -98,7 +104,7 @@
 
 ## 分页与统计修复（2026-10-13）
 
-此前部分页面仅读取前 500 条并在前端筛选或计算统计，已修复管理端 8 个业务页面、企业端 5 个列表与工作台。全量统计与当前页数据分别读取；远程搜索、过期响应、末页删除与统计失败状态同步处理。完整后端 80 项、前端 6 项回归通过；范围和口径见 [分页与统计](14-server-pagination.md)。目标园区浏览器业务验收、就绪检查与完整交付部署包仍待完成。
+此前部分页面仅读取前 500 条并在前端筛选或计算统计，已修复管理端 8 个业务页面、企业端 5 个列表与工作台。全量统计与当前页数据分别读取；远程搜索、过期响应、末页删除与统计失败状态同步处理。该阶段回归记录见 [分页与统计](14-server-pagination.md)。截至 2026-10-15，目标 MySQL 8 数据库回归、修复后业务浏览器验收与迁移状态确认仍待完成，详见 [双端业务验收](16-business-acceptance.md)。
 
 ## 评审修复（2026-10-13，第二轮评审 4 高 6 中）
 
@@ -120,4 +126,14 @@
 - **最后可用超级管理员保护**：`AdminService.updateAdmin` / `deleteAdmin` 拒绝删除、禁用或降级最后一个 enabled 的 super 账号（`countEnabledSuperAdmins()` 为 FOR UPDATE 锁定读）。新增 `AdminServiceTest`（7 例）。
 - **操作日志补全上下文**：新增 `RequestIdFilter`（每请求短 UUID 写入 MDC `requestId`），`OperationLogAspect` 日志在原有方法/类型/耗时之外携带操作者（管理端 姓名(角色)#ID、企业端 账号#ID）、资源 ID（首个 Long 参数）与请求关联 ID。新增 `OperationLogAspectTest`（3 例）。
 - **前后端契约检查**：新增 `tests/dict-contract.test.mjs`（前端引用的字典 type/code 必须与 `mysql_bootstrap.sql` 种子数据一致）与 `tests/api-contract.test.mjs`（前端消费的响应字段必须存在于后端 record）。后者落地即抓到两处真实漂移并已修复：`ContractItem`/`SpaceItem` 后端补返回 `enterpriseId`，前端合同与场地编辑表单不再按企业名称反查兜底（与车位问题 3 同类）。
-- ~~企业端前端状态/类型标签全部硬编码，与管理端字典源不一致（改字典文案企业端不跟随）；工作台加载失败静默。~~ **已修复（2026-10-13）**：企业端 repair/feedback/apply/contract/notice/portal 六页状态与类型文案改走 `getDictLabel`/`getDictOptions`（与管理端同源，字典由 `main.ts` 启动时加载），颜色/图标等展示属性保留在前端；portal 加载失败补 `ElMessage` 错误提示。剩余差异仅企业端登录态未收口 Pinia（收益低，继续挂账）。
+- ~~企业端前端状态/类型标签全部硬编码，与管理端字典源不一致（改字典文案企业端不跟随）；工作台加载失败静默。~~ **已修复（2026-10-13）**：企业端 repair/feedback/apply/contract/notice/portal 六页状态与类型文案改走 `getDictLabel`/`getDictOptions`（与管理端同源，字典由 `main.ts` 启动时加载），颜色/图标等展示属性保留在前端；portal 加载失败补 `ElMessage` 错误提示。当时剩余企业端登录态未收口 Pinia；该事项后续已完成，见前端状态管理章节。
+
+## 独立评审修复（2026-10-13，第三轮）
+
+- **最后超管保护的并发遗漏**：旧的非锁定读取曾使并发提升后的唯一超管仍被删除或降级。管理员创建、更新、删除统一先锁已有 `mv_id_generator.admin` 行，再锁定读取目标最新状态并检查最后超管；不新增表或迁移。新增旧事务快照删除/降级与两个超管同时降级回归。
+- **模型编辑覆盖启用切换**：元数据编辑 SQL 不再更新 `enabled`，并发启用其他配置后不会被旧编辑重新启用。新增真实事务回归，验证只保留新配置启用。
+- **迟到 401 清除错误会话**：按请求 `tokenKey` 和捕获的 token 清理；重新登录后的 token 不被旧响应删除，跨系统页面不被旧请求跳转。新增前端源码执行回归。
+- **合同日期先后约束**：创建与更新统一严格解析有效日期，拒绝到期早于签订；新增日期单元测试及认证 HTTP 400/不入库回归。
+- **oxlint**：删除字典契约测试中未使用的 `repoRoot`。
+
+验证：后端 128 项全部通过（含 34 项门禁数据库回归，0 失败、0 跳过），前端 22 项全部通过，生产构建（含 vue-tsc）、oxlint、eslint 与 `git diff --check` 通过。后端仅使用独立临时 MySQL 9.6.0 实例 `medical_valley_review_fix@127.0.0.1:13327`，未连接业务库，未调用真实模型 API；实例用后销毁。目标 MySQL 8 兼容性仍需在对应版本验证。

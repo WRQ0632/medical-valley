@@ -4,8 +4,8 @@
 
 ## 安装与升级
 
-- 全新安装：执行现有 `sql/init.sh`，包含 18 张表。
-- 存量升级：连接实际目标数据库，执行 `medical-valley-server/sql/migration_knowledge.sql`。脚本仅创建知识文档和知识片段表，可重复执行；不要对存量库执行 bootstrap。
+- 全新安装：执行现有 `sql/init.sh`，当前 bootstrap 包含 24 张表。
+- 存量升级：先在已确认的目标 schema 核对知识文档与片段表；仅缺少时执行 `medical-valley-server/sql/migration_knowledge.sql`。脚本可重复执行；不要对存量库执行 bootstrap，也不要从仓库脚本推断目标库已迁移。
 - 管理端会话现在使用稳定用户 ID 并实时校验角色、启用状态。升级前创建的管理端 Token 没有 ID，需要重新登录。
 - 配置真实的对话模型和向量模型；`app.ai.mock=true` 只供聊天界面联调，不运行真实 RAG。
 

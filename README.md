@@ -9,11 +9,9 @@
 - **企业入驻服务平台** — 面向入驻企业，提供在线申请、进度查询、合同查看、报修服务等功能
 - **园区运营管理平台** — 面向园区管理人员，提供企业、合同、场地、停车、报修、公告等综合管理能力
 
-## 当前状态（2026-10-12）
+## 当前状态（2026-10-17）
 
-已实现双端 AI 流式聊天、模型配置、报修草稿确认、知识文档上传与发布、检索参考资料预览、企业身份核验与审计，以及聊天限流和并发控制。真实模型联调按当前项目安排暂缓，mock 不执行真实 RAG，不能据此认定模型回答质量已达标。
-
-2026-10-12 阶段完整后端构建与 71 项测试通过（0 失败、0 跳过，2026-10-12，独立临时库，用后已销毁）；前端 vue-tsc 构建与 oxlint/eslint 通过；限流另经 HTTP 层验证并完成单实例负载实测（非正式基准）；AI 工具异常文案统一与 `/api/health` 聚合健康检查已完善。测试使用独立临时数据库与本地模拟模型，没有调用付费模型或修改现有业务库。各阶段验证记录见 [知识库](docs/10-knowledge-base.md)、[企业隔离](docs/11-enterprise-isolation.md)、[核验审计](docs/12-enterprise-verification.md)、[聊天流量控制](docs/13-ai-traffic-control.md)。实现与测试通过不等同于正式交付验收；当前待办见 [已知问题](docs/08-known-issues.md)。
+主要业务模块已有代码实现，代表性业务流程曾在独立 MySQL 9.6 临时环境中验收。目标库迁移状态、目标 MySQL 8 回归及修复后的业务页面流程仍待核实，真实模型/RAG 质量也尚未验收。最近一次前端本地验证记录为 73 项测试通过、类型检查/构建和 lint 通过；本轮维护性拆分尚未运行验证。新增 GitHub Actions 工作流会在一次性 MySQL 8.4 schema 上运行前后端检查，首次运行结果尚未确认。详细边界见 [双端业务验收](docs/16-business-acceptance.md)、[SQL 迁移清单](medical-valley-server/sql/README.md) 和 [已知问题](docs/08-known-issues.md)。
 
 ## 技术栈
 
@@ -38,7 +36,7 @@
 
 | 模块 | 功能 |
 |------|------|
-| 入驻申请 | 在线提交入驻资料，查看审批状态 |
+| 入驻申请 | 保存申请草稿和材料，确认后提交并查看审批状态 |
 | 合同管理 | 查看与园区的合同信息 |
 | 报修服务 | 提交报修请求，查看处理进度 |
 | 通知公告 | 查看园区发布的各类公告 |
@@ -95,22 +93,19 @@ medical-valley/
 
 ### 后端启动
 
+> 初始化脚本会重建业务表。仅对已确认的隔离 MySQL 实例和新建的空 schema 使用；当前工作区禁止连接 `127.0.0.1:3306/medical_valley`。启动或测试前显式核实并覆盖数据源，不要直接使用默认连接。
+
 ```bash
 cd medical-valley-server
 
-# 仅全新安装：bootstrap 会删除重建业务表，存量升级见部署文档
-# 默认 127.0.0.1:3306 root，交互输入密码
-./sql/init.sh
-# 或用环境变量指定连接信息：
-# DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=root DB_PASSWORD=123456 DB_NAME=medical_valley ./sql/init.sh
+# 从本地安全配置读取并核实隔离目标；密码由脚本交互读取
+DB_HOST="$TARGET_DB_HOST" DB_PORT="$TARGET_DB_PORT" DB_USER="$TARGET_DB_USER" DB_NAME=medical_valley_dev ./sql/init.sh
 
-# 启动服务
-./mvnw spring-boot:run
-# 或
-mvn spring-boot:run
+# 数据源也要显式指向该隔离实例
+DB_URL="jdbc:mysql://${TARGET_DB_HOST}:${TARGET_DB_PORT}/medical_valley_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai" DB_USERNAME="$TARGET_DB_USER" DB_PASSWORD="$TARGET_DB_PASSWORD" ./mvnw spring-boot:run
 ```
 
-> 手动备选：先 `CREATE DATABASE medical_valley DEFAULT CHARACTER SET utf8mb4 DEFAULT COLLATE utf8mb4_unicode_ci;`，再执行 `mysql -u root -p medical_valley < sql/mysql_bootstrap.sql`（全部表结构与数据已合并到这一个脚本；`dict_data.sql` / `optimization_v2.sql` / `settlement_enterprise_user.sql` 已并入并删除）。有 Docker 的话也可以直接用根目录 `docker compose up -d` 起一个已初始化的 MySQL 8.0。
+> 手动备选：只在已确认的全新隔离 schema 中运行 bootstrap；例如将 schema 命名为 `medical_valley_dev`，并通过 `--host`、`--port` 显式连接已核实的目标。全部表结构与数据已合并到这一个脚本；`dict_data.sql` / `optimization_v2.sql` / `settlement_enterprise_user.sql` 已并入并删除。根目录 Docker Compose 会占用宿主机 3306 端口并初始化 `medical_valley`，当前安全约束下不要直接启动。
 
 后端服务默认运行在 `http://localhost:8080`
 
@@ -146,7 +141,7 @@ npm run build
 
 超级管理员进入「系统管理 → 知识库管理」，上传 PDF、DOCX、Markdown 或 TXT 文件，核对解析内容后发布。支持企业可见/仅管理端范围、版本、停用、原文件下载以及聊天中的检索参考资料预览。
 
-存量数据库先执行 `medical-valley-server/sql/migration_knowledge.sql`；全新安装已包含新表。升级后管理端旧登录会话需要重新登录。真实 RAG 需要在 AI 设置中启用对话模型及向量模型，mock 模式不执行真实检索。详细说明见 [知识库使用与验收](docs/10-knowledge-base.md)。
+存量数据库先核对目标 schema，仅在缺少知识库表时执行 `medical-valley-server/sql/migration_knowledge.sql`；全新安装已包含新表。升级后管理端旧登录会话需要重新登录。真实 RAG 需要在 AI 设置中启用对话模型及向量模型，mock 模式不执行真实检索。详细说明见 [知识库使用与验收](docs/10-knowledge-base.md) 与 [SQL 迁移清单](medical-valley-server/sql/README.md)。
 
 ### 企业核验与 AI 流量控制
 
@@ -154,11 +149,13 @@ npm run build
 
 聊天默认每账号 60 秒最多接受 10 次请求、同时 1 个请求，整个后端进程同时最多 8 个请求；两端共享全局并发。超限返回 HTTP 429 与 `Retry-After`，不排队。真实模型断开客户端后保留名额直到模型结束。配置与多实例限制见 [流量控制](docs/13-ai-traffic-control.md)。
 
-存量库升级应先核对已执行迁移，再依次补齐 `migration_knowledge.sql`、`migration_settlement_ownership.sql`、`migration_enterprise_verification.sql`，完成后部署新版并让旧管理端会话重新登录。详细步骤见 [部署与配置](docs/07-deployment-and-configuration.md)；不要用新装 bootstrap 覆盖存量库。限流本身无需数据库迁移。
+存量库升级前，先在明确的目标 schema 上只读核对已有结构与迁移依赖；仓库没有自动维护的迁移版本表，不能从脚本清单推断目标库状态。确认备份可恢复后，只补执行缺项，再部署匹配版本。详见 [SQL 迁移清单](medical-valley-server/sql/README.md) 与 [部署与配置](docs/07-deployment-and-configuration.md)；不要用新装 bootstrap 覆盖存量库。限流本身无需数据库迁移。
 
 ### 数据库配置
 
 修改 `medical-valley-server/src/main/resources/application.yml`，或用环境变量覆盖（默认值不变，无需改文件）：
+
+下方默认地址仅说明仓库配置；当前工作区禁止连接该业务库。运行服务或测试前，必须从本地安全配置读取并核实隔离目标，再显式设置连接变量。
 
 ```yaml
 spring:
@@ -169,7 +166,8 @@ spring:
 ```
 
 ```bash
-DB_URL='jdbc:mysql://host:3306/medical_valley?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai' DB_USERNAME=app DB_PASSWORD=secret ./mvnw spring-boot:run
+# 从本地安全配置读取并核实隔离目标信息后执行；不要使用默认业务库地址。
+DB_URL="jdbc:mysql://${TARGET_DB_HOST}:${TARGET_DB_PORT}/medical_valley_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai" DB_USERNAME="$TARGET_DB_USER" DB_PASSWORD="$TARGET_DB_PASSWORD" ./mvnw spring-boot:run
 ```
 
 ### CORS 配置
@@ -209,6 +207,6 @@ app:
 
 如有部署问题，邮箱ryanwg06@gmail.com
 
-## 最新分页与统计修复（2026-10-13）
+## 分页与统计修复阶段记录（2026-10-13）
 
-管理端 8 个业务页面与企业端 5 个记录页面改用服务端分页，统计从全量聚合获取，不再受默认前 500 条限制。企业统计复用已核验企业与本人记录隔离；详情见 [分页与统计](docs/14-server-pagination.md)。完整后端 80 项与前端 6 项回归通过，无失败或跳过；此前 71 项为历史阶段记录。真实模型 API 联调仍暂缓。
+管理端 8 个业务页面与企业端 5 个记录页面改用服务端分页，统计从全量聚合获取，不再受默认前 500 条限制。该阶段的实现与验证记录见 [分页与统计](docs/14-server-pagination.md)；这些历史结果不替代当前目标环境验收。真实模型 API 联调仍暂缓，当前收尾状态见上文与 [双端业务验收](docs/16-business-acceptance.md)。

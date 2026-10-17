@@ -13,7 +13,7 @@
 - `mybatis-spring-boot-starter:3.0.4` + `mysql-connector-j`（runtime）
 - `langchain4j:1.0.1` + `langchain4j-open-ai:1.0.1` — AI Agent 底座（AiServices 流式 + 工具调用 + RAG）；
   仅用核心库手动构建模型，**不使用其 spring-boot starter**（starter 强制 yml 静态配置 api-key，与「模型配置入库、运行时动态构建」冲突）
-- `lombok`（optional）、`spring-boot-devtools`（runtime/optional）
+- `spring-boot-devtools`（runtime/optional，开发期热重载）
 - `spring-boot-starter-test`（test）
 
 ### 应用配置（`src/main/resources/application.yml`）
@@ -29,35 +29,37 @@
 | `app.jobs.contract-expiring-days` / `app.jobs.repair-timeout-hours` | 定时任务阈值（合同临期 30 天 / 工单超时 48 小时） |
 | `app.ai.enabled` / `app.ai.mock` / `app.ai.store-file` | AI 总开关 / mock 流式回复（无 Key 环境联调用，可 `APP_AI_MOCK=true` 覆盖）/ 向量库序列化文件路径 |
 
+本机默认数据源不能视作测试隔离库。运行应用或测试前须确认实际目标并显式覆盖 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD`；当前工作区不得连接 `127.0.0.1:3306/medical_valley`。
+
 另有 `application-mysql.example.yml` 作为参考示例；当前使用注解 Mapper，无 XML Mapper 配置。
 
 ## 包结构（`com.medicalvalley.server`）
 
 ```
 ├── MedicalValleyServerApplication.java   # 启动类（@SpringBootApplication + @EnableScheduling）
-├── ai/            # AI Agent 模块（可拔插，app.ai.enabled 总开关；与公告等业务服务存在索引失效通知关联）
+├── ai/            # AI 模块（可拔插，app.ai.enabled 总开关；与公告等业务服务存在索引失效通知关联）
 │   ├── config/    #   AiProperties（app.ai.*）、AiChatModelFactory（按 mv_model_config 启用行动态构建/缓存模型）
-│   ├── controller/#   AiChatController（管理端 SSE）、SettlementAiChatController（企业端 SSE）、
-│   │              #   AiConfigController（模型配置 CRUD + 连通性测试，仅 super）
-│   ├── mapper/    #   AiModelConfigMapper、AiChatRecordMapper、AiKnowledgeMapper（纯注解 SQL）
-│   ├── modules/   #   record DTO（ChatRequest、ModelConfig*、ChatRecordRow 等）
-│   ├── service/   #   AiChatService（SSE 流式编排）、KnowledgeService（RAG）、
-│   │              #   ModelConfigService、ChatRecordService、AiChatMemoryStore、Park/SettlementAssistant
-│   └── tool/      #   SettlementTools（@Tool：查本企业申请/合同/工单）、
-│                  #   ParkStatsTools（@Tool：管理端只读运营统计，按 UserContext 权限放行）
-├── common/        # ApiResponse、PageResponse、GlobalExceptionHandler、OperationLogAspect
+│   ├── controller/#   双端 SSE、模型配置/目录、知识管理/来源、企业端持久会话
+│   ├── mapper/    #   模型、聊天、会话、知识文档与知识片段（纯注解 SQL）
+│   ├── modules/   #   record DTO（ChatRequest、ModelConfig*、Conversation* 等）
+│   ├── service/   #   AiChatService 编排模型流；AiSseSender 管理 SSE 生命周期；AiMockChatService 提供本地演示回复；
+│   │              #   另含会话、模型目录、知识解析/索引与聊天记录服务
+│   └── tool/      #   RepairTools、ApplyTools/ApplyTaskTools、SettlementTools、ParkStatsTools
+├── common/        # ApiResponse、PageResponse、GlobalExceptionHandler、ResourceConflictException、日志/请求 ID
 ├── config/        # WebConfig（CORS + 拦截器注册）、AppCorsProperties、AppJobsProperties
-├── controller/    # 公共、管理端、企业端与企业账号核验 REST 控制器
+├── controller/    # 公共、管理端、企业端、通知、申请材料/办理任务及企业核验 REST 控制器
 ├── job/           # StatusScheduler（合同到期 / 工单超时状态自动流转定时任务）
-├── mapper/        # ParkQueryMapper（业务查询，纯注解 SQL）、SessionMapper（会话持久化）、
-│                  #   StatusJobMapper（定时任务状态流转）、EnterpriseVerificationMapper（核验审计）
+├── mapper/        # ParkQueryMapper（兼容聚合入口）；业务注解 SQL 按管理员、企业、合同、申请、
+│                  #   仪表盘、场地、车位、报修、公告、反馈、企业端与发号器拆分到领域 Queries 接口；
+│                  #   SessionMapper（会话持久化）、StatusJobMapper（定时任务状态流转）、EnterpriseVerificationMapper（核验审计）
 ├── modules/       # 按领域分子包的 record DTO：
 │                  #   admin / apply / auth / contract / dashboard / dict /
 │                  #   enterprise / feedback / notice / parking / repair / settlement / space
 ├── security/      # AuthInterceptor、PasswordHasher、PermissionAspect、
 │                  # RequirePermission、UserContext
-└── service/       # 领域 Service、EnterpriseVerificationService + session/（SessionService、
-                   #   DbSessionService（@Primary，MySQL 持久化）、InMemorySessionService（内存回退））
+└── service/       # 领域 Service（SettlementService 组织企业端业务；SettlementAuthService 处理注册、登录、
+                   # 企业端会话与改密；另含申请材料/办理任务、通知、停车分配与账号密码）+ session/（SessionService、
+                   #   DbSessionService（MySQL 持久化））
 ```
 
 分层调用链：**Controller → Service → 领域 Mapper → MySQL**，接口 DTO 主要使用 Java `record`。
@@ -65,7 +67,7 @@
 ## 通用机制（common/）
 
 - **`ApiResponse<T>`**：统一响应体 `{ success, message, data }`。
-- **`PageResponse<T>`**：分页响应 `{ total, page, pageSize, totalPages, records }`。所有列表接口均为真正的服务端分页（SQL `LIMIT/OFFSET` + 独立 `COUNT` 查询，筛选条件下推到 `WHERE`）。常规管理端列表 `page` 默认 1、`pageSize` 默认 500（对齐前端无分页 UI、全量展示的现状；显式传 `page`/`pageSize` 即按页取数），企业列表默认 10，知识文档与企业核验列表默认 20；企业端各 list 同样支持 `page`/`pageSize`（默认 1/500）。
+- **`PageResponse<T>`**：分页响应 `{ total, page, pageSize, totalPages, records }`。所有列表接口均为真正的服务端分页（SQL `LIMIT/OFFSET` + 独立 `COUNT` 查询，筛选条件下推到 `WHERE`）。多数业务列表默认 `page=1,pageSize=500`；企业目录默认 10；企业账号核验/审计与知识文档列表默认 20。显式传 `page`/`pageSize` 即按页取数。
 - **`GlobalExceptionHandler`**（`@RestControllerAdvice`）：
   - `IllegalArgumentException` → 400
   - `SecurityException` → 403
@@ -76,7 +78,7 @@
 
 ## 数据访问（mapper/）
 
-主要业务 Mapper 为 `mapper/ParkQueryMapper.java`，另有企业核验、会话、定时任务及 AI 专用 Mapper，特点：
+主要业务 Mapper 入口为 `mapper/ParkQueryMapper.java`，其继承管理员、企业、合同、申请、仪表盘、场地、车位、报修、公告、反馈、企业端、字典、健康检查和发号器等领域 Queries 接口；SQL 注解按领域分布，原有 `ParkQueryMapper` 注入类型保持兼容。另有企业核验、会话、定时任务及 AI 专用 Mapper，特点：
 
 - 全部使用注解 SQL（`@Select` / `@Insert` / `@Update` / `@Delete`），配合 Java 21 text block 书写，**无 XML 文件**。
 - 列表查询用 `@Select({"<script>", ...})` 内嵌 `<script>` + `<where>` + `<if>` 实现动态筛选（关键字 `LIKE CONCAT('%',#{kw},'%')`、状态/类型过滤，`'all'` 视为不过滤）。

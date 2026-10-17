@@ -7,7 +7,7 @@
 - 认证：除公开接口外均需请求头 `Authorization: Bearer {token}`
   - 管理端 Token 前缀 `park-`，企业端 Token 前缀 `settlement-`
 - 权限列：`@RequirePermission` 注解值（格式 `{资源}:{操作}`），详见 [05-安全与权限](./05-security-and-permissions.md)
-- 分页：所有列表接口均为服务端真分页（`LIMIT/OFFSET` + 独立 `COUNT`），统一返回 `PageResponse<T>` = `{ total, page, pageSize, totalPages, records }`；除企业列表（默认 `page=1, pageSize=10`）外，各列表默认 `page=1, pageSize=500`（对齐前端全量展示现状），显式传 `page`/`pageSize` 即按页取数
+- 分页：所有列表接口均为服务端真分页（`LIMIT/OFFSET` + 独立 `COUNT`），统一返回 `PageResponse<T>` = `{ total, page, pageSize, totalPages, records }`；多数业务列表默认 `page=1,pageSize=500`，企业目录默认 10，企业账号核验/审计与知识文档列表默认 20。显式传 `page`/`pageSize` 即按页取数。
 
 ## 公开接口（无需认证）
 
@@ -50,6 +50,7 @@
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
 | GET | `/api/spaces?building&keyword&page&pageSize` | 分页列表（按楼栋/关键字筛选） | `space:view` |
+| GET | `/api/spaces/buildings` | 当前已使用的楼栋选项 | `space:view` |
 | GET | `/api/spaces/{id}` | 详情 | `space:view` |
 | POST | `/api/spaces` | 创建（`reserved`/`in-use` 状态必须关联企业） | `space:create` |
 | PUT | `/api/spaces/{id}` | 更新 | `space:update` |
@@ -64,6 +65,8 @@
 | POST | `/api/applies` | 创建（自动生成 `applyNo`） | `apply:create` |
 | PUT | `/api/applies/{id}` | 更新/审批（改 `status`、`reason`；置为 `approved` 时若企业未建档则自动创建 `mv_enterprise` 档案，并回写申请单与企业用户的 `enterprise_id`、激活企业用户） | `apply:update` |
 | DELETE | `/api/applies/{id}` | 删除 | `apply:delete` |
+| GET | `/api/applies/{id}/materials` | 该申请的补充材料列表（元数据，不含文件内容） | `apply:view` |
+| GET | `/api/applies/{id}/materials/{materialId}/download` | 下载材料原件 | `apply:view` |
 
 ### 合同管理 `ContractController` — `/api/contracts`
 
@@ -81,9 +84,11 @@
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
 | GET | `/api/parkings?area&keyword&page&pageSize` | 分页列表（按区域/编号/车牌/车主筛选） | `parking:view` |
+| GET | `/api/parkings/areas` | 当前已使用的停车区域选项 | `parking:view` |
 | GET | `/api/parkings/{id}` | 详情 | `parking:view` |
 | POST | `/api/parkings` | 创建 | `parking:create` |
 | PUT | `/api/parkings/{id}` | 更新 | `parking:update` |
+| POST | `/api/parkings/batch-assignment` | 批量关联或解除企业（body `{ids, enterpriseId}`；最多 100 个 ID，企业 ID 为空表示解除） | `parking:assign` |
 | DELETE | `/api/parkings/{id}` | 删除 | `parking:delete` |
 
 注意：车位记录响应含 `enterpriseId`（无关联为 null），供编辑表单回填；更新接口中 `enterpriseId=null` 表示明确解除关联，编辑其他字段时必须回传当前值。场地（`/api/spaces`）与合同（`/api/contracts`）记录响应同样含 `enterpriseId`，前端编辑表单直接使用，不再按企业名称反查。
@@ -109,17 +114,24 @@
 | PUT | `/api/notices/{id}` | 更新 | `notice:update` |
 | DELETE | `/api/notices/{id}` | 删除 | `notice:delete` |
 
+### 顶栏通知 `NotificationController` — `/api/notifications`
+
+| 方法 | 路径 | 说明 | 权限 |
+|------|------|------|------|
+| GET | `/api/notifications/inbox` | 当前用户最近 7 天已发布公告，若无则回退最新 5 条；返回用户级 `hasRead` | `notice:view` |
+| POST | `/api/notifications/read-all` | 将当前用户的所有已发布公告标记为已读 | `notice:view` |
+
 ### 意见反馈 `FeedbackController` — `/api/feedbacks`
 
 注意：反馈 ID 为 String 类型（`FB+日期+序号`）。
 
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
-| GET | `/api/feedbacks?keyword&status&type&page&pageSize` | 分页列表 | `feedback:view` |
+| GET | `/api/feedbacks?keyword&status&type&page&pageSize` | 分页列表，记录含 `replyContent`（园区回复正文，未回复或历史记录可能为 `null`） | `feedback:view` |
 | GET | `/api/feedbacks/stats/process-time` | 处理时效统计（全部平均处理时长 + 按类型分组平均处理时长，单位小时，返回 `{ averageProcessTime, byType }`） | `feedback:view` |
-| GET | `/api/feedbacks/{id}` | 详情 | `feedback:view` |
-| POST | `/api/feedbacks` | 创建（自动生成 FB 编号） | `feedback:create` |
-| PUT | `/api/feedbacks/{id}` | 更新（处理状态/时长） | `feedback:update` |
+| GET | `/api/feedbacks/{id}` | 详情，含 `replyContent` | `feedback:view` |
+| POST | `/api/feedbacks` | 创建（自动生成 FB 编号；请求可含 `replyContent`，标为 `replied` 时必须提供） | `feedback:create` |
+| PUT | `/api/feedbacks/{id}` | 更新处理状态、时长与园区回复 `replyContent`（最多 1000 字；新转为 `replied` 时必填；原始 `content` 不可通过更新改写） | `feedback:update` 或 `feedback:reply` |
 | DELETE | `/api/feedbacks/{id}` | 删除 | `feedback:delete` |
 
 ### 管理员管理 `AdminController` — `/api/admins`
@@ -158,7 +170,12 @@
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/settlement/apply/list?page&pageSize` | 已核验企业或本人提交的申请记录分页（含审核 `reason` 字段，驳回原因对企业可见） |
-| POST | `/api/settlement/apply/submit` | 提交入驻申请（复用 `ApplyService` 建单，申请日期取服务端当天，回写企业用户 `status`/`apply_id`） |
+| POST | `/api/settlement/apply/submit` | 提交入驻申请（复用 `ApplyService` 建单，申请日期取服务端当天，回写企业用户 `status`/`apply_id`）；data 为 `{ applyId, applyNo }`（`SettlementApplySubmitResponse`；申请编号规则 `SQ+yyyyMMdd+4位序号` 不变，login/register 响应不变）；已有 pending/processing 申请或已核验企业 → 400「已有待审核申请或已核验企业，请联系园区管理员」 |
+| POST | `/api/settlement/apply/{applyId}/materials` | 上传补充材料（multipart 字段 `file`；data 为材料元数据 `{ id, applyId, fileName, mimeType, sizeBytes, createdAt }`） |
+| GET | `/api/settlement/apply/{applyId}/materials` | 补充材料列表（同元数据结构数组） |
+| GET | `/api/settlement/apply/{applyId}/materials/{materialId}/download` | 材料原件下载 |
+
+材料约束（实现自定的技术约束，非业务规则）：单文件 ≤5 MB、仅 PDF/JPG/PNG（扩展名与 MIME 双校验）、每申请 ≤5 份、空文件拒绝；仅 `pending`/`processing` 状态申请可补传。归属校验与申请列表同规则（`owner_user_id`=本人或已核验 `enterprise_id` 匹配，禁止名称兜底）；材料存 `mv_apply_material`（内容 MEDIUMBLOB，见 [数据库设计](04-database-design.md)）。
 
 ### 合同 `SettlementContractController` — `/api/settlement/contracts`
 
@@ -209,7 +226,12 @@
 | DELETE | `/api/ai/config/{id}` | 删除 |
 | POST | `/api/ai/config/{id}/enable` | 启用（同时禁用其他配置，保证唯一生效） |
 | POST | `/api/ai/config/{id}/disable` | 禁用 |
+| POST | `/api/ai/config/models` | 读取模型列表：body `{id?, baseUrl, apiKey?}`，返回 `[{id, name, kind}]`；`admin:update`（仅 super），只调用目录 GET，不发起聊天/向量请求 |
 | POST | `/api/ai/config/test` | 连通性测试：body `{id?, baseUrl, apiKey?, chatModel}`，实际发一次最小 chat 请求，返回 `{success, message, latencyMs}`；失败收敛为 `success=false` 而非 500 |
+
+模型列表按基础地址追加 `/models`，保留中转路径前缀。仅支持公网 HTTPS；拒绝 URL 内凭证、查询参数、片段、本机和内网解析地址，不跟随跳转。目录请求超时为 10 秒。失败返回安全短提示，不回显上游正文或密钥。`kind` 为 `chat / embedding / other / unknown`，仅按服务返回的 `type/model_type` 标注；不按服务商或模型名字猜能力。无类型声明时，模型仍可在对话下拉中由用户选择，向量名称可手动填写。
+
+编辑时可通过 `id` 复用已存密钥，基础地址必须与原配置一致（允许末尾斜杠差异）；换地址必须提供新密钥。配置表和新增/修改载荷不变，不需要迁移。目录获取失败不阻止手动填写和保存。
 
 ### AI 流式聊天（SSE）
 
@@ -230,15 +252,27 @@
 | 结束 | `{"type":"done","sessionId":"..."}` | sessionId 供后续多轮关联 |
 | 失败 | `{"type":"error","message":"..."}` | 含「未配置模型，请先在 AI 设置中配置」等降级提示 |
 | 参考资料 | `{"type":"sources","sources":[...]}` | 实际检索来源，含 kind/id/title/version/location/excerpt；mock 不检索 |
-| 确认卡片 | `{"type":"confirm","action":"repair:create","payload":{...}}` | 对话式报修：AI 起草的待确认表单（仅企业端；工具执行时立即发射，前端在流结束后展示确认卡片） |
+| 确认卡片 | `{"type":"confirm","action":"repair:create"/"apply:create","eventId":"...","payload":{...}}` | 对话式报修/入驻申请：AI 起草的待确认表单和持久事件 ID（仅企业端；回复和卡片事件持久化后发送，前端在流结束后展示卡片） |
 
-`confirm` 事件说明（第 2 步对话式报修）：
+`confirm` 事件说明（对话式报修与入驻申请起草）：
 
-- `payload` 字段与企业端报修提交接口 `POST /api/settlement/repairs/submit` 请求体对齐：`{repairType, content, reporter, phone}`（`repairType` 为字典 `repair_type` 的 code：water/ac/fire/access）；另可能带展示用附加字段 `location`（submit 接口不消费）。
-- 后端只起草不写库；用户在前端确认后，由前端调现有 `POST /api/settlement/repairs/submit` 完成提交。
+- `repair:create`（对话式报修）：`payload` 字段与企业端报修提交接口 `POST /api/settlement/repairs/submit` 请求体对齐：`{repairType, content, reporter, phone}`（`repairType` 为字典 `repair_type` 的 code：water/ac/fire/access）；另可能带展示用附加字段 `location`（submit 接口不消费）。
+- `apply:create`（入驻申请起草，2026-10-14 新增）：`payload` 七字段全可选 string，与 `POST /api/settlement/apply/submit` 请求体同名：`{enterpriseName, contactName, contactPhone, industry, scale, address, description}`；企业名称/联系人/联系电话缺失时工具不生成 confirm，而让模型向用户追问，行业须八类之一、规模须四档之一。
+- Agent 只负责起草业务内容；后端会保存会话卡片事件以便恢复，并在前端确认后由前端调 `POST /api/settlement/repairs/submit` 或办理任务提交接口完成正式提交。
 - 字段缺失或类型不支持时工具不会生成 confirm，而是让模型向用户追问。
 
-降级行为：未启用模型配置时返回 error 事件；`app.ai.mock=true`（或环境变量 `APP_AI_MOCK=true`）时无论有无配置都返回逐字 mock 流式回复，供无模型 Key 环境联调前端。每轮对话的 user 消息与 assistant 全文落库 `mv_ai_chat_record`。
+降级行为：未启用模型配置时返回 error 事件；`app.ai.mock=true`（或环境变量 `APP_AI_MOCK=true`）时无论有无配置都返回逐字 mock 流式回复，供无模型 Key 环境联调前端。企业端文本和卡片事件落库 `mv_ai_chat_record`，会话索引保存在 `mv_ai_conversation`，按认证账号隔离。
+
+企业端会话接口（`settlement-token`，账号归属由服务端认证确定）：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/settlement/ai/conversations` | 最近 50 条会话摘要 |
+| GET | `/api/settlement/ai/conversations/{sessionId}` | 恢复会话文本与 Agent 卡片事件 |
+| PATCH | `/api/settlement/ai/conversations/{sessionId}/events/{eventId}/apply-task` | 将入驻卡片关联到本人办理任务，body `{taskId}` |
+| PATCH | `/api/settlement/ai/conversations/{sessionId}/events/{eventId}/repair` | 保存报修卡片状态，body `{status, repairNo?}` |
+
+上述接口都会重新核对登录账号、会话和任务/事件归属。`GET /api/settlement/apply/tasks/{id}` 可读取本人指定办理任务，供历史入驻卡片恢复。旧聊天记录没有可靠的账号与会话关联信息，不在新列表中回填。
 
 ## 参数校验
 
@@ -252,6 +286,7 @@
 | GET | `/api/enterprise-accounts/targets` | `apply:update`；搜索可授权企业 |
 | POST | `/api/enterprise-accounts/{id}/verify` | `apply:update`；body `{enterpriseId, expectedRevision, evidence}` |
 | POST | `/api/enterprise-accounts/{id}/revoke` | `apply:update`；body `{expectedRevision, evidence}` |
+| POST | `/api/enterprise-accounts/{id}/password` | `apply:update`；管理员设置新密码（6–64 位），以 PBKDF2 存储并撤销该账号全部企业端会话 |
 | GET | `/api/enterprise-accounts/{id}/audits` | `apply:view`；分页审计 |
 
 `evidence` 必填、最多 1000 字符；申请审批通过使用申请请求的 `reason` 保存依据，最多 255 字符。操作人从服务端认证上下文取得。授权规则见 [核验管理](12-enterprise-verification.md)。
@@ -279,3 +314,27 @@
 ## 全量统计与分页口径（2026-10-13）
 
 新增 `GET /api/list-summary/{resource}`（管理端对应 `*:view` 权限）、`GET /api/settlement/list-summary/{resource}`（当前企业账号可见数据统计），以及 `GET /api/contracts/expiring?days=3&limit=10`（`contract:view`）。允许资源、返回字段与口径见 [分页与统计](14-server-pagination.md)。双端页面显式传 page/pageSize，不再依赖列表默认 500 条；统计接口不受列表筛选影响。
+
+
+### 企业助手办理任务 `/api/settlement/apply/tasks`（2026-10-15）
+
+全部使用企业端 Bearer 会话，任务与原件仅当前账号本人可访问。
+
+| 方法与路径（相对上述前缀） | 请求 / 作用 |
+| --- | --- |
+| GET `/latest` | 最近任务，无任务时 data 为空 |
+| POST 根路径 | 创建草稿，复用已有 editing 任务；默认填入企业资料 |
+| PUT `/{id}` | `{expectedRevision,payload}`，保存七字段草稿 |
+| POST `/{id}/materials` | multipart：file、category、expectedRevision，正式申请前预上传 |
+| DELETE `/{id}/materials/{materialId}?expectedRevision=…` | 删除本人草稿材料 |
+| GET `/{id}/materials/{materialId}/download` | 带认证头下载原件（attachment/octet-stream） |
+| POST `/{id}/submit` | `{expectedRevision,confirmed:true}`；事务提交草稿及已保存材料，返回原申请编号支持重试 |
+
+任务响应：`{id,status,revision,payload,applyId?,applyNo?,materials}`。材料含 `id,fileName,mimeType,sizeBytes,category,recognitionStatus,suggestedEnterpriseName?`。类别为 business_license/legal_id/industry_qualification/other，用户自主选择。识别状态为 text_extracted/manual_required，均不代表业务核验通过。版本冲突返回业务错误并要求重新加载；未确认或缺少企业名称/联系人/电话不能提交。材料清单参考现有知识库，不新增硬性材料门禁。旧 `/apply/submit` 与申请后补充材料接口保持兼容。
+
+AI 新增只读 `currentApplyTask` 工具，查询最新已保存字段、材料状态和提交结果；它没有代用户提交权限。
+
+
+#### 草稿删除（2026-10-15）
+
+`DELETE /api/settlement/apply/tasks/{id}?expectedRevision=…`：仅当前账号本人、状态 editing 且版本一致可调用。事务内移除草稿全部附件与草稿；失败回滚。已提交任务拒绝删除，不能通过此接口撤销正式申请。响应 `success:true`，data 为空。与上传、提交、创建共享账号→任务锁序；创建最新草稿使用锁定读取，避免旧事务快照复用已删除任务。

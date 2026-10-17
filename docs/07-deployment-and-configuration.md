@@ -11,46 +11,39 @@
 ```bash
 cd medical-valley-server
 
-# 一键初始化数据库（建库 + 建表 + 种子数据 + 字典）
-# 默认连接 127.0.0.1:3306、用户 root、库名 medical_valley，交互输入密码；
-# 也可用环境变量非交互执行：
-./sql/init.sh
-# DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=root DB_PASSWORD=123456 DB_NAME=medical_valley ./sql/init.sh
+# 安全边界：bootstrap 会 DROP 重建业务表；只用于已核实的隔离 MySQL 和新建空 schema。
+# 当前工作区禁止连接 127.0.0.1:3306/medical_valley；不要使用默认连接。
+# 将主机、端口和 schema 替换为已核实的隔离目标；未设置密码时脚本会交互读取。
+DB_HOST="$TARGET_DB_HOST" DB_PORT="$TARGET_DB_PORT" DB_USER="$TARGET_DB_USER" DB_NAME=medical_valley_dev ./sql/init.sh
 
-# 启动服务
-./mvnw spring-boot:run
+# 启动服务时也显式指向同一隔离实例
+DB_URL="jdbc:mysql://${TARGET_DB_HOST}:${TARGET_DB_PORT}/medical_valley_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai" DB_USERNAME="$TARGET_DB_USER" DB_PASSWORD="$TARGET_DB_PASSWORD" ./mvnw spring-boot:run
 ```
 
 后端默认运行在 `http://localhost:8080`，健康检查：`GET /api/health`。
 
-> 手动备选：先建库 `CREATE DATABASE medical_valley DEFAULT CHARACTER SET utf8mb4 DEFAULT COLLATE utf8mb4_unicode_ci;`，再执行 `mysql -u root -p medical_valley < sql/mysql_bootstrap.sql`。全部表结构、索引、字典与种子数据已合并到这一个脚本（原 `dict_data.sql` / `optimization_v2.sql` / `settlement_enterprise_user.sql` 已并入并删除）。
+> 手动备选：仅在已核实的新隔离 schema 中执行。创建 schema 和导入脚本时都要显式指定已核实的主机、端口、账号和新 schema；不可省略连接目标而落到本机默认端口。全部表结构、索引、字典与种子数据已合并到这一个脚本（原 `dict_data.sql` / `optimization_v2.sql` / `settlement_enterprise_user.sql` 已并入并删除）。
 >
 > 注意：`mysql_bootstrap.sql` 会 DROP 重建业务表，仅用于全新安装；`init.sh` 检测到目标库已有业务表时会提示确认，防止误覆盖存量数据。
 
 ### 使用 docker-compose 启动 MySQL（可选）
 
-仓库根目录提供 `docker-compose.yml`，只含一个 MySQL 8.0 服务（首次启动自动执行 `mysql_bootstrap.sql` 完成初始化，带健康检查）：
+仓库根目录提供 `docker-compose.yml`，只含一个 MySQL 8.0 服务（首次启动自动执行 `mysql_bootstrap.sql` 完成初始化，带健康检查）。该文件映射宿主机 3306 端口并初始化 `medical_valley`；当前工作区安全约束下不要直接启动，除非先将端口和 schema 改为已核实的隔离目标：
 
 ```bash
 docker compose up -d        # 启动 MySQL（root 密码默认 123456，可用 DB_PASSWORD 环境变量覆盖）
 docker compose down -v      # 停止并删除数据卷（彻底重置）
 ```
 
-后端与前端仍以本地方式启动（`./mvnw spring-boot:run` / `npm run dev`），默认连接参数与 compose 服务匹配。前端生产构建 `npm run build` 产出 `dist/` 静态文件，由静态服务器托管。若将 `/api` 反向代理到后端，需要在构建时设置 `VITE_API_BASE_URL` 为对应站点根地址（代码自行追加 `/api` 路径），并为 SSE 关闭代理缓冲、配置足够的读取超时。默认构建仍直连 localhost:8080，部署时需替换。
+本地后端启动时必须显式设置已核实的隔离数据库连接，不要按 compose 默认值启动。前端生产构建 `npm run build` 产出 `dist/` 静态文件，由静态服务器托管。若将 `/api` 反向代理到后端，需要在构建时设置 `VITE_API_BASE_URL` 为对应站点根地址（代码自行追加 `/api` 路径），并为 SSE 关闭代理缓冲、配置足够的读取超时。默认构建仍直连 localhost:8080，部署时需替换。
 
 ### 存量数据库升级
 
-先备份目标数据库并核对已有字段、表与历史迁移。很早版本可能缺少 `migration_repair_enterprise_name.sql`、`migration_id_generator.sql`、`migration_session.sql`、`migration_enterprise_isolation.sql` 或 `migration_ai.sql`，按实际缺项补齐；旧脚本可能包含固定库名或企业名回填逻辑，执行前检查脚本目标，不能将历史名称匹配当作身份验证。
+仓库没有自动维护的迁移版本表，存量库的迁移状态必须依据目标库现有表/列逐项核对，不能从脚本文件或历史验收记录推断。先确认目标环境与 schema，取得可恢复备份，在隔离副本演练，再按缺项和依赖执行；不要对存量库执行 `mysql_bootstrap.sql`。
 
-已完成早期迁移的存量库，本轮依次执行以下脚本（命令在后端目录执行，示例库名须换成实际目标库）：
+迁移脚本清单、依赖、固定 schema 与本次状态核对记录见 [SQL 使用说明](../medical-valley-server/sql/README.md)。早期脚本 `migration_repair_enterprise_name.sql`、`migration_id_generator.sql`、`migration_session.sql`、`migration_enterprise_isolation.sql`、`migration_ai.sql` 含固定 `USE medical_valley`；执行前确认脚本实际目标，特别是企业隔离迁移的名称回填不构成身份核验。新装 bootstrap 当前包含 24 张表。聊天限流无需迁移。
 
-```bash
-mysql -u root -p medical_valley < sql/migration_knowledge.sql
-mysql -u root -p medical_valley < sql/migration_settlement_ownership.sql
-mysql -u root -p medical_valley < sql/migration_enterprise_verification.sql
-```
-
-三个新增脚本可重复执行，不删除业务数据；历史账号默认未核验，历史提交者不自动回填。迁移后部署新版前后端，旧管理端会话重新登录，再通过企业账号核验页依据实际材料恢复授权。完整字段说明见 [数据库设计](04-database-design.md)。新装 bootstrap 包含当前结构，共 18 张表；不要对存量库执行 bootstrap。聊天限流无需迁移。
+2026-10-15 的仓库核对没有连接业务数据库；现有交接记录对申请材料/办理任务迁移是否执行存在冲突，因此当前目标库迁移状态仍未确认。反馈回复等新版字段/表必须先在已核实目标环境完成缺项迁移，再部署读取它们的服务版本。
 
 ## 前端启动（medical-valley-web）
 
@@ -59,12 +52,15 @@ cd medical-valley-web
 npm install
 npm run dev      # 开发模式，默认 http://localhost:5173
 npm run build    # 生产构建（先 vue-tsc 类型检查）
-npm run lint     # oxlint + eslint，包含 --fix，会修改代码
 ```
+
+只读检查：`npm test`、`npm run lint`（或分别运行 `npx --no-install oxlint .`、`npx --no-install eslint .`）。`npm run lint:fix` 和 `npm run format` 会写入文件。
 
 ## 配置项
 
 ### 数据库（`medical-valley-server/src/main/resources/application.yml`）
+
+下列为仓库默认值，不能直接用于当前工作区的启动或测试。先核实隔离目标，再显式覆盖全部连接变量；本机业务库不得连接，包括只读查询。
 
 ```yaml
 spring:
@@ -155,21 +151,21 @@ app:
 
 ## 数据备份与恢复
 
-演练结论（2026-10-12 验证）：`mysqldump` 默认输出 `@@GLOBAL.GTID_PURGED`，恢复到新实例或异机时会报 ERROR 3546 失败，备份命令必须加 `--set-gtid-purged=OFF`。
+演练结论（2026-10-12 验证）：`mysqldump` 默认输出 `@@GLOBAL.GTID_PURGED`，恢复到新实例或异机时会报 ERROR 3546 失败，备份命令必须加 `--set-gtid-purged=OFF`。下方变量应从本地安全配置读取并核实；恢复示例使用新建空 schema，不要在测试中使用业务备份。
 
 备份命令（已验证）：
 
 ```bash
-mysqldump -h<host> -uroot -p --single-transaction --routines --triggers --set-gtid-purged=OFF --default-character-set=utf8mb4 medical_valley > backup.sql
+mysqldump --host="$TARGET_DB_HOST" --port="$TARGET_DB_PORT" --user="$TARGET_DB_USER" --password --single-transaction --routines --triggers --set-gtid-purged=OFF --default-character-set=utf8mb4 "$TARGET_DB_NAME" > backup.sql
 ```
 
 恢复步骤：
 
-1. 重建空库（或换一个新库名）：`DROP DATABASE medical_valley; CREATE DATABASE medical_valley DEFAULT CHARACTER SET utf8mb4 DEFAULT COLLATE utf8mb4_unicode_ci;`
-2. 导入：`mysql --default-character-set=utf8mb4 medical_valley < backup.sql`
-3. 校验表数量（18 张）与关键表行数。
+1. 创建一个全新的隔离 schema，并通过显式指定的主机、端口和账号连接；不要在恢复命令中删除现有 schema。
+2. 导入：`mysql --host="$TARGET_DB_HOST" --port="$TARGET_DB_PORT" --user="$TARGET_DB_USER" --password --default-character-set=utf8mb4 --database="$RESTORE_DB_NAME" < backup.sql`
+3. 校验表数量与关键表行数。2026-10-12 的历史演练针对当时 18 张表的 schema；当前 bootstrap 为 24 张表，正式目标恢复后按当前 schema 清单校验。
 
-演练记录：2026-10-12 在独立临时实例（127.0.0.1:13316）完成 删库→恢复→校验，18 张表、抽查行数（`mv_enterprise` + `mv_repair_order` + `mv_admin_user` 共 178 行）恢复前后一致。
+历史演练记录：2026-10-12 在独立临时实例（127.0.0.1:13316）完成删库→恢复→校验；当时 18 张表及抽查行数（`mv_enterprise` + `mv_repair_order` + `mv_admin_user` 共 178 行）恢复前后一致。该演练不是当前 24 张表版本的恢复验证。
 
 注意：向量缓存文件 `data/ai-embedding-store.ser` 不在数据库备份内，属可重建缓存，无需随库备份。正式环境的备份恢复仍应在目标环境复核。
 
@@ -193,15 +189,21 @@ mysqldump -h<host> -uroot -p --single-transaction --routines --triggers --set-gt
 无需数据库的 AI 准入测试，可在仓库根目录运行：
 
 ```bash
-./medical-valley-server/mvnw -f medical-valley-server/pom.xml -Dtest='AiAdmissionLimiterTest,AiChatAdmissionTest' test
+APP_AI_ENABLED=false ./medical-valley-server/mvnw -f medical-valley-server/pom.xml -Dtest='AiAdmissionLimiterTest,AiChatAdmissionTest' test
 ```
 
-完整 `test` / `package` 包含数据库集成测试，应先配置独立测试库，通过 `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` 指向独立库，并检查测试类的数据写入范围，禁止对现有业务库直接运行。企业隔离与核验集成测试需要 `ISOLATION_DB_TEST=true` 才启用，否则会跳过；启动上下文测试还会触发应用启动任务。2026-10-12 阶段完整构建为 71 项测试通过、0 失败 0 跳过（2026-10-12，独立临时库 `medical_valley_isolation_test@127.0.0.1:13316`，用后已销毁，未调用真实模型）；前端 vue-tsc 构建与 oxlint/eslint 通过。
+完整 `test` / `package` 包含数据库集成测试，应先配置并核实隔离测试库，通过 `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` 指向它，并检查测试类的数据写入范围；禁止对业务库运行。对应门禁变量为 `ISOLATION_DB_TEST`、`PAGINATION_DB_TEST`、`REPAIR_DB_TEST` 和 `APPLY_TASK_DB_TEST`；未启用的门禁测试会跳过，不代表验证通过。Spring 上下文测试仍可能连接数据库，启动任务会改写合同/工单状态。以下 2026-10-12 的 71 项为历史阶段记录，不能当作当前全量基线：当时使用独立临时库 `medical_valley_isolation_test@127.0.0.1:13316`，用后已销毁；前端 vue-tsc 构建与 oxlint/eslint 也通过。
 
-前端 `npm run build` 含类型检查；只读代码检查可用 `npx oxlint .` 与 `npx eslint .`。`npm run lint` 包含自动修复，`npm run format` 也会写文件。
+前端 `npm run build` 含类型检查；只读代码检查使用 `npm run lint`，也可分别运行 `npx --no-install oxlint .` 与 `npx --no-install eslint .`。`npm run lint:fix` 与 `npm run format` 会写文件。
 
-正式交付还需在目标环境完成备份恢复复核、实际数据核验、权限验收与真实模型质量评测；临时实例上的备份恢复演练已通过（见上文「数据备份与恢复」），当前构建通过不能代替这些验收。
+正式交付还需在目标环境完成迁移状态确认、当前 schema 的备份恢复复核、实际数据核验、权限验收与真实模型质量评测；较早临时实例的备份恢复演练仅覆盖 18 张表。2026-10-15 本机 MySQL 9.6 隔离实例初始化崩溃，未运行数据库集成回归或启动后端；当前目标 MySQL 8 与目标浏览器业务链路仍待验收。当前状态见 [双端业务验收](16-business-acceptance.md)。
 
 ### 后台工作超时排障（2026-10-13）
 
 `app.ai.hard-request-timeout-ms` 保留原配置名，现为后台工作告警阈值，默认 900000ms 且必须大于 SSE 截止时间。连接关闭后仍在运行的请求会保留并发名额；阈值到期记录告警，不强制回收。若出现告警及持续繁忙，应排查模型请求、工具和数据库阻塞。当前未提供可确认的模型取消机制，因此不能承诺挂起工作自动恢复。具体语义见 [流量控制](13-ai-traffic-control.md)。
+
+## 模型目录与自定义中转
+
+助手设置支持统一服务商下拉和自定义 OpenAI 兼容基础地址，模型选项来自服务目录，不固定具体模型版本。新增 `POST /api/ai/config/models` 只读取目录，但仍会把提供的密钥发送到指定服务；开发验证只能使用本地 stub/mock，不能填写真实密钥测试。目录自动发现仅访问公网 HTTPS，不支持本机或内网目录、URL 中的查询凭证、自动跳转；不支持目录的服务可手动填写模型名称。
+
+常用地址参考 [DeepSeek 官方文档](https://api-docs.deepseek.com/api/list-models/)、[硅基流动官方文档](https://docs.siliconflow.cn/docs/userguide/capabilities/stream-mode)、[百炼区域与接口文档](https://www.alibabacloud.com/help/en/model-studio/regions)。预填地址仍可编辑，中转模型以该中转的目录为准。配置存储与单组聊天/向量地址策略不变，无数据库迁移。

@@ -19,7 +19,7 @@
 
 ## 存量升级
 
-先备份数据库，选择实际目标库，执行 `medical-valley-server/sql/migration_settlement_ownership.sql`，再部署新版服务及前端。不要在存量库运行 bootstrap。新装 bootstrap 已包含这些字段。
+先备份数据库，在已确认的目标 schema 核对相关字段；仅缺少时执行 `medical-valley-server/sql/migration_settlement_ownership.sql`，再部署匹配版本的服务及前端。不要在存量库运行 bootstrap，也不要从迁移文件存在与否推断目标库状态。新装 bootstrap 已包含这些字段。
 
 迁移仅加字段和索引，不删除记录、不修改原企业 ID、不自动回填提交账号。所有历史账号默认未核验。重复执行迁移不会清空后来完成的核验。
 
@@ -31,10 +31,14 @@
 
 ## 验证
 
-`SettlementIsolationTest` 使用实际 MyBatis 查询和独立 MySQL 库，默认跳过；显式设置 `ISOLATION_DB_TEST=true`、`DB_URL`、`DB_PASSWORD` 后运行。测试事务回滚业务测试数据，但 Spring 启动任务会更新合同/工单状态，因此只能用隔离测试库。
+`SettlementIsolationTest` 使用实际 MyBatis 查询和独立 MySQL 库，默认跳过；显式设置 `ISOLATION_DB_TEST=true`、`DB_URL`、`DB_USERNAME`、`DB_PASSWORD` 后运行。测试事务回滚业务测试数据，但 Spring 启动任务会更新合同/工单状态，因此只能用隔离测试库。使用本机已核实的 `REVIEW_DB_*` 配置替换变量；不要复制历史临时端口作为当前连接目标。
 
 ```sh
-ISOLATION_DB_TEST=true DB_URL='jdbc:mysql://127.0.0.1:13316/medical_valley_isolation_test?allowPublicKeyRetrieval=true&useSSL=false' DB_PASSWORD='' APP_AI_ENABLED=false mvn -f medical-valley-server/pom.xml test
+DB_URL="${REVIEW_DB_URL:?set a verified isolated MySQL URL}" \
+DB_USERNAME="${REVIEW_DB_USERNAME:?set the isolated DB username}" \
+DB_PASSWORD="${REVIEW_DB_PASSWORD?set the isolated DB password; it may be empty}" \
+APP_AI_ENABLED=false ISOLATION_DB_TEST=true \
+./medical-valley-server/mvnw -f medical-valley-server/pom.xml -Dtest='SettlementIsolationTest,EnterpriseVerificationTest,ReviewRegressionIntegrationTest,ContractStatsIsolationTest' test
 ```
 
 覆盖同名企业注册不授予权限、本人申请与重复提交、待审核登录、人工审批前后隔离、企业改名、撤回核验、旧的未核验绑定、列表与总数、报修反馈提交者隔离、审批不能启用禁用账号、旧 Token 禁用与删除失效。

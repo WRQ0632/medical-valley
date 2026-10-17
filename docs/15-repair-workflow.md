@@ -20,7 +20,7 @@
 ## 迁移
 
 - 新装库：`mysql_bootstrap.sql` 已包含上述表与列，无需额外操作。
-- 存量库：执行 `sql/migration_repair_workflow.sql`（可重复执行，不删除业务数据）。脚本不含 `USE` 语句，通过连接时指定目标库：`mysql -u root -p medical_valley < migration_repair_workflow.sql`。
+- 存量库：先备份并核对目标 schema；仅缺少 `revision` 或凭证表时执行 `sql/migration_repair_workflow.sql`。脚本不含 `USE` 语句，连接时显式指定已核实的隔离目标，例如 `mysql --host="$TARGET_DB_HOST" --port="$TARGET_DB_PORT" --user="$TARGET_DB_USER" --password --database="$TARGET_DB_NAME" < migration_repair_workflow.sql`。这些变量须来自本地安全配置；不要使用未核实的默认连接或在存量库运行 bootstrap。
 
 ## 验证
 

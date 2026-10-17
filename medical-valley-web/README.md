@@ -19,18 +19,17 @@ npm run preview
 
 ```bash
 npm run type-check
-npx oxlint .
-npx eslint .
+npm run lint
 ```
 
-以上为只读检查。`npm run lint` 内置 `--fix` 会修改代码，`npm run format` 会格式化并写入 src 文件。
+`npm run lint` / `npm run lint:check` 只检查，不改写源码；需要自动修复时显式运行 `npm run lint:fix`。`npm run format` 会格式化并写入 `src/`。
 
 ## 主要入口
 
 - 管理端登录 `/park/login`；AI 设置 `/park/ai-setting`、知识库 `/park/knowledge` 仅 super。
 - 企业账号核验 `/park/enterprise-accounts`，super / park 可操作、property 只读。
 - 企业端注册与登录 `/settlement/register`、`/settlement/login`。注册不按企业名称自动授权，企业资料页显示核验状态。
-- 双端布局挂载 AI 聊天组件，支持 SSE、检索参考资料预览和企业端报修草稿确认。前端显示 429 或超时错误，不自动重试聊天。
+- 双端布局挂载 AI 聊天组件，支持 SSE、检索参考资料预览和企业端报修草稿确认；企业工作台还支持保存申请任务与材料并确认提交。聊天问答仍依赖模型或 mock，真实模型/RAG 质量和申请办理的目标环境浏览器流程尚未验收。前端显示 429 或超时错误，不自动重试聊天。
 
 菜单和路由显隐用于界面交互，实际授权以服务端校验为准。真实模型联调当前暂缓，mock 不执行真实 RAG。
 
@@ -38,4 +37,4 @@ npx eslint .
 
 ## 分页回归测试
 
-在本目录运行 `npm test`。测试使用已有 Vue/TypeScript 依赖和 Node 内置测试器，无额外依赖；覆盖 620 条记录分页、远程筛选、旧响应、末页删除与统计错误。双端列表和统计口径见 [分页与统计](../docs/14-server-pagination.md)。
+在本目录运行 `npm test`。测试使用已有 Vue/TypeScript 依赖和 Node 内置测试器，无额外依赖；包括超过 500 条记录分页、远程筛选、旧响应、末页删除、统计错误、申请任务与会话行为。具体测试数以当前执行结果为准；分页与统计口径见 [分页与统计](../docs/14-server-pagination.md)，当前目标环境状态见 [项目说明](../README.md)。

@@ -53,7 +53,7 @@
 纯单元测试：
 
 ```sh
-./medical-valley-server/mvnw -f medical-valley-server/pom.xml -Dtest='AiAdmissionLimiterTest,AiChatAdmissionTest' test
+APP_AI_ENABLED=false ./medical-valley-server/mvnw -f medical-valley-server/pom.xml -Dtest='AiAdmissionLimiterTest,AiChatAdmissionTest' test
 ```
 
 覆盖窗口边界、账号与身份域隔离、UUID 变化、账号／全局／同一对话并发、重复释放、过期清理、40 个并发准入争抢、配置校验、同步启动失败、mock 存储失败、本地模型错误回调、完成后的存储失败、连接超时而本地模型仍运行时不得提前释放名额，以及有效超时配置下连接关闭后告警仍执行、断线后后台工作保留名额、迟到回调与重复终止通知。

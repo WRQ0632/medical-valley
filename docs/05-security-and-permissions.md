@@ -8,7 +8,7 @@
 
 - 登录成功后生成 `UUID` 随机串作为 Token，管理端前缀 `park-`，企业端前缀 `settlement-`。
 - 会话存储于 MySQL `mv_session` 表（`DbSessionService`，`service/session/`），TTL 8 小时，用户信息以 JSON 存于 `payload` 列，读写时顺带清理过期行；**服务重启后登录态不丢失**。
-- `SessionService` 是接口，`InMemorySessionService`（内存实现）保留作回退/测试，`DbSessionService` 以 `@Primary` 生效。
+- `SessionService` 是接口，当前唯一实现为 `DbSessionService`，会话持久化到 MySQL。
 - **改密后其他会话失效（2026-10-12）**：`SessionMapper.deleteUserSessions(userId, userType, keepToken)` 按用户删除会话。企业端 `changePassword` 保留当前 Token、踢出其余会话；管理端 `updateAdmin` 改密后全量下线该管理员会话（接口拿不到当前 Token，若操作人改自己的密码需重新登录）。
 - **登录与改密串行化（2026-10-13）**：管理端登录（`AuthService.login`）、企业端登录（`SettlementService.login`）、管理端改密（`AdminService.updateAdmin`）、企业端改密（`SettlementService.changePassword`）都在事务内对账号行 `SELECT ... FOR UPDATE`（`lockAdminAuthByAccount` / `lockAdminById` / `lockEnterpriseUserByAccount` / `lockEnterpriseUser`），密码校验、会话签发与改密撤销共用同一把行锁，消除“已验证旧密码的登录在改密后仍签发有效会话”的竞态窗口。
 - **密码原文策略（2026-10-13）**：注册、登录、改密全流程保留密码原文（不做 trim），首尾含空白字符的密码在注册/改密时被明确拒绝，避免“能设置成功但任何输入都登不上”的口令。
@@ -41,7 +41,7 @@
 | `park` | 园区运营人员 | 常规园区管理权限，无 `admin:*`；AI 设置与知识库管理仅 super |
 | `property` | 物业人员 | 只读场地/申请/企业/合同/公告；车位增改（无删）；报修创建与处理（无删）；反馈创建与回复（无删） |
 
-**最后超管保护（2026-10-13）**：`AdminService.updateAdmin` / `deleteAdmin` 拒绝删除、禁用或降级最后一个 `enabled` 状态的 `super` 账号（`countEnabledSuperAdmins()` 锁定读，防并发同时通过检查），避免出现无人可管理管理员的状态。
+**最后超管保护（2026-10-13）**：`AdminService.updateAdmin` / `deleteAdmin` 拒绝删除、禁用或降级最后一个 `enabled` 状态的 `super` 账号（所有管理员创建、更新、删除事务先锁定 `mv_id_generator` 的 `admin` 行，再锁定读取目标账号，最后以 `countEnabledSuperAdmins()` 锁定读检查；避免旧快照和并发角色变化绕过保护），避免出现无人可管理管理员的状态。
 
 细粒度权限的挂载方式：`repair:process`、`feedback:reply` 与对应 `*:update` 以逗号组合挂在更新端点上（满足其一即放行）——物业角色无 `repair:update` / `feedback:update`，通过 `repair:process` / `feedback:reply` 获得工单处理与反馈回复能力。申请审批统一走 `apply:update`（审批与编辑共用 `PUT /api/applies/{id}`，角色集合相同，不单设 `apply:approve`）。
 
@@ -64,16 +64,20 @@
 | | 园区管理端 | 企业入驻端 |
 |---|---|---|
 | Token 键 | `park-token` | `settlement-token` |
-| 用户信息键 | `park-user-name` / `park-user-role` | `settlement-user-name` / `settlement-user-company` |
+| 用户信息键 | `park-user-name` / `park-user-role` | `settlement-user-name` / `settlement-user-company` / `settlement-user` |
 | 登录页 | `/park/login` | `/settlement/login` |
 | 后端会话 | `park-` 前缀 Token | `settlement-` 前缀 Token |
 
 两套 Token 完全独立，互不影响；企业用户无角色概念。
 
+企业端认证 store 监听 `localStorage` 的跨标签变化。已登录页面检测到 Token 被另一标签撤销时跳转登录页；检测到 Token 被另一账号替换时重载当前路由，清除旧账号页面缓存。企业端通用请求、SSE 聊天和材料下载的 `401` 共用会话失效处理，并核对失败请求携带的 Token 仍为当前 Token，避免迟到响应清除新会话。
+
 ## 企业核验、知识权限与聊天隔离
 
 - 管理端会话携带稳定 `userId`；每次请求复核数据库账号状态与当前角色。旧版不含 ID 的管理端会话升级后须重新登录。
 - 企业账号核验读取要求 `apply:view`，授予与撤销要求 `apply:update`，服务端从认证上下文确定操作人。状态更新与审计插入同一事务，修订号不一致时拒绝覆盖。
+- 企业账号密码人工重置同样要求 `apply:update`（仅 super/park）；服务端锁定账号行、以 PBKDF2 更新密码并在同一事务撤销该账号全部企业端会话。密码不写入操作日志；重置后由管理员通过安全渠道通知账号本人。
+- 公告已读状态以认证用户 ID 隔离，管理端不能代替其他用户写已读状态；用户或公告删除时由外键级联清理。
 - 知识文档管理仅 super；已发布公开文档可供企业端检索，内部文档向已登录管理员开放。来源预览再次核对当前发布状态与访问范围。
 - 聊天历史使用身份域＋账号 ID＋对话 UUID 派生键，不能仅凭他人的 UUID 读取历史；旧未绑定账号历史不回放。
 - 聊天请求限流不覆盖登录、上传和模型连通性测试，也不是费用预算。实现边界见 [流量控制](13-ai-traffic-control.md)。
