@@ -36,6 +36,11 @@ public class RepairTools {
     /**
      * 生成待确认报修表单。
      * 字段缺失时不生成表单，返回提示让模型向用户追问；类型无法映射时提示用户在四类中选择。
+     * @param repairType 报修类别代码或用户描述
+     * @param content 故障内容
+     * @param location 故障位置，可选
+     * @param reporter 联系人姓名
+     * @param phone 联系电话
      * @return 给模型的结果文本
      */
     @Tool("根据用户描述的报修诉求生成待确认的报修表单（只起草，不会提交）。" +

@@ -1,6 +1,24 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  ElButton,
+  ElDialog,
+  ElMessage,
+  ElMessageBox,
+  ElForm,
+  ElFormItem,
+  ElIcon,
+  ElInput,
+  ElPagination,
+  ElRadio,
+  ElRadioGroup,
+  ElTable,
+  ElTableColumn,
+  ElTag,
+  ElTooltip,
+} from 'element-plus'
+
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { QuestionFilled } from '@element-plus/icons-vue'
 import {
   deleteKnowledge, disableKnowledge, downloadKnowledge, getIndexStatus, listKnowledge,
   previewKnowledge, publishKnowledge, rebuildKnowledge, updateKnowledge, uploadKnowledge,
@@ -23,6 +41,19 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const indexStatus = ref<IndexStatus | null>(null)
 const statusError = ref('')
 const form = reactive<KnowledgeMetadata>({ title: '', category: '园区制度', version: '1.0', visibility: 'public' })
+const indexMessage = computed(() => {
+  if (statusError.value) return statusError.value
+  const status = indexStatus.value
+  if (!status) return '正在获取检索状态'
+  const labels: Record<string, string> = {
+    pending: '等待整理资料', building: '正在整理资料', ready: '检索就绪',
+    failed: '检索更新失败，请检查模型连接', unconfigured: '请配置并启用向量模型',
+  }
+  if (status.state === 'disabled') {
+    return status.message.includes('mock') ? '演示模式不整理检索资料' : '助手未启用，不整理检索资料'
+  }
+  return labels[status.state] ?? status.message
+})
 let timer: ReturnType<typeof setInterval> | undefined
 let statusPending = false
 
@@ -42,7 +73,7 @@ const refreshStatus = async () => {
   if (statusPending) return
   statusPending = true
   try { indexStatus.value = await getIndexStatus(); statusError.value = '' }
-  catch { statusError.value = '索引状态暂不可用' }
+  catch { statusError.value = '暂时无法获取检索状态' }
   finally { statusPending = false }
 }
 const openUpload = () => {
@@ -61,7 +92,7 @@ const selectFile = (event: Event) => {
   file.value = null
   if (!selected) return
   if (!/\.(pdf|docx|md|txt)$/i.test(selected.name) || selected.size === 0 || selected.size > 5 * 1024 * 1024) {
-    ElMessage.warning('请选择不超过 5 MB 的 PDF、DOCX、Markdown 或 TXT 文件')
+    ElMessage.warning('文件不符合上传要求。管理员请改选 PDF、DOCX、MD 或 TXT 文件（不能为空，且不超过 5 MB）。')
     if (fileInput.value) fileInput.value.value = ''
     return
   }
@@ -91,7 +122,7 @@ const save = async () => {
     page.value = 1
     await load()
     await refreshStatus()
-    ElMessage.success('已保存为草稿，请核对解析内容后发布')
+    ElMessage.success('已存为草稿，请核对内容后发布')
     await showPreview(result.id)
   } catch (error) { notifyError(error) }
   finally { saving.value = false }
@@ -99,8 +130,8 @@ const save = async () => {
 const changeStatus = async (row: KnowledgeDocument, publish: boolean) => {
   try {
     await ElMessageBox.confirm(publish
-      ? `发布“${row.title}”后，AI 将可检索其内容。相同标题与可见范围的旧版本会停用。`
-      : `停用“${row.title}”后，AI 将不再检索该资料。`, publish ? '发布资料' : '停用资料', {
+      ? `发布“${row.title}”后，助手可查找内容。同名且查看范围相同的旧版将停用。`
+      : `停用“${row.title}”后，助手不再查找这份资料。`, publish ? '发布资料' : '停用资料', {
       confirmButtonText: publish ? '确认发布' : '确认停用', cancelButtonText: '取消', type: 'warning',
     })
     busyId.value = row.id
@@ -108,13 +139,13 @@ const changeStatus = async (row: KnowledgeDocument, publish: boolean) => {
     if (preview.value?.document.id === row.id) preview.value.document = updated
     await load()
     await refreshStatus()
-    ElMessage.success(publish ? '资料已发布，索引正在更新' : '资料已停用')
+    ElMessage.success(publish ? '资料已发布，正在更新检索' : '资料已停用')
   } catch (error) { if (error !== 'cancel' && error !== 'close') notifyError(error) }
   finally { busyId.value = null }
 }
 const remove = async (row: KnowledgeDocument) => {
   try {
-    await ElMessageBox.confirm(`删除“${row.title}”将同时删除原文件和解析内容。`, '删除资料', {
+    await ElMessageBox.confirm(`删除“${row.title}”？原文件和读取的内容将一并删除。`, '删除资料', {
       confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning',
     })
     busyId.value = row.id
@@ -126,7 +157,7 @@ const remove = async (row: KnowledgeDocument) => {
   finally { busyId.value = null }
 }
 const rebuild = async () => {
-  try { await rebuildKnowledge(); await refreshStatus(); ElMessage.success('已开始重建索引') }
+  try { await rebuildKnowledge(); await refreshStatus(); ElMessage.success('已开始更新检索') }
   catch (error) { notifyError(error) }
 }
 const download = async (row: KnowledgeDocument) => {
@@ -144,62 +175,63 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
 <template>
   <div class="knowledge-page">
     <header class="page-header">
-      <div><h1>知识库管理</h1><p>维护园区制度与办事资料，让 AI 回答有据可查。</p></div>
+      <div><h1>助手资料</h1><p>上传资料，供助手查找参考</p></div>
       <el-button type="primary" @click="openUpload">上传资料</el-button>
     </header>
     <section class="index-status">
       <div>
-        <strong>{{ statusError || indexStatus?.message || '正在获取索引状态' }}</strong>
-        <span v-if="indexStatus?.state === 'ready'"> · {{ indexStatus.chunkCount }} 个知识片段</span>
-        <p>只有已发布资料用于问答。企业可见资料向企业端开放，内部资料仅供管理端使用。</p>
-        <p v-if="indexStatus?.state === 'unconfigured'">请先在 <router-link to="/park/ai-setting">AI 设置</router-link> 中配置并启用向量模型。</p>
+        <strong>{{ indexMessage }}</strong>
+        <span v-if="indexStatus?.state === 'ready'"> · {{ indexStatus.chunkCount }} 个资料段落</span>
+        <p>仅已发布资料用于问答。管理员发布前请确认查看范围：企业可见资料供两端使用，内部资料仅供管理端使用。</p>
+        <p v-if="indexStatus?.state === 'unconfigured'">请先在 <router-link to="/park/ai-setting">助手设置</router-link> 配置并启用向量模型。</p>
+        <p v-if="indexStatus?.state === 'disabled' && indexStatus.message.includes('mock')">演示模式下无法检索资料。管理员请关闭演示模式并配置、启用真实模型后再正式使用。</p>
       </div>
-      <el-button :disabled="indexStatus?.state === 'building'" @click="rebuild">重建索引</el-button>
+      <el-button :disabled="indexStatus?.state === 'building'" @click="rebuild">更新检索</el-button>
     </section>
     <section class="document-panel">
-      <el-table v-loading="loading" :data="documents" empty-text="暂无资料，上传一份园区制度开始使用">
+      <el-table v-loading="loading" :data="documents" empty-text="暂无资料，请上传园区制度">
         <el-table-column prop="title" label="标题" min-width="180" />
         <el-table-column prop="category" label="分类" width="110" />
         <el-table-column prop="version" label="版本" width="90" />
-        <el-table-column label="可见范围" width="120"><template #default="{ row }">{{ row.visibility === 'public' ? '企业可见' : '仅管理端' }}</template></el-table-column>
+        <el-table-column label="谁能查看" width="120"><template #default="{ row }">{{ row.visibility === 'public' ? '企业可见' : '内部使用' }}</template></el-table-column>
         <el-table-column label="状态" width="100"><template #default="{ row }: { row: KnowledgeDocument }"><el-tag :type="row.status === 'published' ? 'success' : 'info'">{{ statusLabel[row.status] }}</el-tag></template></el-table-column>
-        <el-table-column prop="chunkCount" label="片段数" width="85" />
+        <el-table-column prop="chunkCount" label="段落数量" width="85" />
         <el-table-column prop="updatedAt" label="更新时间" width="170" />
         <el-table-column label="操作" min-width="290"><template #default="{ row }">
           <el-button link type="primary" @click="showPreview(row.id)">预览</el-button>
           <el-button link @click="openEdit(row)">编辑</el-button>
           <el-button v-if="row.status !== 'published'" link type="success" :disabled="busyId !== null" @click="changeStatus(row, true)">发布</el-button>
           <el-button v-else link type="warning" :disabled="busyId !== null" @click="changeStatus(row, false)">停用</el-button>
-          <el-button link @click="download(row)">原文件</el-button>
+          <el-button link @click="download(row)">下载原文</el-button>
           <el-button link type="danger" :disabled="busyId !== null" @click="remove(row)">删除</el-button>
         </template></el-table-column>
       </el-table>
       <el-pagination v-model:current-page="page" :total="total" :page-size="20" layout="total, prev, pager, next" @current-change="load" />
     </section>
-    <el-dialog v-model="dialog" :title="editingId === null ? '上传知识资料' : '编辑资料信息'" width="560px" destroy-on-close :close-on-click-modal="!saving">
+    <el-dialog v-model="dialog" :title="editingId === null ? '上传资料' : '编辑资料'" width="560px" destroy-on-close :close-on-click-modal="!saving" align-center append-to-body>
       <el-form label-position="top" @submit.prevent="save">
-        <el-form-item v-if="editingId === null" label="文件"><input ref="fileInput" type="file" accept=".pdf,.docx,.md,.txt" :disabled="saving" @change="selectFile" /></el-form-item>
-        <p v-if="editingId === null" class="form-hint">最大 5 MB。文本文件请使用 UTF-8；扫描 PDF 暂不支持。上传后可预览解析内容。</p>
-        <p v-else class="form-hint">修改信息后将回到草稿。替换正文请上传新版本，预览确认后再发布。</p>
-        <el-form-item label="标题"><el-input v-model="form.title" maxlength="128" /></el-form-item>
+        <el-form-item v-if="editingId === null" label="文件" label-position="top"><input ref="fileInput" type="file" accept=".pdf,.docx,.md,.txt" :disabled="saving" @change="selectFile" /></el-form-item>
+        <p v-if="editingId === null" class="form-hint">支持 PDF、DOCX、MD、TXT。管理员上传后请核对预览内容再保存。<el-tooltip content="单个文件最大 5 MB；文本请使用 UTF-8，不支持扫描版 PDF。上传后可预览读取的内容。" placement="top"><el-icon tabindex="0" aria-label="上传要求"><QuestionFilled /></el-icon></el-tooltip></p>
+        <p v-else class="form-hint">修改后资料将回到草稿。管理员请核对内容再发布，替换正文时上传新版本。</p>
+        <el-form-item label="标题" label-position="top"><el-input v-model="form.title" maxlength="128" /></el-form-item>
         <div class="form-row">
-          <el-form-item label="分类"><el-input v-model="form.category" maxlength="64" /></el-form-item>
-          <el-form-item label="版本"><el-input v-model="form.version" maxlength="32" /></el-form-item>
+          <el-form-item label="分类" label-position="top"><el-input v-model="form.category" maxlength="64" /></el-form-item>
+          <el-form-item label="版本" label-position="top"><el-input v-model="form.version" maxlength="32" /></el-form-item>
         </div>
-        <el-form-item label="可见范围"><el-radio-group v-model="form.visibility"><el-radio value="public">企业可见</el-radio><el-radio value="internal">仅管理端</el-radio></el-radio-group></el-form-item>
+        <el-form-item label="谁能查看" label-position="top"><el-radio-group v-model="form.visibility"><el-radio value="public">企业可见</el-radio><el-radio value="internal">内部使用</el-radio></el-radio-group></el-form-item>
       </el-form>
-      <template #footer><el-button :disabled="saving" @click="dialog = false">取消</el-button><el-button type="primary" :loading="saving" @click="save">保存并预览</el-button></template>
+      <template #footer><el-button :disabled="saving" @click="dialog = false">取消</el-button><el-button type="primary" :loading="saving" @click="save">保存预览</el-button></template>
     </el-dialog>
-    <el-dialog v-model="previewVisible" title="解析内容预览" width="min(850px, 92vw)">
+    <el-dialog v-model="previewVisible" title="内容预览" width="min(850px, 92vw)" align-center append-to-body>
       <div v-loading="previewLoading" class="preview-content">
         <template v-if="preview">
           <h2>{{ preview.document.title }}</h2>
           <p class="form-hint">版本 {{ preview.document.version }} · {{ preview.document.filename }} · {{ statusLabel[preview.document.status] }}</p>
-          <p class="form-hint">请核对条款和表格中的金额、条件是否完整。长段落切分处会保留少量重叠内容。</p>
+          <p class="form-hint">请核对条款、金额和条件是否完整。段落交界处可能有少量重复内容。</p>
           <article v-for="chunk in preview.chunks" :key="chunk.id" class="preview-section"><h3>{{ chunk.location }} · 片段 {{ chunk.ordinal }}</h3><pre>{{ chunk.content }}</pre></article>
         </template>
       </div>
-      <template #footer><el-button @click="previewVisible = false">关闭</el-button><el-button v-if="preview && preview.document.status !== 'published'" type="primary" :loading="busyId === preview.document.id" @click="changeStatus(preview.document, true)">确认内容并发布</el-button></template>
+      <template #footer><el-button @click="previewVisible = false">关闭</el-button><el-button v-if="preview && preview.document.status !== 'published'" type="primary" :loading="busyId === preview.document.id" @click="changeStatus(preview.document, true)">确认发布</el-button></template>
     </el-dialog>
   </div>
 </template>
@@ -214,7 +246,7 @@ h1 { font-size: 24px; margin: 0 0 8px; }
 .document-panel { padding: 16px; border-radius: 12px; background: var(--bg-card, #fff); border: 1px solid var(--border, rgba(226, 232, 240, 0.7)); }
 .el-pagination { margin-top: 20px; justify-content: flex-end; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-.preview-content { min-height: 120px; max-height: 65vh; overflow-y: auto; }
+.preview-content { min-height: 120px; }
 .preview-section { border-top: 1px solid var(--border, rgba(226, 232, 240, 0.7)); padding: 12px 0; }
 .preview-section h3 { font-size: 14px; }
 .preview-section pre { font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.8; }

@@ -75,6 +75,7 @@ public class ModelConfigService {
 
     /**
      * 修改模型配置。apiKey 传空或打码值（含 ****）时保持原值不变。
+     * 元数据编辑不修改启用状态，避免将旧快照覆盖到并发启用切换。
      * 修改当前启用中的配置后，模型实例与向量库缓存失效重建。
      * @param id 配置ID
      * @param request 修改请求

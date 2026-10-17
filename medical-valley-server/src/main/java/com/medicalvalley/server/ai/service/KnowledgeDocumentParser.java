@@ -17,6 +17,13 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.springframework.stereotype.Component;
 import org.w3c.dom.Element;
 
+/**
+ * 解析知识文档并按章节切分文本块。
+ * 支持 PDF、DOCX、Markdown 与 UTF-8 TXT，并限制文件、解压内容和提取文本的大小。
+ *
+ * @author Medical Valley
+ * @date 2026/10/16
+ */
 @Component
 public class KnowledgeDocumentParser {
     public static final int MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -26,8 +33,17 @@ public class KnowledgeDocumentParser {
     private static final int OVERLAP = 150;
     private static final String WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
+    /** 文档中的文本片段。 */
     public record Part(String location, String text) {}
 
+    /**
+     * 校验并解析上传文件，返回带章节位置的重叠文本块。
+     *
+     * @param filename 上传文件名，用于识别文档格式
+     * @param bytes 文件内容
+     * @return 按章节切分的文本块
+     * @throws IllegalArgumentException 文件格式、大小或内容不符合要求时抛出
+     */
     public List<Part> parse(String filename, byte[] bytes) {
         if (bytes.length == 0 || bytes.length > MAX_FILE_BYTES) {
             throw new IllegalArgumentException("文件不能为空，大小不能超过 5 MB");
@@ -96,6 +112,7 @@ public class KnowledgeDocumentParser {
             }
         }
         if (xml == null) throw new IllegalArgumentException("文件不是有效的 DOCX 文档");
+        // 禁止 DTD 和外部实体，避免解析文档 XML 时读取外部资源。
         var factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
         factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);

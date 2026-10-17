@@ -3,6 +3,7 @@
  * 提供 AI 模型配置管理（管理端）与流式聊天（管理端/企业端）操作
  */
 import { ApiError, requestData } from '@/api/http'
+import { getSettlementToken, handleSettlementUnauthorized } from '@/utils/settlementAuth'
 
 /** AI 使用端：管理端 | 企业端 */
 export type AiScope = 'park' | 'settlement'
@@ -15,6 +16,50 @@ export interface KnowledgeSource {
   location: string
   excerpt: string
 }
+
+export interface AiConversationSummary {
+  sessionId: string
+  title: string
+  preview: string
+  updatedAt: string
+}
+
+export interface AiConversationEntry {
+  id: number
+  role: 'user' | 'assistant' | 'event'
+  content: string
+  eventType: string | null
+  eventId: string | null
+  payload: Record<string, unknown> | null
+  createdAt: string
+}
+
+const settlementConversationPath = '/api/settlement/ai/conversations'
+const settlementConversationOptions = { tokenKey: 'settlement-token' }
+
+export const listSettlementConversations = () =>
+  requestData<AiConversationSummary[]>(settlementConversationPath, settlementConversationOptions)
+
+export const getSettlementConversation = (sessionId: string) =>
+  requestData<AiConversationEntry[]>(`${settlementConversationPath}/${encodeURIComponent(sessionId)}`, settlementConversationOptions)
+
+export const linkApplyTaskToConversation = (sessionId: string, eventId: string, taskId: string) =>
+  requestData<null>(`${settlementConversationPath}/${encodeURIComponent(sessionId)}/events/${encodeURIComponent(eventId)}/apply-task`, {
+    ...settlementConversationOptions,
+    method: 'PATCH',
+    body: JSON.stringify({ taskId }),
+  })
+
+export const updateRepairConversationEvent = (
+  sessionId: string,
+  eventId: string,
+  status: 'pending' | 'submitted' | 'cancelled',
+  repairNo?: string,
+) => requestData<null>(`${settlementConversationPath}/${encodeURIComponent(sessionId)}/events/${encodeURIComponent(eventId)}/repair`, {
+  ...settlementConversationOptions,
+  method: 'PATCH',
+  body: JSON.stringify({ status, repairNo }),
+})
 
 /**
  * 模型配置视图（apiKey 已打码，如 sk-****1234）
@@ -38,7 +83,7 @@ export interface ModelConfigItem {
 export interface ModelConfigPayload {
   name: string                // 配置名称
   baseUrl: string             // OpenAI 兼容接口地址
-  apiKey?: string             // API Key
+  apiKey?: string             // API 密钥
   chatModel: string           // 对话模型名
   embeddingModel?: string     // 向量模型名（可空）
 }
@@ -50,7 +95,7 @@ export interface ModelConfigPayload {
 export interface ModelConfigTestPayload {
   id?: number                 // 已存配置ID（可空）
   baseUrl: string             // OpenAI 兼容接口地址
-  apiKey?: string             // API Key
+  apiKey?: string             // API 密钥
   chatModel: string           // 对话模型名
 }
 
@@ -62,6 +107,19 @@ export interface ModelConfigTestResult {
   message: string             // 结果说明（失败时含原因）
   latencyMs: number           // 耗时（毫秒）
 }
+
+export interface ModelCatalogItem {
+  id: string
+  name: string
+  kind: 'chat' | 'embedding' | 'other' | 'unknown'
+}
+
+/** 读取可用模型，不发送聊天请求。 */
+export const getAiModelCatalog = (payload: Omit<ModelConfigTestPayload, 'chatModel'>) =>
+  requestData<ModelCatalogItem[]>('/api/ai/config/models', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
 
 /**
  * 获取模型配置列表（管理端，仅 super）
@@ -152,6 +210,62 @@ export interface RepairConfirmPayload {
 }
 
 /**
+ * 入驻申请确认卡片载荷（action = apply:create）
+ * 七字段全可选 string；缺失字段由用户在草稿卡片上补充
+ */
+export interface ApplyConfirmPayload {
+  enterpriseName?: string     // 企业名称
+  contactName?: string        // 联系人
+  contactPhone?: string       // 联系电话
+  industry?: string           // 所属行业
+  scale?: string              // 企业规模
+  address?: string            // 企业地址
+  description?: string        // 申请说明
+}
+
+/**
+ * 校验 confirm 事件载荷并按 action 分派（纯函数，便于单测）
+ * - repair:create 维持原有必填校验（repairType/content 必须为 string）
+ * - apply:create 要求 payload 为对象，七字段若存在必须是 string（缺字段允许，卡片可补）
+ * - 其他 action 直接忽略（返回 null）
+ * @returns 校验通过的载荷；不通过或未知 action 返回 null
+ */
+export const parseConfirmPayload = (
+  action: string,
+  payload: unknown,
+): RepairConfirmPayload | ApplyConfirmPayload | null => {
+  if (action === 'repair:create') {
+    if (
+      payload
+      && typeof payload === 'object'
+      && typeof (payload as { repairType?: unknown }).repairType === 'string'
+      && typeof (payload as { content?: unknown }).content === 'string'
+    ) {
+      return payload as RepairConfirmPayload
+    }
+    return null
+  }
+  if (action === 'apply:create') {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return null
+    }
+    const fields: (keyof ApplyConfirmPayload)[] = [
+      'enterpriseName', 'contactName', 'contactPhone', 'industry', 'scale', 'address', 'description',
+    ]
+    const candidate = payload as Record<string, unknown>
+    for (const field of fields) {
+      // 缺字段允许（卡片可补）；字段存在则必须是 string
+      if (candidate[field] !== undefined && typeof candidate[field] !== 'string') {
+        return null
+      }
+    }
+    return payload as ApplyConfirmPayload
+  }
+  return null
+}
+
+
+/**
  * 流式聊天回调
  */
 export interface ChatStreamCallbacks {
@@ -159,7 +273,7 @@ export interface ChatStreamCallbacks {
   onDelta?: (content: string) => void    // 收到流式文本片段（追加渲染）
   onDone?: (sessionId: string) => void   // 流结束（保存 sessionId 供下一轮带上）
   onError?: (message: string) => void    // 服务端 error 事件（如未配置模型）
-  onConfirm?: (action: string, payload: RepairConfirmPayload) => void  // 待用户确认的动作（如 repair:create），可能在 delta 中间到达
+  onConfirm?: (action: string, payload: RepairConfirmPayload | ApplyConfirmPayload, eventId?: string) => void  // 待用户确认的动作（如 repair:create/apply:create），可能在 delta 中间到达
 }
 
 /** 各端的聊天接口路径与令牌存储键名 */
@@ -221,7 +335,7 @@ export const streamChat = async (
 ): Promise<void> => {
   const { path, tokenKey } = CHAT_ENDPOINTS[scope]
   const baseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
-  const token = localStorage.getItem(tokenKey)
+  const token = tokenKey === 'settlement-token' ? getSettlementToken() : localStorage.getItem(tokenKey)
 
   const response = await fetch(`${baseUrl}${path}`, {
     method: 'POST',
@@ -244,6 +358,7 @@ export const streamChat = async (
     } catch {
       // 忽略无效的 JSON 响应体
     }
+    if (response.status === 401 && scope === 'settlement') handleSettlementUnauthorized(token)
     throw new ApiError(errorMessage, response.status)
   }
 
@@ -263,7 +378,8 @@ export const streamChat = async (
       sessionId?: string
       message?: string
       action?: string
-      payload?: RepairConfirmPayload
+      eventId?: string
+      payload?: unknown
       sources?: KnowledgeSource[]
     }
     try {
@@ -285,14 +401,12 @@ export const streamChat = async (
       callbacks.onDone?.(event.sessionId)
     } else if (event.type === 'error') {
       callbacks.onError?.(event.message || '服务异常，请稍后重试')
-    } else if (
-      event.type === 'confirm'
-      && typeof event.action === 'string'
-      && event.payload
-      && typeof event.payload.repairType === 'string'
-      && typeof event.payload.content === 'string'
-    ) {
-      callbacks.onConfirm?.(event.action, event.payload)
+    } else if (event.type === 'confirm' && typeof event.action === 'string') {
+      // confirm 校验按 action 分派：repair:create 维持必填校验，apply:create 七字段全可选
+      const payload = parseConfirmPayload(event.action, event.payload)
+      if (payload) {
+        callbacks.onConfirm?.(event.action, payload, typeof event.eventId === 'string' ? event.eventId : undefined)
+      }
     }
   }
 

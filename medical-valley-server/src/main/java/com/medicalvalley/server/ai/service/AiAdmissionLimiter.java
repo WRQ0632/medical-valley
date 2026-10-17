@@ -35,6 +35,13 @@ public class AiAdmissionLimiter {
         this.milliseconds = milliseconds;
         this.lastCleanup = milliseconds.getAsLong();
     }
+    /** 校验滑动窗口和账号、会话、全局并发限制并占用配额。
+     * @param scope 助手使用范围
+     * @param ownerId 已认证的所有者 ID
+     * @param memoryId 服务端派生的会话记忆键
+     * @return 请求完成后必须关闭的配额租约
+     * @throws AiTrafficRejectedException 超出请求频率或并发限制时抛出
+     */
     public synchronized Lease acquire(String scope, String ownerId, String memoryId) {
         if (!Set.of("park", "settlement").contains(scope) || ownerId == null || ownerId.isBlank()
                 || memoryId == null || memoryId.isBlank()) throw new IllegalArgumentException("无效的 AI 请求身份");
@@ -82,11 +89,13 @@ public class AiAdmissionLimiter {
     synchronized int activeRequests() { return active; }
     synchronized int trackedAccounts() { return accounts.size(); }
 
+    /** 单次准入请求持有的配额；关闭后释放账号、会话和全局并发计数。 */
     public final class Lease implements AutoCloseable {
         private final Bucket bucket;
         private final String memoryId;
         private final AtomicBoolean closed = new AtomicBoolean();
         private Lease(Bucket bucket, String memoryId) { this.bucket = bucket; this.memoryId = memoryId; }
+        /** 幂等释放本次请求占用的并发配额。 */
         @Override public void close() { if (closed.compareAndSet(false, true)) release(bucket, memoryId); }
     }
 }

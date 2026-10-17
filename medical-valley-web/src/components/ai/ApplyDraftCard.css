@@ -1,0 +1,260 @@
+.apply-card {
+  width: 88%;
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+  transition: opacity 0.2s var(--ease-out);
+}
+
+[data-theme="dark"] .apply-card {
+  background: var(--bg-card);
+}
+
+.apply-card--cancelled {
+  opacity: 0.55;
+}
+
+.apply-card__header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.apply-card__header strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  flex: 1;
+}
+
+.apply-card__icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.apply-card__badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+
+.apply-card__badge--submitted {
+  color: var(--success);
+  background: var(--success-bg);
+}
+
+.apply-card__badge--cancelled {
+  color: var(--text-muted);
+  background: var(--bg-secondary);
+}
+
+.apply-card__badge--submitting {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.apply-card__body {
+  padding: 10px 12px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.apply-card__field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.apply-card__field--top {
+  align-items: flex-start;
+}
+
+.apply-card__field > label {
+  width: 56px;
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 24px;
+  color: var(--text-muted);
+}
+
+.apply-card__field--top > label {
+  line-height: 22px;
+}
+
+.apply-card__field :deep(.el-input),
+.apply-card__field :deep(.el-select) {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 必填三项空值标橙（沿用 repair-card__missing 思路） */
+.apply-card__field--missing :deep(.el-input__wrapper),
+.apply-card__field--missing :deep(.el-textarea__inner),
+.apply-card__field--missing :deep(.el-select__wrapper) {
+  box-shadow: 0 0 0 1px var(--orange) inset;
+}
+
+/* 材料区 */
+.apply-card__recognition { display: flex; flex-direction: column; gap: 5px; color: var(--text-secondary); font-size: 11px; max-width: 50%; }
+.apply-card > .apply-card__materials-tip { padding: 0 12px; }
+.apply-card > .el-checkbox { margin: 8px 12px; height: auto; white-space: normal; }
+.apply-card :deep(.el-checkbox__label) { white-space: normal; }
+.apply-card__materials {
+  margin: 2px 12px 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.apply-card__materials-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.apply-card__materials-tip {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.apply-card__upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.apply-card__file-input {
+  display: none;
+}
+
+.apply-card__materials-error {
+  margin: 0;
+  font-size: 11px;
+  color: var(--danger);
+}
+
+.apply-card__material {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.apply-card__material-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.apply-card__material-name {
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apply-card__material-meta {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.apply-card__material-error {
+  color: var(--danger);
+  flex-shrink: 0;
+}
+
+.apply-card__material-action {
+  border: none;
+  padding: 2px 4px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.apply-card__material-action--remove {
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+}
+
+.apply-card__material-action--remove:hover {
+  color: var(--danger);
+}
+
+.apply-card__error {
+  margin: 8px 0 0;
+  padding: 0 12px 6px;
+  font-size: 11px;
+  color: var(--danger);
+}
+
+.apply-card__actions {
+  display: flex;
+  gap: 8px;
+  padding: 4px 12px 11px;
+}
+
+.apply-card__btn {
+  flex: 1;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+
+.apply-card__btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.apply-card__btn--primary {
+  border: none;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+  color: #fff;
+}
+
+.apply-card__btn--primary:hover:not(:disabled) {
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.3);
+}
+
+.apply-card__btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+
+.apply-card__btn.apply-card__btn--danger { color: var(--danger); }

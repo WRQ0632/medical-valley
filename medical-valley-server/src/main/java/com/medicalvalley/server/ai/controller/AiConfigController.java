@@ -1,6 +1,9 @@
 package com.medicalvalley.server.ai.controller;
 
 import com.medicalvalley.server.ai.modules.ModelConfigItem;
+import com.medicalvalley.server.ai.modules.ModelCatalogItem;
+import com.medicalvalley.server.ai.modules.ModelCatalogRequest;
+import com.medicalvalley.server.ai.service.ModelCatalogService;
 import com.medicalvalley.server.ai.modules.ModelConfigTestRequest;
 import com.medicalvalley.server.ai.modules.ModelConfigTestResult;
 import com.medicalvalley.server.ai.modules.ModelConfigUpsertRequest;
@@ -30,9 +33,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class AiConfigController {
 
     private final ModelConfigService modelConfigService;
+    private final ModelCatalogService modelCatalogService;
 
-    public AiConfigController(ModelConfigService modelConfigService) {
+    public AiConfigController(ModelConfigService modelConfigService, ModelCatalogService modelCatalogService) {
         this.modelConfigService = modelConfigService;
+        this.modelCatalogService = modelCatalogService;
+    }
+
+    /** 读取服务商模型目录，不发送对话请求。 */
+    @PostMapping("/models")
+    @RequirePermission("admin:update")
+    public ApiResponse<List<ModelCatalogItem>> models(@Valid @RequestBody ModelCatalogRequest request) {
+        return ApiResponse.success(modelCatalogService.list(request));
     }
 
     /**

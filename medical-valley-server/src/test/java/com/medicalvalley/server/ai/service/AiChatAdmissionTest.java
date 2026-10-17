@@ -11,7 +11,7 @@ import static org.mockito.Mockito.*;
 
 class AiChatAdmissionTest {
     private AiChatService service(AiProperties config,AiChatModelFactory models,ChatRecordService records,AiAdmissionLimiter limiter,AiTrafficProperties traffic) {
-        return new AiChatService(config,models,mock(KnowledgeService.class),records,new AiChatMemoryStore(records),mock(SettlementService.class),
+        return new AiChatService(config,models,mock(KnowledgeService.class),records,mock(AiConversationService.class),new AiChatMemoryStore(records),mock(SettlementService.class),mock(com.medicalvalley.server.service.ApplyTaskService.class),
             mock(com.medicalvalley.server.service.DashboardService.class),mock(com.medicalvalley.server.service.ContractService.class),
             mock(com.medicalvalley.server.service.RepairService.class),mock(com.medicalvalley.server.service.FeedbackService.class),
             mock(com.medicalvalley.server.service.EnterpriseService.class),new ObjectMapper(),limiter,traffic);
@@ -109,7 +109,7 @@ class AiChatAdmissionTest {
         final java.util.concurrent.CountDownLatch alarm = new java.util.concurrent.CountDownLatch(1);
         final java.util.concurrent.atomic.AtomicReference<dev.langchain4j.model.chat.response.StreamingChatResponseHandler> handler =
             new java.util.concurrent.atomic.AtomicReference<>();
-        final ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(AiChatService.class);
+        final ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(AiSseSender.class);
         final ch.qos.logback.core.AppenderBase<ch.qos.logback.classic.spi.ILoggingEvent> appender =
             new ch.qos.logback.core.AppenderBase<>() {
                 @Override protected void append(ch.qos.logback.classic.spi.ILoggingEvent event) {

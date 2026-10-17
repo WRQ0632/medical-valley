@@ -4,10 +4,10 @@ import jakarta.validation.constraints.NotBlank;
 
 /**
  * 模型配置新增/修改请求。
- * apiKey 只在新增/修改时写入：修改时传空或打码值（含 ****）表示保持原值不变。
+ * apiKey 只在新增/修改时写入：修改时传空或打码值（含 ****）表示保留原密钥。
  * @param name 配置名称
  * @param baseUrl OpenAI 兼容接口地址
- * @param apiKey API Key
+ * @param apiKey API 密钥
  * @param chatModel 对话模型名
  * @param embeddingModel 向量模型名（可空）
  */

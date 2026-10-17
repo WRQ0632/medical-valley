@@ -35,12 +35,14 @@ public class AiChatMemoryStore implements ChatMemoryStore {
         return new ArrayList<>(messages);
     }
 
+    /** 更新进程内会话缓存；数据库持久化由 {@link ChatRecordService} 单独负责。 */
     @Override
     public synchronized void updateMessages(Object memoryId, List<ChatMessage> messages) {
         cache.put(memoryId, new ArrayList<>(messages));
         evict();
     }
 
+    /** 从进程内缓存移除指定会话的上下文。 */
     @Override
     public synchronized void deleteMessages(Object memoryId) {
         cache.remove(memoryId);

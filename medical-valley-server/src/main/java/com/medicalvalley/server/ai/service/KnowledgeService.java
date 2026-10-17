@@ -48,7 +48,9 @@ public class KnowledgeService implements DisposableBean {
     private volatile Snapshot snapshot;
     private volatile IndexStatus indexStatus = new IndexStatus("pending", "等待建立索引", "", 0);
     private record Snapshot(InMemoryEmbeddingStore<TextSegment> store, EmbeddingModel model, String fingerprint) {}
+    /** 当前知识索引的状态及已构建文本块数量。 */
     public record IndexStatus(String state, String message, String updatedAt, int chunkCount) {}
+    /** 可供管理端预览的知识源及其解析章节。 */
     public record SourcePreview(String title, String version, List<KnowledgeDocumentParser.Part> sections) {}
 
     public KnowledgeService(AiChatModelFactory modelFactory, AiKnowledgeMapper noticeMapper,
@@ -56,8 +58,15 @@ public class KnowledgeService implements DisposableBean {
         this.modelFactory = modelFactory; this.noticeMapper = noticeMapper; this.documentMapper = documentMapper;
         this.properties = properties; this.parser = parser;
     }
+    /** 返回当前知识索引状态快照。
+     * @return 当前索引状态和文本块数量
+     */
     public IndexStatus status() { return indexStatus; }
 
+    /** 创建按助手范围检索并在返回前复核来源权限和发布状态的检索器。
+     * @param scope 助手使用范围，仅支持 park 或 settlement
+     * @return 知识检索器；向量模型未配置时返回 {@code null}
+     */
     public ContentRetriever retriever(String scope) {
         if (!List.of("park", "settlement").contains(scope)) throw new IllegalArgumentException("无效的助手类型");
         var models = modelFactory.models();
@@ -73,6 +82,7 @@ public class KnowledgeService implements DisposableBean {
         };
     }
 
+    /** 等当前事务提交后使索引失效，避免后台任务读取未提交的文档状态。 */
     public void invalidateAfterCommit() {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -80,6 +90,7 @@ public class KnowledgeService implements DisposableBean {
             });
         } else invalidate();
     }
+    /** 使当前索引失效，并将重建任务交给后台单线程执行器。 */
     public void invalidate() {
         generation.incrementAndGet(); snapshot = null;
         setStatus("pending", "资料已更新，等待重建", 0); queueRebuild();
@@ -187,6 +198,10 @@ public class KnowledgeService implements DisposableBean {
         return document != null && "published".equals(document.status())
             && document.visibility().equals(metadata.getString("visibility")) && document.version().equals(metadata.getString("version"));
     }
+    /** 将检索内容转换为去重后的来源摘要，供聊天引用展示。
+     * @param contents 检索到的内容
+     * @return 去重后的来源摘要
+     */
     public List<KnowledgeSource> sources(List<Content> contents) {
         return contents.stream().map(content -> {
             var segment = content.textSegment(); var metadata = segment.metadata();
@@ -194,7 +209,12 @@ public class KnowledgeService implements DisposableBean {
                 metadata.getString("version"), metadata.getString("location"), segment.text().substring(0, Math.min(300, segment.text().length())));
         }).distinct().toList();
     }
-    /** 点击引用也实时复核权限与状态。 */
+    /** 点击引用时实时复核来源状态与当前身份的可见范围。
+     * @param kind 来源类型
+     * @param id 来源 ID
+     * @param scope 助手使用范围
+     * @return 来源文本及章节位置
+     */
     public SourcePreview source(String kind, String id, String scope) {
         if (!List.of("park", "settlement").contains(scope)) throw new SecurityException("无效的资料访问身份");
         if ("document".equals(kind)) {
