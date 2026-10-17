@@ -89,25 +89,54 @@ medical-valley/
 
 - JDK 21+
 - Node.js 20.19+（20.x）或 22.12+
+- Docker Compose（用于启动隔离的本地开发数据库）
 - MySQL 9.7 LTS（Compose / CI 计划验证目标，尚未完成回归；部署目标待确认）
 
-### 后端启动
+### 启动本地开发数据库
 
-> 初始化脚本会重建业务表。仅对已确认的隔离 MySQL 实例和新建的空 schema 使用；当前工作区禁止连接 `127.0.0.1:3306/medical_valley`。启动或测试前显式核实并覆盖数据源，不要直接使用默认连接。
+在项目根目录复制本地配置模板，然后编辑 `.env`，填入你自己的本地密码。`.env` 已加入 Git 忽略规则：
 
 ```bash
-cd medical-valley-server
-
-# 从本地安全配置读取并核实隔离目标；密码由脚本交互读取
-DB_HOST="$TARGET_DB_HOST" DB_PORT="$TARGET_DB_PORT" DB_USER="$TARGET_DB_USER" DB_NAME=medical_valley_dev ./sql/init.sh
-
-# 数据源也要显式指向该隔离实例
-DB_URL="jdbc:mysql://${TARGET_DB_HOST}:${TARGET_DB_PORT}/medical_valley_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai" DB_USERNAME="$TARGET_DB_USER" DB_PASSWORD="$TARGET_DB_PASSWORD" ./mvnw spring-boot:run
+if [ ! -f .env ]; then cp .env.example .env; fi
 ```
 
-> 手动备选：只在已确认的全新隔离 schema 中运行 bootstrap；例如将 schema 命名为 `medical_valley_dev`，并通过 `--host`、`--port` 显式连接已核实的目标。全部表结构与数据已合并到这一个脚本；`dict_data.sql` / `optimization_v2.sql` / `settlement_enterprise_user.sql` 已并入并删除。根目录 Docker Compose 会占用宿主机 3306 端口并初始化 `medical_valley`，当前安全约束下不要直接启动。
+设置好 `.env` 后再启动数据库：
 
-后端服务默认运行在 `http://localhost:8080`
+```bash
+docker compose up -d mysql
+```
+
+Compose 只在 `127.0.0.1:13397` 提供 MySQL，初始化独立的 `medical_valley_dev` schema，并使用独立数据卷。它不会占用常见的本机 MySQL `3306` 端口，也不会连接 `medical_valley`。首次启动时 bootstrap 会在空数据卷中建表并写入种子数据。
+
+### 启动后端
+
+在项目根目录打开的终端运行。若使用新终端，先从项目根目录加载 `.env`：
+
+```bash
+set -a
+source .env
+set +a
+
+cd medical-valley-server
+DB_URL="jdbc:mysql://127.0.0.1:13397/medical_valley_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true" \
+DB_USERNAME=root DB_PASSWORD="$MEDICAL_VALLEY_DEV_DB_PASSWORD" ./mvnw spring-boot:run
+```
+
+服务默认运行在 `http://localhost:8080`。
+
+停止数据库但保留本地开发数据：
+
+```bash
+docker compose down
+```
+
+彻底重置本地开发数据库（会删除该 Compose 专用数据卷中的全部数据）：
+
+```bash
+docker compose down -v
+```
+
+该 Compose 配置只供本地开发，不用于部署或数据库回归；MySQL 9.7 仍是计划验证目标，部署数据库版本尚未确认。
 
 ### 前端启动
 

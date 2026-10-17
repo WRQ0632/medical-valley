@@ -11,6 +11,7 @@ Thumbs.db
 logs/
 
 # Local config overrides (don't commit local settings)
+.env
 *.local
 *.local.yml
 

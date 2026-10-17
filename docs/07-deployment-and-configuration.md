@@ -28,16 +28,11 @@ DB_URL="jdbc:mysql://${TARGET_DB_HOST}:${TARGET_DB_PORT}/medical_valley_dev?useU
 
 ### 使用 docker-compose 启动 MySQL（可选）
 
-仓库根目录提供 `docker-compose.yml`，只含一个 MySQL 9.7 服务（首次启动自动执行 `mysql_bootstrap.sql` 完成初始化，带健康检查）。该文件映射宿主机 3306 端口并初始化 `medical_valley`；当前工作区安全约束下不要直接启动，除非先将端口和 schema 改为已核实的隔离目标。项目 CI 与本地 Compose 暂以 MySQL 9.7 LTS 作为计划验证目标，正式部署版本尚未核实，9.7 回归也尚未完成；从旧版本升级时，应先核对官方支持的升级路径，并在隔离副本验证：
+仓库根目录提供 `docker-compose.yml`，仅用于本地开发：绑定 `127.0.0.1:13397`，初始化 `medical_valley_dev` schema，并使用独立数据卷，不占用本机常见的 `3306` 端口或 `medical_valley` schema。首次使用时复制 `.env.example` 为 `.env`，在启动前填入自己的本地密码；密码未设置时 Compose 会拒绝启动。`.env` 已被 Git 忽略。后端必须显式配置 JDBC 地址 `jdbc:mysql://127.0.0.1:13397/medical_valley_dev`、用户名 `root` 和 `.env` 中的同一密码。首次启动仅在空数据卷执行 `mysql_bootstrap.sql`，其中会 DROP 重建业务表。停止服务使用 `docker compose down` 并保留数据；`docker compose down -v` 会删除该 Compose 专用数据卷中的全部本地开发数据。该文件不用于部署或数据库回归。
 
-切换到新主版本前，先备份 `mysql-data` 卷，再按官方支持的升级路径在副本演练并核对应用数据。不要将未经演练的旧数据卷直接交给新版服务启动。
+项目 CI 与本地 Compose 暂以 MySQL 9.7 LTS 作为计划验证目标，正式部署版本尚未核实，9.7 回归也尚未完成。该 Compose 只供本地开发使用。
 
-```bash
-docker compose up -d        # 启动 MySQL（root 密码默认 123456，可用 DB_PASSWORD 环境变量覆盖）
-docker compose down -v      # 停止并删除数据卷（彻底重置）
-```
-
-本地后端启动时必须显式设置已核实的隔离数据库连接，不要按 compose 默认值启动。前端生产构建 `npm run build` 产出 `dist/` 静态文件，由静态服务器托管。若将 `/api` 反向代理到后端，需要在构建时设置 `VITE_API_BASE_URL` 为对应站点根地址（代码自行追加 `/api` 路径），并为 SSE 关闭代理缓冲、配置足够的读取超时。默认构建仍直连 localhost:8080，部署时需替换。
+前端生产构建 `npm run build` 产出 `dist/` 静态文件，由静态服务器托管。若将 `/api` 反向代理到后端，需要在构建时设置 `VITE_API_BASE_URL` 为对应站点根地址（代码自行追加 `/api` 路径），并为 SSE 关闭代理缓冲、配置足够的读取超时。默认构建仍直连 localhost:8080，部署时需替换。
 
 ### 存量数据库升级
 
