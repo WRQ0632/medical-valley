@@ -8,10 +8,9 @@ import { fileURLToPath } from 'node:url'
 // 防止双端字典漂移（前端按 type 拉取选项、按 code 取标签，缺失时静默回退为原始 code）。
 
 const webRoot = fileURLToPath(new URL('..', import.meta.url))
-const repoRoot = fileURLToPath(new URL('../..', import.meta.url))
 
 const sql = await readFile(new URL('../../medical-valley-server/sql/mysql_bootstrap.sql', import.meta.url), 'utf8')
-const dictRows = new Map() // type -> Set(code)
+const dictRows = new Map() // 字典类型到字典值集合的映射
 for (const statement of sql.split(';')) {
   if (!statement.includes('INSERT INTO mv_dict')) continue
   for (const [, type, code] of statement.matchAll(/\(\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*'[^']*'\s*,\s*\d+\s*\)/g)) {

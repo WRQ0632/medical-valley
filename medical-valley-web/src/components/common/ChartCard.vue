@@ -36,7 +36,10 @@ defineProps<{
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--border);
   overflow: hidden;
-  transition: all 0.35s var(--ease-out);
+  transition:
+    transform var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out);
   box-sizing: border-box;
   position: relative;
 }

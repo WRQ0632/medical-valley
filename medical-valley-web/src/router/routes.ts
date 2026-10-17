@@ -72,36 +72,43 @@ export const routes: RouteRecordRaw[] = [
       {
         path: 'portal',
         name: 'settlement-portal',
+        meta: { title: '企业首页' },
         component: () => import('../views/settlement/portal/index.vue'),
       },
       {
         path: 'apply',
         name: 'settlement-apply',
+        meta: { title: '入驻申请' },
         component: () => import('../views/settlement/apply/index.vue'),
       },
       {
         path: 'contract',
         name: 'settlement-contract',
+        meta: { title: '我的合同' },
         component: () => import('../views/settlement/contract/index.vue'),
       },
       {
         path: 'repair',
         name: 'settlement-repair',
+        meta: { title: '设施报修' },
         component: () => import('../views/settlement/repair/index.vue'),
       },
       {
         path: 'feedback',
         name: 'settlement-feedback',
+        meta: { title: '意见反馈' },
         component: () => import('../views/settlement/feedback/index.vue'),
       },
       {
         path: 'profile',
         name: 'settlement-profile',
+        meta: { title: '企业资料' },
         component: () => import('../views/settlement/profile/index.vue'),
       },
       {
         path: 'notice',
         name: 'settlement-notice',
+        meta: { title: '园区公告' },
         component: () => import('../views/settlement/notice/index.vue'),
       },
     ],
@@ -116,26 +123,26 @@ export const routes: RouteRecordRaw[] = [
       {
         path: 'dashboard',
         name: 'park-dashboard',
-        meta: { title: '仪表盘', roles: ['super', 'park', 'property'] },
+        meta: { title: '园区概况', roles: ['super', 'park', 'property'] },
         component: () => import('../views/park/dashboard/index.vue'),
       },
       {
         path: 'search',
         name: 'park-search',
-        meta: { title: '全局搜索', roles: ['super', 'park', 'property'] },
+        meta: { title: '园区搜索', roles: ['super', 'park', 'property'] },
         component: () => import('../views/park/search/index.vue'),
       },
       // 园区管理 - 运营可见
       {
         path: 'enterprise',
         name: 'park-enterprise',
-        meta: { title: '企业管理', roles: ['super', 'park'] },
+        meta: { title: '园区企业', roles: ['super', 'park'] },
         component: () => import('../views/park/enterprise/index.vue'),
       },
       {
         path: 'space',
         name: 'park-space',
-        meta: { title: '场地管理', roles: ['super', 'park'] },
+        meta: { title: '园区场地', roles: ['super', 'park'] },
         component: () => import('../views/park/space/index.vue'),
       },
       {
@@ -147,7 +154,7 @@ export const routes: RouteRecordRaw[] = [
       {
         path: 'contract',
         name: 'park-contract',
-        meta: { title: '合同管理', roles: ['super', 'park'] },
+        meta: { title: '企业合同', roles: ['super', 'park'] },
         component: () => import('../views/park/contract/index.vue'),
       },
       // 运营服务 - 全部可见，但权限不同
@@ -160,44 +167,44 @@ export const routes: RouteRecordRaw[] = [
       {
         path: 'repair',
         name: 'park-repair',
-        meta: { title: '报修管理', roles: ['super', 'park', 'property'] },
+        meta: { title: '报修处理', roles: ['super', 'park', 'property'] },
         component: () => import('../views/park/repair/index.vue'),
       },
       {
         path: 'notice',
         name: 'park-notice',
-        meta: { title: '公告通知', roles: ['super', 'park', 'property'] },
+        meta: { title: '园区公告', roles: ['super', 'park', 'property'] },
         component: () => import('../views/park/notice/index.vue'),
       },
       {
         path: 'feedback',
         name: 'park-feedback',
-        meta: { title: '建议与意见', roles: ['super', 'park', 'property'] },
+        meta: { title: '意见反馈', roles: ['super', 'park', 'property'] },
         component: () => import('../views/park/feedback/index.vue'),
       },
       // 系统管理 - 只有超级管理员可见
       {
         path: 'admin',
         name: 'park-admin',
-        meta: { title: '管理员管理', roles: ['super'] },
+        meta: { title: '管理账号', roles: ['super'] },
         component: () => import('../views/park/admin/index.vue'),
       },
       {
         path: 'ai-setting',
         name: 'park-ai-setting',
-        meta: { title: 'AI 设置', roles: ['super'] },
+        meta: { title: '助手设置', roles: ['super'] },
         component: () => import('../views/park/ai-setting/index.vue'),
       },
       {
         path: 'enterprise-accounts',
         name: 'park-enterprise-accounts',
-        meta: { title: '企业账号核验', roles: ['super', 'park', 'property'] },
+        meta: { title: '企业账号', roles: ['super', 'park', 'property'] },
         component: () => import('../views/park/enterprise-accounts/index.vue'),
       },
       {
         path: 'knowledge',
         name: 'park-knowledge',
-        meta: { title: '知识库管理', roles: ['super'] },
+        meta: { title: '助手资料', roles: ['super'] },
         component: () => import('../views/park/knowledge/index.vue'),
       },
     ],

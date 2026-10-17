@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import {
+  ElMessage,
+  ElIcon,
+} from 'element-plus'
+
 import { ref, computed, inject, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
 import VChart from 'vue-echarts'
 import {
   OfficeBuilding,
@@ -15,19 +19,29 @@ import {
 
 import { StatCard, ChartCard } from '@/components/common'
 import { useEcharts } from '@/composables/useEcharts'
+import { registerDashboardCharts } from '@/composables/echarts/registerDashboardCharts'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { getChartTheme } from '@/utils/chartTheme'
 import { useRouter } from 'vue-router'
+import { usePermission } from '@/composables/usePermission'
 import { exportCsv } from '@/utils/exportCsv'
+import { confirmCsvExport } from '@/utils/exportConfirmation'
 import { getDashboardOverview, getDashboardChartData } from '@/services/dashboard'
 
-// ECharts 注册（只在首次调用时注册）
+// 初始化 ECharts 公共组件和本页使用的图表类型
 const { isDark } = useEcharts()
+registerDashboardCharts()
+const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+const chartMotion = computed(() => prefersReducedMotion.value
+  ? { animation: false, animationDuration: 0, animationDurationUpdate: 0 }
+  : { animation: true, animationDuration: 220, animationDurationUpdate: 140 })
 // 图表主题色（canvas 无法解析 CSS 变量，需按主题取实色）
 const chartTheme = computed(() => getChartTheme(isDark.value))
 const router = useRouter()
+const { hasPermission } = usePermission()
 
 // 注入用户信息
-const currentUser = inject<{ name: string }>('currentUser', { name: '超级管理员' })
+const currentUser = inject<{ name: string }>('currentUser', { name: '总管理员' })
 
 type GradientType = 'blue' | 'cyan' | 'purple' | 'orange'
 type ReminderType = 'warning' | 'info' | 'danger'
@@ -45,6 +59,7 @@ interface QuickAction {
   title: string
   icon: typeof OfficeBuilding
   color: string
+  permission: string
 }
 
 interface ReminderItem {
@@ -56,9 +71,9 @@ interface ReminderItem {
 
 const stats = ref<StatItem[]>([
   { title: '入驻企业', value: 0, suffix: '家', trend: 0, trendLabel: '家', gradient: 'blue' },
-  { title: '场地使用率', value: 0, suffix: '%', trend: 0, trendLabel: '%', gradient: 'cyan' },
-  { title: '停车位使用', value: 0, suffix: '%', trend: 0, trendLabel: '%', gradient: 'purple' },
-  { title: '待处理报修', value: 0, suffix: '项', trend: 0, trendLabel: '项', gradient: 'orange' },
+  { title: '场地使用', value: 0, suffix: '%', trend: 0, trendLabel: '%', gradient: 'cyan' },
+  { title: '车位占用', value: 0, suffix: '%', trend: 0, trendLabel: '%', gradient: 'purple' },
+  { title: '待办报修', value: 0, suffix: '项', trend: 0, trendLabel: '项', gradient: 'orange' },
 ])
 const statsLoading = ref(false)
 
@@ -68,13 +83,14 @@ const enterpriseGrowthData = ref<number[]>([0, 0, 0, 0, 0, 0])
 const repairTypeDistribution = ref<number[]>([0, 0, 0, 0, 0])
 const parkingUsageRate = ref(0)
 
-const quickActions: QuickAction[] = [
-  { title: '新增企业', icon: OfficeBuilding, color: 'var(--accent)' },
-  { title: '场地分配', icon: House, color: 'var(--cyan)' },
-  { title: '报修处理', icon: TrendCharts, color: 'var(--orange)' },
+const quickActionItems: QuickAction[] = [
+  { title: '添加企业', icon: OfficeBuilding, color: 'var(--accent)', permission: 'enterprise:create' },
+  { title: '查看场地', icon: House, color: 'var(--cyan)', permission: 'space:allocate' },
+  { title: '处理报修', icon: TrendCharts, color: 'var(--orange)', permission: 'repair:process' },
 ]
+const quickActions = computed(() => quickActionItems.filter(action => hasPermission(action.permission)))
 
-// 运营提醒：初始为空，加载完成后由接口数据填充（接口失败时保持空态，不展示编造数字）
+// 运营提醒初始为空，由接口结果填充；请求失败时保持空态。
 const reminders = ref<ReminderItem[]>([])
 
 // 月份由服务端提供，避免本地日期与聚合范围不一致。
@@ -104,6 +120,7 @@ const tooltipStyle = computed(() => ({
 }))
 
 const contractTrendOption = computed(() => ({
+  ...chartMotion.value,
   backgroundColor: 'transparent',
   tooltip: { trigger: 'axis', ...tooltipStyle.value },
   grid: baseGrid,
@@ -138,6 +155,7 @@ const contractTrendOption = computed(() => ({
 }))
 
 const enterpriseBarOption = computed(() => ({
+  ...chartMotion.value,
   backgroundColor: 'transparent',
   tooltip: { trigger: 'axis', ...tooltipStyle.value },
   grid: baseGrid,
@@ -159,6 +177,7 @@ const enterpriseBarOption = computed(() => ({
 }))
 
 const repairPieOption = computed(() => ({
+  ...chartMotion.value,
   backgroundColor: 'transparent',
   tooltip: { trigger: 'item', ...tooltipStyle.value, formatter: '{b}: {c} ({d}%)' },
   legend: { orient: 'vertical', right: '2%', top: 'center', itemWidth: 10, itemHeight: 10, itemGap: 8, textStyle: { color: chartTheme.value.textSecondary, fontSize: 12 } },
@@ -169,15 +188,16 @@ const repairPieOption = computed(() => ({
     emphasis: { scale: true, scaleSize: 8, label: { show: false } },
     data: [
       { value: repairTypeDistribution.value[0] || 0, name: '水电维修', itemStyle: { color: BRAND_COLORS.blue } },
-      { value: repairTypeDistribution.value[1] || 0, name: '空调维护', itemStyle: { color: BRAND_COLORS.cyan } },
-      { value: repairTypeDistribution.value[2] || 0, name: '消防设施', itemStyle: { color: BRAND_COLORS.purple } },
-      { value: repairTypeDistribution.value[3] || 0, name: '门禁系统', itemStyle: { color: BRAND_COLORS.orange } },
+      { value: repairTypeDistribution.value[1] || 0, name: '空调维修', itemStyle: { color: BRAND_COLORS.cyan } },
+      { value: repairTypeDistribution.value[2] || 0, name: '消防维修', itemStyle: { color: BRAND_COLORS.purple } },
+      { value: repairTypeDistribution.value[3] || 0, name: '门禁维修', itemStyle: { color: BRAND_COLORS.orange } },
       { value: repairTypeDistribution.value[4] || 0, name: '其他', itemStyle: { color: '#94a3b8' } },
     ],
   }],
 }))
 
 const parkingGaugeOption = computed(() => ({
+  ...chartMotion.value,
   backgroundColor: 'transparent',
   series: [{
     type: 'gauge', startAngle: 200, endAngle: -20, min: 0, max: 100, splitNumber: 5, radius: '80%', center: ['50%', '55%'],
@@ -187,24 +207,24 @@ const parkingGaugeOption = computed(() => ({
     splitLine: { show: false },
     axisLabel: { show: false },
     title: { offsetCenter: [0, '70%'], fontSize: 12, color: chartTheme.value.textSecondary, fontWeight: 400 },
-    detail: { valueAnimation: true, offsetCenter: [0, '30%'], fontSize: 28, fontWeight: 700, formatter: '{value}%', color: chartTheme.value.text },
+    detail: { valueAnimation: !prefersReducedMotion.value, offsetCenter: [0, '30%'], fontSize: 28, fontWeight: 700, formatter: '{value}%', color: chartTheme.value.text },
     data: [{ value: parkingUsageRate.value, name: '使用率' }],
   }],
 }))
 
 // 事件处理
 const handleAction = (title: string, action: string) => {
-  // 新增企业直达企业管理页并自动打开新建对话框（目标页处理 create=1 参数）
-  if (title === '新增企业') {
+  // 添加企业直达园区企业页并自动打开新建对话框（目标页处理 create=1 参数）
+  if (title === '添加企业') {
     void router.push({ path: '/park/enterprise', query: { create: '1' } })
     return
   }
   const routeMap: Record<string, string> = {
-    '场地分配': '/park/space',
-    '报修处理': '/park/repair',
-    '即将到期合同': '/park/contract',
-    '待审核入驻申请': '/park/apply',
-    '待处理反馈': '/park/feedback',
+    '查看场地': '/park/space',
+    '处理报修': '/park/repair',
+    '到期合同': '/park/contract',
+    '待审申请': '/park/apply',
+    '待办反馈': '/park/feedback',
   }
   const path = routeMap[title]
   if (path) {
@@ -224,14 +244,14 @@ const loadOverview = async () => {
     ])
     stats.value = [
       { title: '入驻企业', value: overview.enterpriseCount, suffix: '家', trend: 0, trendLabel: '家', gradient: 'blue' },
-      { title: '场地使用率', value: overview.spaceUsageRate, suffix: '%', trend: 0, trendLabel: '%', gradient: 'cyan' },
-      { title: '停车位使用', value: overview.parkingUsageRate, suffix: '%', trend: 0, trendLabel: '%', gradient: 'purple' },
-      { title: '待处理报修', value: overview.pendingRepairCount, suffix: '项', trend: 0, trendLabel: '项', gradient: 'orange' },
+      { title: '场地使用', value: overview.spaceUsageRate, suffix: '%', trend: 0, trendLabel: '%', gradient: 'cyan' },
+      { title: '车位占用', value: overview.parkingUsageRate, suffix: '%', trend: 0, trendLabel: '%', gradient: 'purple' },
+      { title: '待办报修', value: overview.pendingRepairCount, suffix: '项', trend: 0, trendLabel: '项', gradient: 'orange' },
     ]
     reminders.value = [
-      { type: 'warning', title: '即将到期合同', count: overview.expiringContractCount, desc: '近期需关注续签' },
-      { type: 'info', title: '待审核入驻申请', count: overview.pendingApplyCount, desc: '新企业申请' },
-      { type: 'danger', title: '待处理反馈', count: overview.unreadFeedbackCount, desc: '待回复意见建议' },
+      { type: 'warning', title: '到期合同', count: overview.expiringContractCount, desc: '近期需关注续签' },
+      { type: 'info', title: '待审申请', count: overview.pendingApplyCount, desc: '新企业申请' },
+      { type: 'danger', title: '待办反馈', count: overview.unreadFeedbackCount, desc: '待回复意见建议' },
     ]
     // 图表数据
     monthAxisLabels.value = chartData.months
@@ -241,7 +261,7 @@ const loadOverview = async () => {
     parkingUsageRate.value = chartData.parkingUsageRate
   } catch (error) {
     ElMessage({
-      message: error instanceof Error ? error.message : '仪表盘数据加载失败',
+      message: error instanceof Error ? error.message : '园区概况数据加载失败',
       type: 'error',
       plain: true,
     })
@@ -255,13 +275,27 @@ onMounted(() => {
 })
 
 /** 导出当前运营概览指标为 CSV */
-const handleExportReport = () => {
+const exportingReport = ref(false)
+const handleExportReport = async () => {
+  if (exportingReport.value) return
+  exportingReport.value = true
   const rows = [
     ...stats.value.map((item) => [item.title, `${item.value}${item.suffix}`] as (string | number)[]),
     ...reminders.value.map((item) => [item.title, `${item.count} 项（${item.desc}）`] as (string | number)[]),
   ]
-  exportCsv(`运营概览_${new Date().toISOString().slice(0, 10)}.csv`, ['指标', '数值'], rows)
-  ElMessage({ message: '已导出运营概览', type: 'success', plain: true })
+  try {
+    const confirmed = await confirmCsvExport({
+      resource: '运营概览指标',
+      scope: '当前已加载的园区指标和提醒数量',
+      sensitiveFields: '仅汇总数据，不包含联系人或个人联系方式',
+      recordCount: rows.length,
+    })
+    if (!confirmed) return
+    exportCsv(`运营概览_${new Date().toISOString().slice(0, 10)}.csv`, ['指标', '数值'], rows)
+    ElMessage({ message: '已导出运营概览', type: 'success', plain: true })
+  } finally {
+    exportingReport.value = false
+  }
 }
 </script>
 
@@ -270,17 +304,17 @@ const handleExportReport = () => {
     <!-- 页面头部 -->
     <header class="dashboard-header">
       <div class="dashboard-header__left">
-        <h1>系统仪表盘</h1>
-        <p>欢迎回来，{{ currentUser.name }}。这里汇总了当前园区运营的核心指标与关键提醒。</p>
+        <h1>园区概况</h1>
+        <p>欢迎回来，{{ currentUser.name }}。查看园区数据和待办事项。</p>
       </div>
       <div class="dashboard-header__actions">
-        <button class="btn btn--secondary" @click="handleExportReport">
+        <button class="btn park-button--secondary" :disabled="exportingReport" @click="handleExportReport">
           <el-icon :size="14"><DataAnalysis /></el-icon>
-          导出报表
+          导出概况
         </button>
-        <button class="btn btn--primary" @click="handleAction('新增企业', '打开')">
+        <button v-if="hasPermission('enterprise:create')" class="btn park-button--primary" @click="handleAction('添加企业', '打开')">
           <el-icon :size="14"><OfficeBuilding /></el-icon>
-          新增企业
+          添加企业
         </button>
       </div>
     </header>
@@ -302,21 +336,21 @@ const handleExportReport = () => {
 
     <!-- 图表区域 -->
     <section class="charts-row">
-      <ChartCard title="合同签订趋势" subtitle="近6个月签订合同数量" class="chart-flex-1">
+      <ChartCard title="签约趋势" subtitle="近6个月签订合同数量" class="chart-flex-1">
         <v-chart :option="contractTrendOption" autoresize style="height: 100%" />
       </ChartCard>
-      <ChartCard title="企业入驻统计" subtitle="近6个月新增企业数量" class="chart-flex-1">
+      <ChartCard title="入驻统计" subtitle="近6个月添加企业数量" class="chart-flex-1">
         <v-chart :option="enterpriseBarOption" autoresize style="height: 100%" />
       </ChartCard>
     </section>
 
     <!-- 下方区域 -->
     <section class="bottom-row">
-      <ChartCard title="报修类型分布" subtitle="本月报修占比" class="chart-col">
+      <ChartCard title="类型分布" subtitle="本月报修占比" class="chart-col">
         <v-chart :option="repairPieOption" autoresize style="height: 100%" />
       </ChartCard>
 
-      <ChartCard title="车位使用情况" subtitle="实时使用率" class="chart-col">
+      <ChartCard title="车位使用" subtitle="当前车位占用比例" class="chart-col">
         <v-chart :option="parkingGaugeOption" autoresize style="height: 100%" />
       </ChartCard>
 
@@ -394,7 +428,7 @@ const handleExportReport = () => {
   background: var(--bg-card);
   border: 1px solid var(--border);
   flex-shrink: 0;
-  transition: all 0.25s var(--ease-out);
+  transition: border-color var(--motion-normal) var(--ease-out);
   box-sizing: border-box;
 }
 
@@ -432,30 +466,12 @@ const handleExportReport = () => {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
-}
-
-.btn--secondary {
-  border: 1px solid var(--border);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-}
-
-.btn--secondary:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.btn--primary {
-  border: none;
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
-  color: #fff;
-  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.3);
-}
-
-.btn--primary:hover {
-  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
 }
 
 /* 统计卡片行 */
@@ -500,7 +516,9 @@ const handleExportReport = () => {
   background: var(--bg-card);
   border: 1px solid var(--border);
   overflow: hidden;
-  transition: all 0.25s var(--ease-out);
+  transition:
+    border-color var(--motion-normal) var(--ease-out),
+    box-shadow var(--motion-normal) var(--ease-out);
 }
 
 .panel:hover {
@@ -563,7 +581,10 @@ const handleExportReport = () => {
   border-radius: 8px;
   background: var(--bg-secondary);
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
   border: 1px solid transparent;
 }
 
@@ -627,7 +648,7 @@ const handleExportReport = () => {
 
 .reminder-item__arrow {
   color: var(--text-muted);
-  transition: all 0.2s var(--ease-out);
+  transition: color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 .reminder-item:hover .reminder-item__arrow {
@@ -654,7 +675,7 @@ const handleExportReport = () => {
   border-radius: 10px;
   background: var(--bg-secondary);
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 .quick-item:hover {
@@ -675,7 +696,7 @@ const handleExportReport = () => {
   justify-content: center;
   color: #fff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
-  transition: all 0.2s var(--ease-spring);
+  transition: transform var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
 }
 
 .quick-item strong {

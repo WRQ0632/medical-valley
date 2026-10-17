@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import {
+  ElIcon,
+} from 'element-plus'
+
 import { onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { OfficeBuilding, Document, ChatDotSquare, Bell, Search } from '@element-plus/icons-vue'
@@ -141,7 +145,7 @@ watch(() => route.query.q, (value) => {
 <template>
   <div class="search-page">
     <header class="search-page__header">
-      <h1>全局搜索</h1>
+      <h1>园区搜索</h1>
       <div class="search-page__box">
         <el-icon :size="16"><Search /></el-icon>
         <input
@@ -177,8 +181,8 @@ watch(() => route.query.q, (value) => {
         </header>
 
         <div v-if="group.loading" class="result-group__state">搜索中...</div>
-        <div v-else-if="group.denied" class="result-group__state">该模块数据暂不可用（无权限或接口异常）</div>
-        <div v-else-if="group.rows.length === 0" class="result-group__state">无匹配结果</div>
+        <div v-else-if="group.denied" class="result-group__state">暂时无法查看这类数据</div>
+        <div v-else-if="group.rows.length === 0" class="result-group__state">没有找到相关记录</div>
         <template v-else>
           <button
             v-for="row in group.rows"
@@ -196,7 +200,7 @@ watch(() => route.query.q, (value) => {
 
     <div v-else class="search-page__empty">
       <el-icon :size="40"><Search /></el-icon>
-      <p>输入关键词，跨企业、合同、公告、报修搜索</p>
+      <p>搜索企业、合同、公告和报修</p>
     </div>
   </div>
 </template>

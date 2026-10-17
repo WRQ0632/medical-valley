@@ -17,6 +17,21 @@ export interface DictItem {
 /** 字典Map结构，键为字典类型，值为该类型下的字典项数组 */
 export type DictMap = Record<string, DictItem[]>
 
+/** 界面用词按 type/code 统一；只改显示，不改服务端字典或业务代码。 */
+const displayLabels: Record<string, Record<string, string>> = {
+  repair_type: { water: '水电维修' },
+  feedback_type: { facility: '设施建议', feature: '功能建议' },
+  space_status: { reserved: '已预留' },
+  parking_status: { occupied: '已占用', reserved: '已预留' },
+  contract_status: { expired: '已到期' },
+  repair_status: { timeout: '已超时' },
+}
+
+const displayItem = (item: DictItem): DictItem => ({
+  ...item,
+  label: displayLabels[item.type]?.[item.code] ?? item.label,
+})
+
 /** 字典缓存，初始化后会被重用 */
 let dictCache: DictMap | null = null
 
@@ -54,7 +69,8 @@ export const loadAllDicts = async (): Promise<DictMap> => {
 export const getDictLabel = (type: string, code: string): string => {
   if (!dictCache) return code
   const items = dictCache[type] ?? []
-  return items.find(item => item.code === code)?.label ?? code
+  const item = items.find(item => item.code === code)
+  return item ? displayItem(item).label : code
 }
 
 /**
@@ -64,5 +80,5 @@ export const getDictLabel = (type: string, code: string): string => {
  */
 export const getDictOptions = (type: string): DictItem[] => {
   if (!dictCache) return []
-  return dictCache[type] ?? []
+  return (dictCache[type] ?? []).map(displayItem)
 }

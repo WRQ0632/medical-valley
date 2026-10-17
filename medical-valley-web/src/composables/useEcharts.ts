@@ -4,32 +4,27 @@
  */
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
-import { LineChart, BarChart, PieChart, GaugeChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components'
 import { onBeforeUnmount, ref } from 'vue'
 
-/** 是否已注册 ECharts 组件（防止重复注册） */
-let isRegistered = false
+/** 是否已注册 ECharts 公共组件（防止重复注册） */
+let areBaseComponentsRegistered = false
 
 /**
  * ECharts 组合式函数
- * 初始化 ECharts 组件并监听主题变化
+ * 初始化 ECharts 公共组件并监听主题变化；图表类型由各页面按需注册
  * @returns isDark - 是否为深色主题的响应式引用
  */
 export function useEcharts() {
-  // 注册 ECharts 必要的组件（只执行一次）
-  if (!isRegistered) {
+  // 注册所有图表共用的渲染器、坐标系和提示组件（只执行一次）
+  if (!areBaseComponentsRegistered) {
     use([
       CanvasRenderer,    // Canvas 渲染器
-      LineChart,         // 折线图
-      BarChart,          // 柱状图
-      PieChart,          // 饼图
-      GaugeChart,        // 仪表盘图
       GridComponent,     // 网格组件
       TooltipComponent,  // 提示框组件
-      LegendComponent,    // 图例组件
+      LegendComponent,   // 图例组件
     ])
-    isRegistered = true
+    areBaseComponentsRegistered = true
   }
 
   // 监听深色/浅色主题切换

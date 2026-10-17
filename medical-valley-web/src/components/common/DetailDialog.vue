@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import {
+  ElButton,
+  ElDialog,
+} from 'element-plus'
+
 /** 通用详情对话框：label/value 列表展示记录详情，长内容自动换行 */
 defineProps<{
   title: string
@@ -9,7 +14,7 @@ const visible = defineModel<boolean>({ required: true })
 </script>
 
 <template>
-  <el-dialog v-model="visible" :title="title" width="min(560px, 92vw)">
+  <el-dialog v-model="visible" :title="title" width="min(560px, 92vw)" align-center append-to-body>
     <dl class="detail-list">
       <div v-for="field in fields" :key="field.label" class="detail-list__row">
         <dt>{{ field.label }}</dt>
