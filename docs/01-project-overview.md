@@ -43,7 +43,7 @@
 
 - Java 21 + Spring Boot 3.4.5（`spring-boot-starter-web` / `aop` / `validation`）
 - MyBatis Spring Boot Starter 3.0.4（纯注解 SQL，无 XML Mapper）
-- MySQL 8.0（`mysql-connector-j`）
+- MySQL 9.7 LTS（Compose / CI 计划验证目标，尚未完成回归；部署目标待确认，`mysql-connector-j`）
 - spring-boot-devtools（runtime / optional，开发期热重载）
 - 认证：UUID 随机 Token + MySQL 持久化会话（`mv_session` 表，**未使用 JWT**，详见 [05-安全与权限](./05-security-and-permissions.md)）
 - 密码加密：PBKDF2WithHmacSHA256

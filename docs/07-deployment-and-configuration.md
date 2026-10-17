@@ -4,7 +4,7 @@
 
 - JDK 21+
 - Node.js `^20.19.0 || >=22.12.0`
-- MySQL 8.0+
+- MySQL 9.7 LTS（Compose / CI 计划验证目标，尚未完成回归；部署目标待确认）
 
 ## 后端启动（medical-valley-server）
 
@@ -28,7 +28,9 @@ DB_URL="jdbc:mysql://${TARGET_DB_HOST}:${TARGET_DB_PORT}/medical_valley_dev?useU
 
 ### 使用 docker-compose 启动 MySQL（可选）
 
-仓库根目录提供 `docker-compose.yml`，只含一个 MySQL 8.0 服务（首次启动自动执行 `mysql_bootstrap.sql` 完成初始化，带健康检查）。该文件映射宿主机 3306 端口并初始化 `medical_valley`；当前工作区安全约束下不要直接启动，除非先将端口和 schema 改为已核实的隔离目标：
+仓库根目录提供 `docker-compose.yml`，只含一个 MySQL 9.7 服务（首次启动自动执行 `mysql_bootstrap.sql` 完成初始化，带健康检查）。该文件映射宿主机 3306 端口并初始化 `medical_valley`；当前工作区安全约束下不要直接启动，除非先将端口和 schema 改为已核实的隔离目标。项目 CI 与本地 Compose 暂以 MySQL 9.7 LTS 作为计划验证目标，正式部署版本尚未核实，9.7 回归也尚未完成；从旧版本升级时，应先核对官方支持的升级路径，并在隔离副本验证：
+
+切换到新主版本前，先备份 `mysql-data` 卷，再按官方支持的升级路径在副本演练并核对应用数据。不要将未经演练的旧数据卷直接交给新版服务启动。
 
 ```bash
 docker compose up -d        # 启动 MySQL（root 密码默认 123456，可用 DB_PASSWORD 环境变量覆盖）
@@ -41,7 +43,7 @@ docker compose down -v      # 停止并删除数据卷（彻底重置）
 
 仓库没有自动维护的迁移版本表，存量库的迁移状态必须依据目标库现有表/列逐项核对，不能从脚本文件或历史验收记录推断。先确认目标环境与 schema，取得可恢复备份，在隔离副本演练，再按缺项和依赖执行；不要对存量库执行 `mysql_bootstrap.sql`。
 
-迁移脚本清单、依赖、固定 schema 与本次状态核对记录见 [SQL 使用说明](../medical-valley-server/sql/README.md)。早期脚本 `migration_repair_enterprise_name.sql`、`migration_id_generator.sql`、`migration_session.sql`、`migration_enterprise_isolation.sql`、`migration_ai.sql` 含固定 `USE medical_valley`；执行前确认脚本实际目标，特别是企业隔离迁移的名称回填不构成身份核验。新装 bootstrap 当前包含 24 张表。聊天限流无需迁移。
+迁移脚本清单、依赖、固定 schema 与本次状态核对记录见 [SQL 使用说明](../medical-valley-server/sql/README.md)。早期脚本 `migration_repair_enterprise_name.sql`、`migration_id_generator.sql`、`migration_session.sql`、`migration_enterprise_isolation.sql`、`migration_ai.sql` 含固定 `USE medical_valley`；执行前确认脚本实际目标。企业归属结构补丁 `migration_enterprise_isolation_schema.sql` 使用当前选中的 schema 且不回填数据；旧脚本 `migration_enterprise_isolation.sql` 按名称回填，保留供历史追溯，不用于当前升级。新装 bootstrap 当前包含 24 张表。聊天限流无需迁移。
 
 2026-10-15 的仓库核对没有连接业务数据库；现有交接记录对申请材料/办理任务迁移是否执行存在冲突，因此当前目标库迁移状态仍未确认。反馈回复等新版字段/表必须先在已核实目标环境完成缺项迁移，再部署读取它们的服务版本。
 
@@ -196,7 +198,7 @@ APP_AI_ENABLED=false ./medical-valley-server/mvnw -f medical-valley-server/pom.x
 
 前端 `npm run build` 含类型检查；只读代码检查使用 `npm run lint`，也可分别运行 `npx --no-install oxlint .` 与 `npx --no-install eslint .`。`npm run lint:fix` 与 `npm run format` 会写文件。
 
-正式交付还需在目标环境完成迁移状态确认、当前 schema 的备份恢复复核、实际数据核验、权限验收与真实模型质量评测；较早临时实例的备份恢复演练仅覆盖 18 张表。2026-10-15 本机 MySQL 9.6 隔离实例初始化崩溃，未运行数据库集成回归或启动后端；当前目标 MySQL 8 与目标浏览器业务链路仍待验收。当前状态见 [双端业务验收](16-business-acceptance.md)。
+正式交付还需在目标环境完成迁移状态确认、当前 schema 的备份恢复复核、实际数据核验、权限验收与真实模型质量评测；较早临时实例的备份恢复演练仅覆盖 18 张表。2026-10-15 本机 MySQL 9.6 隔离实例初始化崩溃，未运行数据库集成回归或启动后端；仓库的计划验证目标 MySQL 9.7 尚未回归，正式部署版本与目标浏览器业务链路仍待核实。当前状态见 [双端业务验收](16-business-acceptance.md)。
 
 ### 后台工作超时排障（2026-10-13）
 

@@ -11,7 +11,7 @@
 
 ## 当前状态（2026-10-17）
 
-主要业务模块已有代码实现，代表性业务流程曾在独立 MySQL 9.6 临时环境中验收。目标库迁移状态、目标 MySQL 8 回归及修复后的业务页面流程仍待核实，真实模型/RAG 质量也尚未验收。2026-10-17 前端复核：`npm test` 77 项通过，lint 与含类型检查的生产构建通过。ECharts 与 zrender 已拆为独立 vendor chunk，构建不再提示单块超过 500 KB；拆分用于隔离缓存，并未降低图表路由首访总传输量。后端 MySQL 8.4 全量回归本机未完成：本地 MySQL 9.6 在临时实例启动时崩溃；GitHub Actions 已配置一次性 MySQL 8.4 检查，但尚无首次运行结果。详细边界见 [双端业务验收](docs/16-business-acceptance.md)、[SQL 迁移清单](medical-valley-server/sql/README.md) 和 [已知问题](docs/08-known-issues.md)。
+主要业务模块已有代码实现，代表性业务流程曾在独立 MySQL 9.6 临时环境中验收。仓库中的 Compose 和 CI 暂以 MySQL 9.7 LTS 作为计划验证目标，但正式部署数据库版本尚未确认，9.7 回归也尚未运行；目标库迁移状态、修复后的业务页面流程仍待核实，真实模型/RAG 质量也尚未验收。2026-10-17 前端复核：`npm test` 77 项通过，lint 与含类型检查的生产构建通过。ECharts 与 zrender 已拆为独立 vendor chunk，构建不再提示单块超过 500 KB；拆分用于隔离缓存，并未降低图表路由首访总传输量。后端数据库回归本机未完成：本地 MySQL 9.6 在临时实例启动时崩溃；GitHub Actions 已配置一次性 MySQL 9.7 检查，但尚无首次运行结果。按当前决策不再将 MySQL 8.4 作为验证目标。详细边界见 [双端业务验收](docs/16-business-acceptance.md)、[SQL 迁移清单](medical-valley-server/sql/README.md) 和 [已知问题](docs/08-known-issues.md)。
 
 ## 技术栈
 
@@ -89,7 +89,7 @@ medical-valley/
 
 - JDK 21+
 - Node.js 20.19+（20.x）或 22.12+
-- MySQL 8.0+
+- MySQL 9.7 LTS（Compose / CI 计划验证目标，尚未完成回归；部署目标待确认）
 
 ### 后端启动
 

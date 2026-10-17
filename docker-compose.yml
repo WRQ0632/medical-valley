@@ -1,6 +1,7 @@
 # medical-valley 本地开发/部署编排
 #
 # 当前仅提供 MySQL 服务：首次启动自动执行 mysql_bootstrap.sql 完成建库建表 + 种子数据。
+# 跨主版本切换前应备份旧数据卷，并在副本上演练官方支持的升级路径；不要直接用新版服务打开旧卷。
 # （只挂载 bootstrap 单文件——sql/ 目录下的 migration_*.sql 面向存量库升级，
 #   不能被 docker-entrypoint-initdb.d 自动执行。）
 #
@@ -19,7 +20,7 @@
 
 services:
   mysql:
-    image: mysql:8.0
+    image: mysql:9.7
     container_name: medical-valley-mysql
     restart: unless-stopped
     environment:

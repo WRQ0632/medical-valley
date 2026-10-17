@@ -18,7 +18,7 @@
 
 ## 适用环境
 
-- MySQL `8.0+`
+- MySQL `9.7 LTS`（Compose / CI 计划验证目标，尚未完成回归；部署目标待确认）
 - 字符集 `utf8mb4`
 
 脚本里使用了 `WITH RECURSIVE` 生成种子数据，所以不建议在 MySQL 5.7 上执行。
