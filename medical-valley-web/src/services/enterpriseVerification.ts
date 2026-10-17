@@ -23,4 +23,7 @@ export const verifyEnterpriseAccount = (row: EnterpriseAccount, enterpriseId: nu
 export const revokeEnterpriseVerification = (row: EnterpriseAccount, evidence: string) => requestData<null>(`${base}/${row.id}/revoke`, {
   method: 'POST', body: JSON.stringify({ expectedRevision: row.revision, evidence }),
 })
+export const resetEnterpriseAccountPassword = (id: number, newPassword: string) => requestData<null>(`${base}/${id}/password`, {
+  method: 'POST', body: JSON.stringify({ newPassword }),
+})
 export const listVerificationAudits = (id: number, page: number) => requestData<Page<VerificationAudit>>(`${base}/${id}/audits?page=${page}&pageSize=20`)

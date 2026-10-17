@@ -20,6 +20,11 @@ export interface NoticeItem {
   views: number                            // 阅读量
 }
 
+/** 顶栏公告条目，已读状态由后端按当前管理端用户持久化。 */
+export interface NoticeInboxItem extends Pick<NoticeItem, 'id' | 'title' | 'type' | 'content' | 'publishTime'> {
+  hasRead: boolean
+}
+
 /** 公告分页响应结构 */
 interface NoticePageResponse {
   total: number                            // 总记录数
@@ -33,6 +38,10 @@ interface NoticePageResponse {
  */
 export const getNoticeList = (query: string | ListQuery = {}) =>
   requestData<NoticePageResponse>(`/api/notices${listQueryString(typeof query === 'string' ? { range: query } : query)}`)
+
+export const getNotificationInbox = () => requestData<NoticeInboxItem[]>('/api/notifications/inbox')
+
+export const markAllNotificationsRead = () => requestData<null>('/api/notifications/read-all', { method: 'POST' })
 
 /**
  * 公告创建/更新请求载荷

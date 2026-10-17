@@ -1,9 +1,22 @@
 <script setup lang="ts">
+import {
+  ElAlert,
+  ElButton,
+  ElDialog,
+  ElMessage,
+  ElForm,
+  ElFormItem,
+  ElIcon,
+  ElInput,
+  ElOption,
+  ElPagination,
+  ElSelect,
+} from 'element-plus'
+
 import { useServerList } from '@/composables/useServerList'
 import { useListSummary } from '@/composables/useListSummary'
 
 import { ref, computed, inject, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
 import {
   Document,
   Plus,
@@ -12,6 +25,7 @@ import {
   Warning,
 } from '@element-plus/icons-vue'
 import { getSettlementApplyList, submitSettlementApply, type SettlementApplyItem, type SettlementApplyPayload } from '@/services/settlement'
+import { APPLY_INDUSTRIES, APPLY_SCALES } from '@/constants/applyOptions'
 import { getDictLabel } from '@/services/dict'
 
 const currentUser = inject<{ name: string; company: string }>('currentUser', { name: '企业用户', company: '企业名称' })
@@ -30,13 +44,9 @@ const applyForm = ref({
   description: '',
 })
 
-const industries = [
-  '生物医药', '医疗器械', '医疗信息化', '健康管理', '医学检验', '医药研发', '医疗设备', '其他'
-]
+const industries = APPLY_INDUSTRIES
 
-const scales = [
-  '50人以下', '50-200人', '200-500人', '500人以上'
-]
+const scales = APPLY_SCALES
 
 // 颜色/图标为展示属性保留在前端；文案统一走字典，与管理端同源
 const statusMeta: Record<string, { color: string; icon: typeof Clock }> = {
@@ -109,8 +119,7 @@ onMounted(() => {
   <div class="apply">
     <header class="apply-header">
       <div class="apply-header__left">
-        <h1>入驻申请</h1>
-        <p>提交入驻申请，查看申请状态和审核进度</p>
+        <p>提交申请，查看审核结果</p>
       </div>
       <div class="apply-header__actions">
         <button class="btn btn--primary" @click="openApplyDialog">
@@ -184,31 +193,31 @@ onMounted(() => {
       title="提交入驻申请"
       width="560px"
       destroy-on-close
-    >
-      <el-form label-width="100px">
-        <el-form-item label="企业名称" required>
+     align-center append-to-body>
+      <el-form label-position="top" class="dialog-form-grid">
+        <el-form-item label="企业名称" required label-position="top">
           <el-input v-model="applyForm.enterpriseName" placeholder="请输入企业名称" />
         </el-form-item>
-        <el-form-item label="联系人" required>
+        <el-form-item label="联系人" required label-position="top">
           <el-input v-model="applyForm.contact" placeholder="请输入联系人姓名" />
         </el-form-item>
-        <el-form-item label="联系电话" required>
+        <el-form-item label="联系电话" required label-position="top">
           <el-input v-model="applyForm.phone" placeholder="请输入联系电话" />
         </el-form-item>
-        <el-form-item label="所属行业">
+        <el-form-item label="所属行业" label-position="top">
           <el-select v-model="applyForm.industry" style="width: 100%">
             <el-option v-for="ind in industries" :key="ind" :label="ind" :value="ind" />
           </el-select>
         </el-form-item>
-        <el-form-item label="企业规模">
+        <el-form-item label="员工人数" label-position="top">
           <el-select v-model="applyForm.scale" style="width: 100%">
             <el-option v-for="s in scales" :key="s" :label="s" :value="s" />
           </el-select>
         </el-form-item>
-        <el-form-item label="园区地址">
+        <el-form-item label="园区地址" label-position="top">
           <el-input v-model="applyForm.address" placeholder="请输入拟入驻园区地址" />
         </el-form-item>
-        <el-form-item label="申请说明">
+        <el-form-item label="申请说明" label-position="top">
           <el-input v-model="applyForm.description" type="textarea" :rows="3" placeholder="请输入申请说明" />
         </el-form-item>
       </el-form>
@@ -235,22 +244,13 @@ onMounted(() => {
   box-sizing: border-box;
 }
 
+/* slim 工具行：页面标题由顶栏 route.meta.title 提供，此处仅保留副标题与操作区 */
 .apply-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  padding: 4px 2px 12px;
   flex-shrink: 0;
-}
-
-.apply-header__left h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
 }
 
 .apply-header__left p {
@@ -274,7 +274,7 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 .btn--primary {
@@ -419,7 +419,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
 
 .action-btn:hover {

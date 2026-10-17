@@ -34,6 +34,8 @@ interface SpacePageResponse {
  */
 export const getSpaceList = (query: ListQuery = {}) => requestData<SpacePageResponse>(`/api/spaces${listQueryString(query)}`)
 
+export const getSpaceBuildingOptions = () => requestData<string[]>('/api/spaces/buildings')
+
 /**
  * 场地创建/更新请求载荷
  */

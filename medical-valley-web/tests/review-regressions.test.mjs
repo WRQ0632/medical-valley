@@ -33,7 +33,7 @@ test('CSV neutralizes formulas and control prefixes without changing numeric neg
   }
 })
 
-// Execute the page's actual search implementation with controlled API responses.
+// 使用可控的接口响应执行页面实际搜索逻辑。
 const pageSource = await readFile(new URL('../src/views/park/search/index.vue', import.meta.url), 'utf8')
 const searchSource = pageSource.slice(pageSource.indexOf('let searchGeneration'), pageSource.indexOf('\nconst submit'))
 function searchHarness() {

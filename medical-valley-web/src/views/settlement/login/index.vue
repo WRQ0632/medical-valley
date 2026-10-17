@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import {
+  ElMessage,
+  ElIcon,
+} from 'element-plus'
+
 import { ArrowLeft, OfficeBuilding } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
-import { settlementLogin } from '@/services/settlement'
-import { ElMessage } from 'element-plus'
-
+import { useSettlementAuthStore } from '@/stores/settlementAuth'
 const router = useRouter()
+const settlementAuth = useSettlementAuthStore()
 
 const handleLogin = async (e: Event) => {
   e.preventDefault()
@@ -18,11 +22,7 @@ const handleLogin = async (e: Event) => {
   }
 
   try {
-    const res = await settlementLogin(account, password)
-    localStorage.setItem('settlement-token', res.token)
-    localStorage.setItem('settlement-user-name', res.user.account)
-    localStorage.setItem('settlement-user-company', res.user.enterpriseName)
-    localStorage.setItem('settlement-user', JSON.stringify(res.user))
+    await settlementAuth.login(account, password)
     ElMessage({ message: '登录成功', type: 'success' })
     router.push('/settlement/portal')
   } catch (err) {
@@ -43,23 +43,23 @@ const goRegister = () => {
   <div class="settlement-login">
     <router-link to="/" class="back-link">
       <el-icon :size="14"><ArrowLeft /></el-icon>
-      <span>返回选择门户</span>
+      <span>返回首页</span>
     </router-link>
 
     <div class="settlement-login__card">
       <div class="settlement-login__icon">
         <el-icon :size="28"><OfficeBuilding /></el-icon>
       </div>
-      <h1>企业入驻服务平台</h1>
-      <p>登录后可提交入驻申请、查看合同、提交报修服务等</p>
+      <h1>企业登录</h1>
+      <p>申请入驻，查看合同和园区服务</p>
       <form class="settlement-login__form" @submit="handleLogin">
         <input name="account" type="text" placeholder="请输入账号" autocomplete="username" />
         <input name="password" type="password" placeholder="请输入密码" autocomplete="current-password" />
-        <button type="submit" class="btn btn--primary">登 录</button>
+        <button type="submit" class="btn btn--primary">企业登录</button>
       </form>
       <div class="settlement-login__actions">
         <button type="button" class="btn btn--text" @click="goRegister">没有账号？去注册</button>
-        <button type="button" class="btn btn--text" @click="goParkLogin">园区管理入口</button>
+        <button type="button" class="btn btn--text" @click="goParkLogin">管理登录</button>
       </div>
     </div>
   </div>

@@ -4,6 +4,7 @@ import { listQueryString, type ListQuery } from '@/composables/useServerList'
  * 提供入驻企业端用户的登录、申请、合同、报修、公告等操作
  */
 import { requestData } from '@/api/http'
+import { getSettlementToken, handleSettlementUnauthorized } from '@/utils/settlementAuth'
 
 /** 企业端登录响应结构 */
 export interface SettlementLoginResponse {
@@ -66,6 +67,7 @@ export const settlementLogin = (account: string, password: string) =>
   requestData<SettlementLoginResponse>('/api/settlement/auth/login', {
     method: 'POST',
     body: JSON.stringify({ account, password }),
+    skipAuth: true,
   })
 
 /**
@@ -93,6 +95,7 @@ export const settlementRegister = (data: {
   requestData<SettlementLoginResponse>('/api/settlement/auth/register', {
     method: 'POST',
     body: JSON.stringify(data),
+    skipAuth: true,
   })
 
 /**
@@ -105,14 +108,64 @@ export const getSettlementApplyList = (query: ListQuery = {}) =>
   })
 
 /**
+ * 提交入驻申请响应（企业端）
+ * 成功即创建申请记录；防重复兜底：已有待审核申请或已核验企业时后端返回 400
+ */
+export interface SettlementApplySubmitResult {
+  applyId: number                         // 申请ID（材料上传使用）
+  applyNo: string                         // 申请编号（展示用）
+}
+
+/**
  * 提交入驻申请
  * @param payload - 申请信息
- * @returns 申请响应
+ * @returns 申请ID与申请编号
  */
 export const submitSettlementApply = (payload: SettlementApplyPayload) =>
-  requestData<SettlementLoginResponse>('/api/settlement/apply/submit', {
+  requestData<SettlementApplySubmitResult>('/api/settlement/apply/submit', {
     method: 'POST',
     body: JSON.stringify(payload),
+    tokenKey: 'settlement-token',
+  })
+
+// ==================== 申请材料 ====================
+
+/**
+ * 入驻申请材料记录（企业端/管理端同结构）
+ */
+export interface ApplyMaterialItem {
+  id: number                              // 材料ID
+  applyId: number                         // 申请ID
+  fileName: string                        // 原始文件名
+  mimeType: string                        // 文件类型
+  sizeBytes: number                       // 文件大小（字节）
+  createdAt: string                       // 上传时间
+}
+
+/**
+ * 上传入驻申请材料（multipart，字段名 file）
+ * 约束与后端同口径：单文件 ≤5MB、仅 PDF/JPG/PNG、每申请 ≤5 份
+ * @param applyId - 申请ID
+ * @param file - 待上传文件
+ * @returns 材料记录
+ */
+export const uploadApplyMaterial = (applyId: number, file: File) => {
+  const body = new FormData()
+  body.append('file', file)
+  return requestData<ApplyMaterialItem>(`/api/settlement/apply/${applyId}/materials`, {
+    method: 'POST',
+    body,
+    tokenKey: 'settlement-token',
+  })
+}
+
+/**
+ * 获取入驻申请材料列表（企业端）
+ * @param applyId - 申请ID
+ * @returns 材料列表
+ */
+export const listApplyMaterials = (applyId: number) =>
+  requestData<ApplyMaterialItem[]>(`/api/settlement/apply/${applyId}/materials`, {
     tokenKey: 'settlement-token',
   })
 
@@ -221,6 +274,7 @@ export interface SettlementFeedbackItem {
   submitTime: string                         // 提交时间
   status: string                             // 处理状态
   processTime: number                        // 处理时长（小时）
+  replyContent?: string | null                 // 园区回复内容（旧服务可能未返回）
 }
 
 /**
@@ -341,3 +395,63 @@ interface NoticePageResponse {
   totalPages: number                        // 总页数
   records: SettlementNoticeItem[]           // 公告列表
 }
+
+// ==================== 助手办理任务（材料先保存，确认后整体提交） ====================
+export type ApplyMaterialCategory = 'business_license' | 'legal_id' | 'industry_qualification' | 'other'
+export interface ApplyTaskMaterial {
+  id: number
+  fileName: string
+  mimeType: string
+  sizeBytes: number
+  category: ApplyMaterialCategory
+  recognitionStatus: 'text_extracted' | 'manual_required'
+  suggestedEnterpriseName: string | null
+}
+export interface ApplyTask {
+  id: string
+  revision: number
+  status: 'editing' | 'submitted'
+  payload: SettlementApplyPayload
+  applyId: number | null
+  applyNo: string | null
+  materials: ApplyTaskMaterial[]
+}
+const taskOptions = { tokenKey: 'settlement-token' }
+const taskPath = '/api/settlement/apply/tasks'
+export const getLatestApplyTask = () => requestData<ApplyTask | null>(`${taskPath}/latest`, taskOptions)
+export const getApplyTask = (id: string) => requestData<ApplyTask>(`${taskPath}/${encodeURIComponent(id)}`, taskOptions)
+export const createApplyTask = () => requestData<ApplyTask>(taskPath, { ...taskOptions, method: 'POST' })
+export const saveApplyTask = (id: string, expectedRevision: number, payload: SettlementApplyPayload) =>
+  requestData<ApplyTask>(`${taskPath}/${id}`, { ...taskOptions, method: 'PUT', body: JSON.stringify({ expectedRevision, payload }) })
+export const uploadTaskMaterial = (id: string, expectedRevision: number, category: ApplyMaterialCategory, file: File) => {
+  const body = new FormData()
+  body.append('file', file)
+  body.append('expectedRevision', String(expectedRevision))
+  body.append('category', category)
+  return requestData<ApplyTask>(`${taskPath}/${id}/materials`, { ...taskOptions, method: 'POST', body })
+}
+export const removeTaskMaterial = (id: string, materialId: number, expectedRevision: number) =>
+  requestData<ApplyTask>(`${taskPath}/${id}/materials/${materialId}?expectedRevision=${expectedRevision}`, { ...taskOptions, method: 'DELETE' })
+export const submitApplyTask = (id: string, expectedRevision: number) =>
+  requestData<ApplyTask>(`${taskPath}/${id}/submit`, { ...taskOptions, method: 'POST', body: JSON.stringify({ expectedRevision, confirmed: true }) })
+
+/** 原件下载始终带企业认证头，禁止在 URL 中携带 Token。 */
+export const downloadTaskMaterial = async (id: string, material: ApplyTaskMaterial) => {
+  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
+  const token = getSettlementToken()
+  const response = await fetch(`${baseUrl}${taskPath}/${id}/materials/${material.id}/download`, {
+    headers: { Authorization: `Bearer ${token ?? ''}` },
+  })
+  if (response.status === 401) handleSettlementUnauthorized(token)
+  if (!response.ok) throw new Error('原件下载失败，请刷新任务或重新登录后重试')
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = material.fileName
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** 删除本人未提交的草稿及附件；版本冲突或已提交时服务端拒绝。 */
+export const deleteApplyTask = (id: string, expectedRevision: number) =>
+  requestData<null>(`${taskPath}/${id}?expectedRevision=${expectedRevision}`, { ...taskOptions, method: 'DELETE' })

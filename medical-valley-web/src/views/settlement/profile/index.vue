@@ -1,6 +1,14 @@
 <script setup lang="ts">
+import {
+  ElButton,
+  ElMessage,
+  ElForm,
+  ElFormItem,
+  ElIcon,
+  ElInput,
+} from 'element-plus'
+
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
 import { User, Phone, Clock, Lock, Edit } from '@element-plus/icons-vue'
 import {
   getSettlementProfile,
@@ -21,7 +29,7 @@ const savingPassword = ref(false)
 const activeSection = ref<'profile' | 'security'>('profile')
 
 const statusInfo = computed(() => {
-  if (profile.value && !profile.value.enterpriseVerified) return { label: '企业归属待核验', color: '#f97316' }
+  if (profile.value && !profile.value.enterpriseVerified) return { label: '待核验', color: '#f97316' }
   const map: Record<string, { label: string; color: string }> = {
     active: { label: '正常', color: 'var(--success)' },
     pending: { label: '待审核', color: 'var(--warning)' },
@@ -109,14 +117,8 @@ onMounted(() => {
 
 <template>
   <div class="profile">
-      <!-- 页面标题（与其他页面一致的卡片头） -->
-      <header class="profile-header">
-        <h1>企业资料</h1>
-        <p>查看和维护企业联系信息，修改登录密码</p>
-      </header>
-
-      <!-- 档案头（v-loading 与 v-if 拆开，否则加载态不可见） -->
-      <div class="hero-wrapper" v-loading="loading">
+      <!-- 档案头（页面身份由 hero 卡承担，标题在顶栏；v-loading 与 v-if 拆开，否则加载态不可见） -->
+      <div class="hero-wrapper" :class="{ 'hero-wrapper--loading': loading && !profile }" v-loading="loading">
         <section class="hero" v-if="profile">
         <div class="hero__avatar">{{ profile.enterpriseName.charAt(0) }}</div>
         <div class="hero__main">
@@ -139,11 +141,11 @@ onMounted(() => {
             </li>
             <li>
               <el-icon :size="13"><Clock /></el-icon>
-              <span class="meta-label">最后登录</span>
+              <span class="meta-label">最近登录</span>
               <b class="meta-value">{{ profile.lastLogin || '-' }}</b>
             </li>
           </ul>
-          <p class="hero__tip">账号与企业名称由园区统一管理，如需变更请联系园区管理人员</p>
+          <p class="hero__tip">修改账号或企业名称，请联系园区</p>
         </div>
         </section>
       </div>
@@ -157,7 +159,7 @@ onMounted(() => {
             @click="activeSection = 'profile'"
           >
             <el-icon :size="15"><Edit /></el-icon>
-            基本资料
+            联系信息
           </button>
           <button
             class="settings-nav__item"
@@ -165,14 +167,14 @@ onMounted(() => {
             @click="activeSection = 'security'"
           >
             <el-icon :size="15"><Lock /></el-icon>
-            安全设置
+            修改密码
           </button>
         </nav>
 
         <section class="settings-content">
           <template v-if="activeSection === 'profile'">
             <div class="settings-content__header">
-              <h3>基本资料</h3>
+              <h3>联系信息</h3>
               <p>园区将通过以下信息与您联系</p>
             </div>
             <el-form label-width="80px" class="settings-form">
@@ -190,8 +192,8 @@ onMounted(() => {
 
           <template v-else>
             <div class="settings-content__header">
-              <h3>安全设置</h3>
-              <p>定期更换密码可以保障账号安全</p>
+              <h3>修改密码</h3>
+              <p>输入原密码和新密码，保存修改</p>
             </div>
             <el-form label-width="80px" class="settings-form">
               <el-form-item label="原密码" required>
@@ -224,31 +226,13 @@ onMounted(() => {
   box-sizing: border-box;
 }
 
-/* 页面标题（与报修/反馈等页面一致的卡片头） */
-.profile-header {
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  flex-shrink: 0;
-}
-
-.profile-header h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.profile-header p {
-  margin: 2px 0 0;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-
 /* 档案头 */
 .hero-wrapper {
-  /* 保证 loading 遮罩在内容为空时也有可见高度 */
+  min-height: 0;
+}
+
+.hero-wrapper--loading {
+  /* 资料加载前保留遮罩的可见高度，加载完成后由卡片自身撑开 */
   min-height: 160px;
 }
 
@@ -377,7 +361,7 @@ onMounted(() => {
   color: var(--text-secondary);
   cursor: pointer;
   text-align: left;
-  transition: all 0.15s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
 
 .settings-nav__item:hover {
@@ -422,7 +406,23 @@ onMounted(() => {
 }
 
 .settings-form {
-  padding-top: 18px;
-  max-width: 440px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 18px;
+  align-items: start;
+  padding-top: 16px;
+  max-width: 1080px;
+}
+
+.settings-form :deep(.el-form-item:last-child) {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+
+@media (max-width: 900px) {
+  .settings-form {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 100%;
+  }
 }
 </style>

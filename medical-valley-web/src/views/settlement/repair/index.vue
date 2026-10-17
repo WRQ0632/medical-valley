@@ -1,10 +1,23 @@
 <script setup lang="ts">
+import {
+  ElAlert,
+  ElButton,
+  ElDialog,
+  ElMessage,
+  ElForm,
+  ElFormItem,
+  ElIcon,
+  ElInput,
+  ElOption,
+  ElPagination,
+  ElSelect,
+} from 'element-plus'
+
 import { createRepairSubmission } from '@/utils/repairSubmission'
 import { useServerList } from '@/composables/useServerList'
 import { useListSummary } from '@/composables/useListSummary'
 
 import { ref, computed, inject, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
 import {
   ChatDotSquare,
   Plus,
@@ -101,8 +114,7 @@ onMounted(() => {
   <div class="apply">
     <header class="apply-header">
       <div class="apply-header__left">
-        <h1>报修服务</h1>
-        <p>提交设施报修，查看报修进度</p>
+        <p>提交报修，查看处理状态</p>
       </div>
       <div class="apply-header__actions">
         <button class="btn btn--primary" @click="openRepairDialog">
@@ -174,20 +186,20 @@ onMounted(() => {
       title="提交报修"
       width="560px"
       destroy-on-close
-    >
-      <el-form label-width="100px">
-        <el-form-item label="报修类型" required>
+     align-center append-to-body>
+      <el-form label-position="top">
+        <el-form-item label="报修类型" required label-position="top">
           <el-select v-model="repairForm.repairType" style="width: 100%">
             <el-option v-for="t in typeOptions" :key="t.value" :label="t.label" :value="t.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="报修内容" required>
+        <el-form-item label="报修内容" required label-position="top">
           <el-input v-model="repairForm.content" type="textarea" :rows="3" placeholder="请描述报修内容" />
         </el-form-item>
-        <el-form-item label="报修人" required>
+        <el-form-item label="报修人" required label-position="top">
           <el-input v-model="repairForm.reporter" placeholder="请输入报修人姓名" />
         </el-form-item>
-        <el-form-item label="联系电话" required>
+        <el-form-item label="联系电话" required label-position="top">
           <el-input v-model="repairForm.phone" placeholder="请输入联系电话" />
         </el-form-item>
       </el-form>
@@ -214,22 +226,13 @@ onMounted(() => {
   box-sizing: border-box;
 }
 
+/* slim 工具行：页面标题由顶栏 route.meta.title 提供，此处仅保留副标题与操作区 */
 .apply-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  padding: 4px 2px 12px;
   flex-shrink: 0;
-}
-
-.apply-header__left h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
 }
 
 .apply-header__left p {
@@ -253,7 +256,7 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 .btn--primary {
@@ -391,7 +394,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
 
 .action-btn:hover {

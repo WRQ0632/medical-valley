@@ -1,10 +1,25 @@
 <script setup lang="ts">
+import {
+  ElAlert,
+  ElButton,
+  ElDatePicker,
+  ElDialog,
+  ElMessage,
+  ElMessageBox,
+  ElForm,
+  ElFormItem,
+  ElIcon,
+  ElInput,
+  ElOption,
+  ElPagination,
+  ElSelect,
+} from 'element-plus'
+
 import { useServerList } from '@/composables/useServerList'
 import { useListSummary } from '@/composables/useListSummary'
 
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Bell,
   Plus,
@@ -18,6 +33,7 @@ import { createNotice, deleteNotice, getNoticeList, updateNotice, type NoticeIte
 import { getDictLabel } from '@/services/dict'
 import { DetailDialog } from '@/components/common'
 import { usePermission } from '@/composables/usePermission'
+import { getLocalToday } from '@/utils/date'
 
 const { hasPermission } = usePermission()
 
@@ -25,19 +41,12 @@ const dialogVisible = ref(false)
 const submitting = ref(false)
 const editingId = ref<number | null>(null)
 
-/** 本地时区的今日日期（toISOString 是 UTC，0–8 点会差一天） */
-const localToday = () => {
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
-
 const noticeForm = ref({
   title: '',
   type: 'park' as NoticeItem['type'],
   content: '',
   status: 'published' as NoticeItem['status'],
-  publishDate: localToday(),
+  publishDate: getLocalToday(),
   publisher: '园区运营中心',
   views: 0,
 })
@@ -108,7 +117,7 @@ const resetForm = () => {
     type: 'park',
     content: '',
     status: 'published',
-    publishDate: localToday(),
+    publishDate: getLocalToday(),
     publisher: '园区运营中心',
     views: 0,
   }
@@ -125,7 +134,7 @@ const openDetail = (row: NoticeItem) => {
     { label: '内容', value: row.content },
     { label: '发布时间', value: row.publishTime || row.publishDate },
     { label: '发布人', value: row.publisher },
-    { label: '阅读量', value: row.views },
+    { label: '浏览次数', value: row.views },
   ]
   detailVisible.value = true
 }
@@ -166,10 +175,10 @@ const submitNotice = async () => {
     }
     if (editingId.value === null) {
       await createNotice(payload)
-      ElMessage({ message: '公告创建成功', type: 'success', plain: true })
+      ElMessage({ message: '公告已添加', type: 'success', plain: true })
     } else {
       await updateNotice(editingId.value, payload)
-      ElMessage({ message: '公告更新成功', type: 'success', plain: true })
+      ElMessage({ message: '公告已保存', type: 'success', plain: true })
     }
     dialogVisible.value = false
     await loadNotices()
@@ -182,7 +191,7 @@ const submitNotice = async () => {
 }
 
 const handleAction = async (action: string, row?: NoticeItem) => {
-  if (action === '发布公告') {
+  if (action === '编写公告') {
     openCreateDialog()
     return
   }
@@ -205,7 +214,7 @@ const handleAction = async (action: string, row?: NoticeItem) => {
         cancelButtonText: '取消',
       })
       await deleteNotice(row.id)
-      ElMessage({ message: '公告删除成功', type: 'success', plain: true })
+      ElMessage({ message: '公告已删除', type: 'success', plain: true })
       await loadNotices()
     } catch (error) {
       if (error === 'cancel' || error === 'close') {
@@ -253,13 +262,13 @@ onMounted(() => {
     <!-- 页面头部 -->
     <header class="notice-header">
       <div class="notice-header__left">
-        <h1>公告通知</h1>
-        <p>查看园区公告通知信息，快速筛选不同时间范围的公告</p>
+        <h1>园区公告</h1>
+        <p>编写公告，设置发布状态</p>
       </div>
       <div class="notice-header__actions">
-        <button v-if="hasPermission('notice:create')" class="btn btn--primary" @click="handleAction('发布公告')">
+        <button v-if="hasPermission('notice:create')" class="btn park-button--primary" @click="handleAction('编写公告')">
           <el-icon :size="14"><Plus /></el-icon>
-          发布公告
+          编写公告
         </button>
       </div>
     </header>
@@ -288,7 +297,7 @@ onMounted(() => {
     </div>
 
     <!-- 统计卡片 -->
-    <p style="color: var(--text-secondary); font-size: 12px">以下统计为全部记录，不随列表筛选或翻页变化</p>
+    <p style="color: var(--text-secondary); font-size: 12px">统计包含全部记录，不受筛选影响</p>
     <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <div
         v-for="stat in stats"
@@ -364,15 +373,15 @@ onMounted(() => {
 
     <el-dialog
       v-model="dialogVisible"
-      :title="editingId === null ? '发布公告' : '编辑公告'"
+      :title="editingId === null ? '编写公告' : '编辑公告'"
       width="560px"
       destroy-on-close
-    >
-      <el-form label-width="88px">
-        <el-form-item label="公告标题">
+     align-center append-to-body>
+      <el-form label-position="top" class="dialog-form-grid">
+        <el-form-item label="公告标题" label-position="top">
           <el-input v-model="noticeForm.title" maxlength="80" />
         </el-form-item>
-        <el-form-item label="公告类型">
+        <el-form-item label="公告类型" label-position="top">
           <el-select v-model="noticeForm.type" class="dialog-select">
             <el-option label="园区通知" value="park" />
             <el-option label="活动公告" value="activity" />
@@ -380,23 +389,20 @@ onMounted(() => {
             <el-option label="温馨提示" value="tips" />
           </el-select>
         </el-form-item>
-        <el-form-item label="公告状态">
+        <el-form-item label="公告状态" label-position="top">
           <el-select v-model="noticeForm.status" class="dialog-select">
             <el-option label="已发布" value="published" />
             <el-option label="草稿" value="draft" />
             <el-option label="已下线" value="offline" />
           </el-select>
         </el-form-item>
-        <el-form-item label="发布日期">
+        <el-form-item label="发布日期" label-position="top">
           <el-date-picker v-model="noticeForm.publishDate" type="date" value-format="YYYY-MM-DD" class="dialog-select" />
         </el-form-item>
-        <el-form-item label="发布人">
+        <el-form-item label="发布人" label-position="top">
           <el-input v-model="noticeForm.publisher" maxlength="32" />
         </el-form-item>
-        <el-form-item label="浏览量">
-          <el-input-number v-model="noticeForm.views" :min="0" :step="10" style="width: 100%" disabled />
-        </el-form-item>
-        <el-form-item label="公告内容">
+        <el-form-item label="公告内容" label-position="top">
           <el-input v-model="noticeForm.content" type="textarea" :rows="5" maxlength="300" show-word-limit />
         </el-form-item>
       </el-form>
@@ -406,7 +412,7 @@ onMounted(() => {
       </template>
     </el-dialog>
     <DetailDialog v-model="detailVisible" title="公告详情" :fields="detailFields" />
-    <el-alert v-if="summaryError" :title="'全量统计不可用：' + summaryError" type="error" :closable="false" show-icon />
+    <el-alert v-if="summaryError" :title="'暂时无法获取统计：' + summaryError" type="error" :closable="false" show-icon />
     <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
     <div v-loading="loading" style="min-height: 36px; margin-top: 16px">
       <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
@@ -467,18 +473,7 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
-}
-
-.btn--primary {
-  border: none;
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
-  color: #fff;
-  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.3);
-}
-
-.btn--primary:hover {
-  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 /* 快捷筛选栏 */
@@ -508,7 +503,7 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
   border: 1px solid var(--border);
   background: var(--bg-secondary);
   color: var(--text-secondary);
@@ -650,7 +645,7 @@ onMounted(() => {
   border-radius: 10px;
   background: var(--bg-secondary);
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
   border: 1px solid transparent;
 }
 

@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import {
+  ElAlert,
+  ElIcon,
+  ElPagination,
+} from 'element-plus'
+
 import { useServerList } from '@/composables/useServerList'
 
 import { onMounted } from 'vue'
@@ -23,8 +29,7 @@ onMounted(() => {
   <div class="apply">
     <header class="apply-header">
       <div class="apply-header__left">
-        <h1>公告通知</h1>
-        <p>查看园区发布的各类公告信息</p>
+        <p>查看园区发布的公告</p>
       </div>
     </header>
 
@@ -68,22 +73,13 @@ onMounted(() => {
   box-sizing: border-box;
 }
 
+/* slim 工具行：页面标题由顶栏 route.meta.title 提供，此处仅保留副标题与操作区 */
 .apply-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  padding: 4px 2px 12px;
   flex-shrink: 0;
-}
-
-.apply-header__left h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
 }
 
 .apply-header__left p {
@@ -106,7 +102,7 @@ onMounted(() => {
   border-radius: 12px;
   background: var(--bg-card);
   border: 1px solid var(--border);
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
 }
 
 .notice-card:hover {

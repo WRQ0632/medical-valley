@@ -74,3 +74,37 @@ export const deleteApply = (id: number) =>
   requestData<null>(`/api/applies/${id}`, {
     method: 'DELETE',
   })
+
+// ==================== 申请材料 ====================
+
+/**
+ * 入驻申请材料记录（与企业端同结构）
+ */
+export interface ApplyMaterialItem {
+  id: number                              // 材料ID
+  applyId: number                         // 申请ID
+  fileName: string                        // 原始文件名
+  mimeType: string                        // 文件类型
+  sizeBytes: number                       // 文件大小（字节）
+  createdAt: string                       // 上传时间
+}
+
+/**
+ * 获取入驻申请材料列表（管理端）
+ * @param id - 申请ID
+ * @returns 材料列表
+ */
+export const listApplyMaterialsAdmin = (id: number) =>
+  requestData<ApplyMaterialItem[]>(`/api/applies/${id}/materials`)
+
+/**
+ * 拼接申请材料下载地址（管理端）
+ * 浏览器直接打开即可；带 token 请求头方式不可行，用 <a :href> 直接访问
+ * @param id - 申请ID
+ * @param materialId - 材料ID
+ * @returns 完整下载 URL
+ */
+export const buildApplyMaterialDownloadUrl = (id: number, materialId: number) => {
+  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
+  return `${baseUrl}/api/applies/${id}/materials/${materialId}/download`
+}

@@ -1,9 +1,22 @@
 <script setup lang="ts">
+import {
+  ElAlert,
+  ElButton,
+  ElDialog,
+  ElMessage,
+  ElForm,
+  ElFormItem,
+  ElIcon,
+  ElInput,
+  ElOption,
+  ElPagination,
+  ElSelect,
+} from 'element-plus'
+
 import { useServerList } from '@/composables/useServerList'
 import { useListSummary } from '@/composables/useListSummary'
 
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
 import {
   Plus,
   Clock,
@@ -89,8 +102,7 @@ onMounted(() => {
   <div class="apply">
     <header class="apply-header">
       <div class="apply-header__left">
-        <h1>意见反馈</h1>
-        <p>提交意见与建议，查看园区处理回复</p>
+        <p>提交意见，查看园区回复</p>
       </div>
       <div class="apply-header__actions">
         <button class="btn btn--primary" @click="openFeedbackDialog">
@@ -124,6 +136,7 @@ onMounted(() => {
               <th>反馈编号</th>
               <th>反馈类型</th>
               <th>反馈内容</th>
+              <th>园区回复</th>
               <th>提交时间</th>
               <th>状态</th>
               <th>处理时长</th>
@@ -136,6 +149,7 @@ onMounted(() => {
               </td>
               <td>{{ typeLabel(item.type) }}</td>
               <td>{{ item.content }}</td>
+              <td>{{ item.replyContent || (item.status === 'replied' ? '暂无回复内容' : '-') }}</td>
               <td>{{ item.submitTime }}</td>
               <td>
                 <span class="status-tag" :style="{ '--tag-color': statusColor(item.status) }">
@@ -160,14 +174,14 @@ onMounted(() => {
       title="提交反馈"
       width="560px"
       destroy-on-close
-    >
-      <el-form label-width="100px">
-        <el-form-item label="反馈类型" required>
+     align-center append-to-body>
+      <el-form label-position="top">
+        <el-form-item label="反馈类型" required label-position="top">
           <el-select v-model="feedbackForm.feedbackType" style="width: 100%">
             <el-option v-for="t in typeOptions" :key="t.value" :label="t.label" :value="t.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="反馈内容" required>
+        <el-form-item label="反馈内容" required label-position="top">
           <el-input v-model="feedbackForm.content" type="textarea" :rows="4" placeholder="请描述您的意见或建议" />
         </el-form-item>
       </el-form>
@@ -194,22 +208,13 @@ onMounted(() => {
   box-sizing: border-box;
 }
 
+/* slim 工具行：页面标题由顶栏 route.meta.title 提供，此处仅保留副标题与操作区 */
 .apply-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  padding: 4px 2px 12px;
   flex-shrink: 0;
-}
-
-.apply-header__left h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
 }
 
 .apply-header__left p {
@@ -233,7 +238,7 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 .btn--primary {

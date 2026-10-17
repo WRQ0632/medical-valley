@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import {
+  ElMessage,
+  ElIcon,
+} from 'element-plus'
+
 import { OfficeBuilding } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
-import { settlementRegister } from '@/services/settlement'
-import { ElMessage } from 'element-plus'
-
+import { useSettlementAuthStore } from '@/stores/settlementAuth'
 const router = useRouter()
+const settlementAuth = useSettlementAuthStore()
 
 const handleRegister = async (e: Event) => {
   e.preventDefault()
@@ -30,10 +34,7 @@ const handleRegister = async (e: Event) => {
   }
 
   try {
-    const res = await settlementRegister({ account, password, enterpriseName, contactName, phone })
-    localStorage.setItem('settlement-token', res.token)
-    localStorage.setItem('settlement-user-name', res.user.account)
-    localStorage.setItem('settlement-user-company', res.user.enterpriseName)
+    await settlementAuth.register({ account, password, enterpriseName, contactName, phone })
     ElMessage({ message: '注册成功，已自动登录', type: 'success' })
     router.push('/settlement/portal')
   } catch (err) {
@@ -52,15 +53,15 @@ const goLogin = () => {
       <div class="settlement-login__icon">
         <el-icon :size="28"><OfficeBuilding /></el-icon>
       </div>
-      <h1>企业入驻申请</h1>
-      <p>填写企业信息完成注册</p>
+      <h1>企业注册</h1>
+      <p>填写企业信息，注册登录账号</p>
       <form class="settlement-login__form" @submit="handleRegister">
         <input name="account" type="text" placeholder="请输入账号" autocomplete="username" />
         <input name="password" type="password" placeholder="请输入密码（至少6位）" autocomplete="new-password" />
         <input name="enterpriseName" type="text" placeholder="请输入企业名称" />
         <input name="contactName" type="text" placeholder="请输入联系人姓名" />
         <input name="phone" type="tel" placeholder="请输入手机号" />
-        <button type="submit" class="btn btn--primary">立即注册</button>
+        <button type="submit" class="btn btn--primary">注册账号</button>
       </form>
       <div class="settlement-login__actions">
         <button type="button" class="btn btn--text" @click="goLogin">已有账号？去登录</button>
