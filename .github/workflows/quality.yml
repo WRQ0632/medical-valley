@@ -1,0 +1,81 @@
+name: Quality checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: medical-valley-web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: medical-valley-web/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - run: npm run build
+
+  backend:
+    name: Backend checks (isolated MySQL 8)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-only-password --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    env:
+      DB_URL: jdbc:mysql://127.0.0.1:3306/medical_valley_review_ci?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: root
+      DB_PASSWORD: ci-only-password
+      REVIEW_DB_URL: jdbc:mysql://127.0.0.1:3306/medical_valley_review_ci?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      REVIEW_DB_USERNAME: root
+      REVIEW_DB_PASSWORD: ci-only-password
+      APP_AI_ENABLED: 'false'
+      PAGINATION_DB_TEST: 'true'
+      ISOLATION_DB_TEST: 'true'
+      REPAIR_DB_TEST: 'true'
+      APPLY_TASK_DB_TEST: 'true'
+    defaults:
+      run:
+        working-directory: medical-valley-server
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: medical-valley-server/pom.xml
+
+      - name: Initialize disposable review schema
+        env:
+          MYSQL_PWD: ci-only-password
+        run: |
+          mysql --host=127.0.0.1 --port=3306 --user=root \
+            --execute="CREATE DATABASE medical_valley_review_ci DEFAULT CHARACTER SET utf8mb4 DEFAULT COLLATE utf8mb4_unicode_ci;"
+          mysql --host=127.0.0.1 --port=3306 --user=root \
+            --database=medical_valley_review_ci < sql/mysql_bootstrap.sql
+
+      - name: Run backend regression suite
+        run: ./mvnw test
