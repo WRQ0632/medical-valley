@@ -25,7 +25,7 @@ class AuthInterceptorTest {
         var mvc = MockMvcBuilders.standaloneSetup(new SettlementRepairController(service))
             .addInterceptors(new AuthInterceptor(null, service, new ObjectMapper()))
             .setControllerAdvice(new GlobalExceptionHandler()).build();
-        // Invalid body yields 400 only if authentication allows the request to reach the controller.
+        // 无效请求体只有在认证放行并到达控制器后才会返回 400。
         mvc.perform(post("/api/settlement/repairs/submit").header("Authorization", "Bearer test")
             .contentType("application/json").content("{}"))
             .andExpect(status().is(expectedStatus));

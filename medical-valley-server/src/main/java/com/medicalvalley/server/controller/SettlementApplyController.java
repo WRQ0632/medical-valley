@@ -48,10 +48,10 @@ public class SettlementApplyController {
      *
      * @param token 用户授权令牌，格式为"Bearer {token}"
      * @param request 申请请求参数，包含申请相关详细信息
-     * @return ApiResponse 包含提交结果及申请响应信息
+     * @return ApiResponse 包含申请ID与申请编号
      */
     @PostMapping("/submit")
-    public ApiResponse<SettlementLoginResponse> submitApply(
+    public ApiResponse<SettlementApplySubmitResponse> submitApply(
             @RequestHeader("Authorization") String token,
             @Valid @RequestBody SettlementApplyRequest request) {
         String actualToken = token.replace("Bearer ", "");

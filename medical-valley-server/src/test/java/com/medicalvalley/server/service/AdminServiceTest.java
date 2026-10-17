@@ -19,6 +19,7 @@ class AdminServiceTest {
     @Test void deletingLastEnabledSuperAdminIsRejected() {
         var mapper = mock(ParkQueryMapper.class);
         when(mapper.getAdmin(1L)).thenReturn(superAdmin(1L));
+        when(mapper.lockAdminById(1L)).thenReturn(superAdmin(1L));
         when(mapper.countEnabledSuperAdmins()).thenReturn(1);
         var service = new AdminService(mapper, new PasswordHasher(), mock(SessionService.class));
         var error = assertThrows(IllegalArgumentException.class, () -> service.deleteAdmin(1L));
@@ -29,6 +30,7 @@ class AdminServiceTest {
     @Test void deletingSuperAdminIsAllowedWhenAnotherEnabledSuperExists() {
         var mapper = mock(ParkQueryMapper.class);
         when(mapper.getAdmin(1L)).thenReturn(superAdmin(1L));
+        when(mapper.lockAdminById(1L)).thenReturn(superAdmin(1L));
         when(mapper.countEnabledSuperAdmins()).thenReturn(2);
         var service = new AdminService(mapper, new PasswordHasher(), mock(SessionService.class));
         service.deleteAdmin(1L);
@@ -37,7 +39,7 @@ class AdminServiceTest {
 
     @Test void deletingNonSuperAdminIsAlwaysAllowed() {
         var mapper = mock(ParkQueryMapper.class);
-        when(mapper.getAdmin(2L)).thenReturn(new AdminItem(2L, "park1", "运营", "park", "运营", "13800000000", null, "enabled"));
+        when(mapper.lockAdminById(2L)).thenReturn(new AdminItem(2L, "park1", "运营", "park", "运营", "13800000000", null, "enabled"));
         var service = new AdminService(mapper, new PasswordHasher(), mock(SessionService.class));
         service.deleteAdmin(2L);
         verify(mapper).deleteAdmin(2L);

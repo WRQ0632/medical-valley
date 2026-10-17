@@ -40,8 +40,8 @@ public class HealthController {
      * 该接口公开访问（AuthInterceptor 排除清单内），只返回只读探活信息，不暴露连接串、账号等敏感数据。
      * 任一组件检查失败时整体标记为 degraded 并正常返回，不抛 500。
      *
-     * @return ApiResponse 包含健康状态信息：status（up/degraded）、db（up/down）、
-     *         ai（enabled/mock/disabled）、knowledgeIndex（知识库索引 state/message）
+     * @return ApiResponse 包含健康状态信息：status（up 正常 / degraded 降级）、db（up 可用 / down 不可用）、
+     *         ai（enabled 已启用 / mock 演示模式 / disabled 未启用）、knowledgeIndex（知识库索引状态和说明）
      */
     @GetMapping("/health")
     public ApiResponse<Map<String, Object>> health() {
@@ -64,7 +64,7 @@ public class HealthController {
 
     /**
      * 数据库连通性检查：执行轻量 SELECT 1，失败时记日志并标记 down（不抛出）。
-     * @return up/down
+     * @return 数据库状态：up 表示可用，down 表示不可用
      */
     private String checkDb() {
         try {
@@ -78,7 +78,7 @@ public class HealthController {
 
     /**
      * AI 功能状态：enabled 表示已启用真实模型链路，mock 表示演示模式，disabled 表示未启用。
-     * @return enabled/mock/disabled
+     * @return AI 状态：enabled 表示已启用，mock 表示演示模式，disabled 表示未启用
      */
     private String aiStatus() {
         if (!aiProperties.isEnabled()) {

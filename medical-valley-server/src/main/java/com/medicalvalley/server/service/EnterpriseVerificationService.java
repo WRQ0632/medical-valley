@@ -15,15 +15,38 @@ public class EnterpriseVerificationService {
     private final EnterpriseVerificationMapper mapper;
     private final ParkQueryMapper park;
     public EnterpriseVerificationService(EnterpriseVerificationMapper mapper, ParkQueryMapper park) { this.mapper=mapper; this.park=park; }
+    /** 分页查询企业账号核验状态；执行前校验管理员查看权限。
+     * @param keyword 账号或企业名称关键词
+     * @param verified 核验状态筛选；{@code null} 表示不过滤
+     * @param page 页码
+     * @param size 每页条数
+     * @return 企业账号分页结果
+     */
     public PageResponse<EnterpriseVerificationMapper.Account> list(String keyword, Boolean verified, int page, int size) {
         actor("apply:view"); bounds(page,size); keyword=keyword(keyword);
         return PageResponse.of(mapper.list(keyword,verified,(page-1)*size,size),mapper.count(keyword,verified),page,size);
     }
+    /** 搜索可绑定的有效企业；执行前校验管理员更新权限。
+     * @param keyword 企业名称关键词或企业 ID
+     * @return 可绑定企业列表
+     */
     public java.util.List<EnterpriseVerificationMapper.Target> targets(String keyword) { actor("apply:update"); return mapper.targets(keyword(keyword)); }
+    /** 分页查询账号核验审计记录；执行前校验管理员查看权限。
+     * @param id 企业用户 ID
+     * @param page 页码
+     * @param size 每页条数
+     * @return 核验审计分页结果
+     */
     public PageResponse<EnterpriseVerificationMapper.Audit> audits(long id,int page,int size) {
         actor("apply:view"); bounds(page,size);
         return PageResponse.of(mapper.audits(id,(page-1)*size,size),mapper.auditCount(id),page,size);
     }
+    /** 按预期版本手动核验账号归属，并在同一事务内记录审计。
+     * @param id 企业用户 ID
+     * @param targetId 目标企业 ID
+     * @param revision 页面读取的核验版本
+     * @param evidence 核验依据
+     */
     @Transactional
     public void verify(long id,long targetId,long revision,String evidence) {
         var operator=actor("apply:update"); var before=require(id); checkRevision(before,revision);
@@ -34,12 +57,22 @@ public class EnterpriseVerificationService {
         }
         grant(before,targetId,evidence,operator,"manual",null);
     }
+    /** 按预期版本撤销账号归属核验，并在同一事务内记录审计。
+     * @param id 企业用户 ID
+     * @param revision 页面读取的核验版本
+     * @param evidence 撤销依据
+     */
     @Transactional
     public void revoke(long id,long revision,String evidence) {
         var operator=actor("apply:update"); var before=require(id); checkRevision(before,revision);
         if (!before.enterpriseVerified()) throw new IllegalArgumentException("账号当前未核验，请刷新列表");
         revoke(before,evidence,operator,"manual",null);
     }
+    /** 审批企业入驻申请时完成归属核验；无企业用户所有者的历史申请不授权。
+     * @param applyId 入驻申请 ID
+     * @param targetId 目标企业 ID
+     * @param evidence 审批核验依据
+     */
     @Transactional
     public void approve(long applyId,long targetId,String evidence) {
         var operator=actor("apply:update"); Long owner=park.getApplyOwner(applyId);
@@ -48,6 +81,10 @@ public class EnterpriseVerificationService {
         if (!Objects.equals(before.applyId(),applyId)) throw new IllegalArgumentException("该申请已不是账号当前申请，请审核最新申请");
         grant(before,targetId,evidence,operator,"approval",applyId);
     }
+    /** 撤回已关联账号的申请核验，并记录撤销依据。
+     * @param applyId 入驻申请 ID
+     * @param evidence 撤销依据
+     */
     @Transactional
     public void withdraw(long applyId,String evidence) {
         var operator=actor("apply:update"); Long owner=park.getApplyOwner(applyId);

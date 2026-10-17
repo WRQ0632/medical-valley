@@ -39,7 +39,7 @@ class ServerPaginationIntegrationTest {
         assertEquals(2, notices.listNotices(null, "搜索目标", null, 2, 5).total());
         assertTrue(notices.listNotices(null, "搜索目标", null, 2, 5).records().isEmpty());
         jdbc.update("UPDATE mv_notice SET status='draft' WHERE id=1");
-        sqlSession.clearCache(); // JDBC writes bypass MyBatis's session cache invalidation.
+        sqlSession.clearCache(); // 直接 JDBC 更新不会触发 MyBatis 会话缓存失效。
         assertEquals(1, notices.listNotices(null, "搜索目标", null, 1, 5).total());
         // 管理端状态筛选：all 可见草稿，draft 精确过滤，缺省仍只返回已发布
         assertEquals(2, notices.listNotices(null, "搜索目标", "all", 1, 5).total());
@@ -53,7 +53,7 @@ class ServerPaginationIntegrationTest {
     }
 
     @Test void dashboardAlignsSparseMonthsAndExcludesOutsideDates() {
-        // Keep foreign-key targets, but move their dates outside the chart window.
+        // 保留外键关联记录，仅将日期移出图表统计窗口。
         var current = java.time.YearMonth.now();
         jdbc.update("UPDATE mv_enterprise SET entry_date=?", current.minusMonths(7).atDay(1));
         jdbc.update("DELETE FROM mv_contract");

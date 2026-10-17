@@ -65,6 +65,7 @@ public class ContractService {
      */
     @Transactional
     public ContractItem createContract(ContractUpsertRequest request) {
+        validateDates(request);
         validateContractNo(request.contractNo(), null);
         String enterpriseName = requireEnterpriseName(request.enterpriseId());
         long id = parkQueryMapper.nextContractId();
@@ -86,6 +87,7 @@ public class ContractService {
      */
     @Transactional
     public ContractItem updateContract(long id, ContractUpsertRequest request) {
+        validateDates(request);
         ContractItem current = parkQueryMapper.getContract(id);
         if (current == null) {
             throw new IllegalArgumentException("合同不存在");
@@ -160,6 +162,20 @@ public class ContractService {
             amounts.add(amountByMonth.getOrDefault(month, 0L));
         }
         return new ContractAmountTrendResponse(monthLabels, amounts);
+    }
+
+    private void validateDates(ContractUpsertRequest request) {
+        java.time.LocalDate signing;
+        java.time.LocalDate expiry;
+        try {
+            signing = java.time.LocalDate.parse(request.signingDate().trim());
+            expiry = java.time.LocalDate.parse(request.expireDate().trim());
+        } catch (RuntimeException invalid) {
+            throw new IllegalArgumentException("合同日期须为有效的 YYYY-MM-DD 日期");
+        }
+        if (expiry.isBefore(signing)) {
+            throw new IllegalArgumentException("到期日期不能早于签订日期");
+        }
     }
 
     /**

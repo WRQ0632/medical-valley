@@ -18,12 +18,14 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    /** 将上传文件超限错误转换为统一的 413 响应。 */
     @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
     @ResponseStatus(HttpStatus.PAYLOAD_TOO_LARGE)
     public ApiResponse<Void> handleUploadSize(Exception e) {
         return ApiResponse.failure("文件不能超过 5 MB");
     }
 
+    /** 返回 AI 限流错误及客户端可遵循的重试等待秒数。 */
     @ExceptionHandler(com.medicalvalley.server.ai.service.AiTrafficRejectedException.class)
     public org.springframework.http.ResponseEntity<ApiResponse<Void>> handleAiTraffic(
             com.medicalvalley.server.ai.service.AiTrafficRejectedException e) {
@@ -33,6 +35,7 @@ public class GlobalExceptionHandler {
             .body(ApiResponse.failure(e.getMessage()));
     }
 
+    /** 将资源版本冲突转换为统一的 409 响应。 */
     @ExceptionHandler(ResourceConflictException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiResponse<Void> handleConflict(ResourceConflictException e) {

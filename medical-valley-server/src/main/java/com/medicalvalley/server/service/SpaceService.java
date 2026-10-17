@@ -22,6 +22,11 @@ public class SpaceService {
         this.parkQueryMapper = parkQueryMapper;
     }
 
+    /** 查询场地筛选器可用的楼宇选项。 */
+    public List<String> listBuildingOptions() {
+        return parkQueryMapper.listBuildingOptions();
+    }
+
     /**
      * 分页查询场地列表
      *

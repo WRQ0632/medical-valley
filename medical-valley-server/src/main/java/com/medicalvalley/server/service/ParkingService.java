@@ -3,9 +3,12 @@ package com.medicalvalley.server.service;
 import com.medicalvalley.server.common.PageBounds;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
+import com.medicalvalley.server.modules.auth.AuthUser;
 import com.medicalvalley.server.modules.parking.ParkingSpaceItem;
 import com.medicalvalley.server.modules.parking.ParkingUpsertRequest;
+import com.medicalvalley.server.security.UserContext;
 import java.util.List;
+import java.util.LinkedHashSet;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +23,11 @@ public class ParkingService {
 
     public ParkingService(ParkQueryMapper parkQueryMapper) {
         this.parkQueryMapper = parkQueryMapper;
+    }
+
+    /** 查询车位筛选器可用的区域选项。 */
+    public List<String> listAreaOptions() {
+        return parkQueryMapper.listParkingAreaOptions();
     }
 
     /**
@@ -112,6 +120,33 @@ public class ParkingService {
         parkQueryMapper.deleteParking(id);
     }
 
+    /** 将所选车位统一关联到企业；enterpriseId 为空时解除关联。 */
+    @Transactional
+    public void updateParkingEnterpriseAssignments(Long resourceId, List<Long> ids, Long enterpriseId) {
+        requireAssigner();
+        if (ids == null || ids.isEmpty() || ids.size() > 100) {
+            throw new IllegalArgumentException("每次请选择 1 到 100 个车位");
+        }
+        LinkedHashSet<Long> uniqueIds = new LinkedHashSet<>();
+        for (Long id : ids) {
+            if (id == null || id <= 0) {
+                throw new IllegalArgumentException("车位 ID 不合法");
+            }
+            if (!uniqueIds.add(id)) {
+                throw new IllegalArgumentException("车位列表不能包含重复项");
+            }
+        }
+        if (resourceId == null || !resourceId.equals(ids.getFirst())) {
+            throw new IllegalArgumentException("车位列表无效，请刷新后重试");
+        }
+        List<Long> selectedIds = List.copyOf(uniqueIds);
+        if (parkQueryMapper.lockParkingIdsForAssignment(selectedIds).size() != selectedIds.size()) {
+            throw new IllegalArgumentException("部分车位已不存在，请刷新后重试");
+        }
+        String enterpriseName = enterpriseId == null ? null : requireEnterpriseName(enterpriseId);
+        parkQueryMapper.updateParkingEnterprise(selectedIds, enterpriseId, enterpriseName);
+    }
+
     /**
      * 验证车位编号唯一性
      */
@@ -140,5 +175,14 @@ public class ParkingService {
             return null;
         }
         return value.trim();
+    }
+
+    private AuthUser requireAssigner() {
+        Object value = UserContext.getCurrentUser();
+        if (!(value instanceof AuthUser user) || user.userId() == null
+            || !user.permissions().contains("parking:assign")) {
+            throw new SecurityException("没有车位分配权限");
+        }
+        return user;
     }
 }

@@ -8,8 +8,8 @@ import org.apache.ibatis.annotations.Select;
 
 /**
  * 登录会话持久化映射接口。
- * 会话存于 mv_session 表，TTL 8 小时（与 InMemorySessionService 保持一致），
- * 过期会话在读写时顺带清理，无定时任务。
+ * 会话存于 mv_session 表，TTL 为 8 小时；
+ * 写入和有效会话读取时批量清理过期记录，读取失效令牌时删除对应记录，不依赖定时任务。
  */
 @Mapper
 public interface SessionMapper {
@@ -18,7 +18,7 @@ public interface SessionMapper {
      * 写入或覆盖会话，过期时间重置为当前时间 + 8 小时。
      * @param token 会话Token
      * @param userType 用户类型（park / settlement）
-     * @param userId 用户ID（管理端会话无ID，可为空）
+     * @param userId 用户 ID；未提供时为 {@code null}
      * @param payload 用户信息JSON
      * @return 影响行数
      */
@@ -77,7 +77,7 @@ public interface SessionMapper {
     int deleteUserSessions(@Param("userId") long userId, @Param("userType") String userType, @Param("keepToken") String keepToken);
 
     /**
-     * 清理所有过期会话（读写时顺带调用）。
+     * 清理所有已过期会话；由服务层在写入和有效会话读取路径调用。
      * @return 删除行数
      */
     @Delete("DELETE FROM mv_session WHERE expires_at <= NOW()")

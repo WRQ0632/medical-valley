@@ -79,6 +79,7 @@ public class AdminService {
      */
     @Transactional
     public AdminItem createAdmin(AdminUpsertRequest request) {
+        parkQueryMapper.lockAdminMutations();
         validateAdminAccount(request.account(), null);
         String password = normalizePassword(request.password(), true);
         long id = parkQueryMapper.nextAdminId();
@@ -94,7 +95,7 @@ public class AdminService {
      * 更新管理员信息
      * 可选择性更新密码（仅当password字段不为空时）；
      * 改密成功后踢掉该管理员的全部会话（本接口拿不到被改者的 token，一律强制重新登录）。
-     * 事务起始锁定该管理员行，与登录共用同一把行锁，避免改密撤销与登录签发并发交错。
+     * 先锁管理员写入互斥行，再锁账号行；账号行锁与登录共用，避免改密撤销与登录签发并发交错。
      *
      * @param id 管理员ID
      * @param request 新的管理员信息
@@ -103,26 +104,16 @@ public class AdminService {
      */
     @Transactional
     public AdminItem updateAdmin(long id, AdminUpsertRequest request) {
-        AdminItem current = parkQueryMapper.getAdmin(id);
+        // 复用管理员发号器行作为稳定互斥锁；所有管理员写入都先锁它，再锁账号。
+        // 保护判断只使用锁定读取，不能根据旧事务快照决定是否跳过检查。
+        parkQueryMapper.lockAdminMutations();
+        AdminItem current = parkQueryMapper.lockAdminById(id);
         if (current == null) {
             throw new IllegalArgumentException("管理员不存在");
         }
-        if (isEnabledSuper(current) && demotesOrDisablesSuper(request)) {
-            // 锁序统一为「先锁全部可用超管行（计数），再锁目标行」，避免两个并发降级互持行锁死锁
-            int enabledSupers = parkQueryMapper.countEnabledSuperAdmins();
-            current = parkQueryMapper.lockAdminById(id);
-            if (current == null) {
-                throw new IllegalArgumentException("管理员不存在");
-            }
-            // 最后一个可用超级管理员不允许被降级或禁用，否则系统将无人可管理管理员
-            if (isEnabledSuper(current) && demotesOrDisablesSuper(request) && enabledSupers <= 1) {
-                throw new IllegalArgumentException("系统至少保留一个可用的超级管理员");
-            }
-        } else {
-            current = parkQueryMapper.lockAdminById(id);
-            if (current == null) {
-                throw new IllegalArgumentException("管理员不存在");
-            }
+        if (isEnabledSuper(current) && demotesOrDisablesSuper(request)
+                && parkQueryMapper.countEnabledSuperAdmins() <= 1) {
+            throw new IllegalArgumentException("系统至少保留一个可用的超级管理员");
         }
         validateAdminAccount(request.account(), id);
         parkQueryMapper.updateAdmin(
@@ -145,7 +136,8 @@ public class AdminService {
      */
     @Transactional
     public void deleteAdmin(long id) {
-        AdminItem current = parkQueryMapper.getAdmin(id);
+        parkQueryMapper.lockAdminMutations();
+        AdminItem current = parkQueryMapper.lockAdminById(id);
         if (current == null) {
             throw new IllegalArgumentException("管理员不存在");
         }

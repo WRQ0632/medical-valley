@@ -15,6 +15,12 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 
+/**
+ * 为事务方法记录操作者、资源标识、请求 ID、执行结果和耗时。
+ *
+ * @author Medical Valley
+ * @date 2026/10/16
+ */
 @Aspect
 @Component
 public class OperationLogAspect {

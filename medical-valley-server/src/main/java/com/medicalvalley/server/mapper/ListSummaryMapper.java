@@ -8,16 +8,30 @@ import org.apache.ibatis.annotations.*;
 /** SQL 标识符仅从静态白名单取得；聚合不受列表分页影响。 */
 @Mapper
 public interface ListSummaryMapper {
+    /** 各资源的总量及适用的扩展指标。 */
     record Totals(long total, BigDecimal amount, long nearExpiryCount, long todayLoginCount) {}
+    /** 某一状态或类别的记录数量。 */
     record Bucket(String name, long count) {}
+    /**
+     * 查询资源总量及其扩展指标。
+     * @param resource 静态白名单中的资源代码
+     * @return 总量、金额和适用的提醒指标
+     */
     @SelectProvider(type = Sql.class, method = "totals")
     @Options(useCache = false, flushCache = Options.FlushCachePolicy.TRUE)
     Totals totals(@Param("resource") String resource);
+    /**
+     * 按状态或类型统计资源数量。
+     * @param resource 静态白名单中的资源代码
+     * @param dimension 统计维度，支持 {@code status} 或 {@code type}
+     * @return 各分类及其数量
+     */
     @SelectProvider(type = Sql.class, method = "buckets")
     @Options(useCache = false, flushCache = Options.FlushCachePolicy.TRUE)
     List<Bucket> buckets(@Param("resource") String resource, @Param("dimension") String dimension);
 
     class Sql {
+        /** 将资源代码映射到固定表名，禁止直接拼入调用方输入。 */
         public static String table(String resource) {
             return switch (resource) {
                 case "contract" -> "mv_contract";
@@ -32,6 +46,11 @@ public interface ListSummaryMapper {
             };
         }
         private static String where(String resource) { return ""; }
+        /**
+         * 构造企业端状态统计条件，限定到认证用户可见的数据。
+         * @param args Mapper 参数及已认证的企业和用户 ID
+         * @return MyBatis SQL 模板
+         */
         public static String settlementBuckets(Map<String, Object> args) {
             String resource = (String) args.get("resource");
             String condition = switch (resource) {
@@ -42,6 +61,11 @@ public interface ListSummaryMapper {
             };
             return "SELECT status AS name,COUNT(*) AS count FROM " + table(resource) + " WHERE " + condition + " GROUP BY status";
         }
+        /**
+         * 构造指定资源的全量指标查询。
+         * @param args Mapper 参数
+         * @return MyBatis SQL 模板
+         */
         public static String totals(Map<String, Object> args) {
             String resource = (String) args.get("resource");
             String amount = "contract".equals(resource) ? "COALESCE(SUM(amount),0)" : "0";
@@ -50,6 +74,11 @@ public interface ListSummaryMapper {
             String login = "admin".equals(resource) ? "COALESCE(SUM(DATE(last_login)=CURRENT_DATE),0)" : "0";
             return "SELECT COUNT(*) AS total," + amount + " AS amount," + near + " AS nearExpiryCount," + login + " AS todayLoginCount FROM " + table(resource) + where(resource);
         }
+        /**
+         * 按白名单字段构造分类数量查询。
+         * @param args Mapper 参数中的资源代码和统计维度
+         * @return MyBatis SQL 模板
+         */
         public static String buckets(Map<String, Object> args) {
             String resource = (String) args.get("resource");
             String dimension = (String) args.get("dimension");

@@ -7,6 +7,7 @@ import com.medicalvalley.server.modules.space.SpaceUpsertRequest;
 import com.medicalvalley.server.security.RequirePermission;
 import com.medicalvalley.server.service.SpaceService;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,6 +32,13 @@ public class SpaceController {
 
     public SpaceController(SpaceService spaceService) {
         this.spaceService = spaceService;
+    }
+
+    /** 查询空间筛选器可用的楼宇选项。 */
+    @GetMapping("/buildings")
+    @RequirePermission("space:view")
+    public ApiResponse<List<String>> buildings() {
+        return ApiResponse.success(spaceService.listBuildingOptions());
     }
 
     /**

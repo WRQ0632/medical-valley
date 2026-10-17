@@ -3,10 +3,12 @@ package com.medicalvalley.server.controller;
 import com.medicalvalley.server.common.ApiResponse;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.modules.parking.ParkingSpaceItem;
+import com.medicalvalley.server.modules.parking.ParkingBatchAssignmentRequest;
 import com.medicalvalley.server.modules.parking.ParkingUpsertRequest;
 import com.medicalvalley.server.security.RequirePermission;
 import com.medicalvalley.server.service.ParkingService;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,6 +33,26 @@ public class ParkingController {
 
     public ParkingController(ParkingService parkingService) {
         this.parkingService = parkingService;
+    }
+
+    /** 查询车位筛选器可用的区域选项。 */
+    @GetMapping("/areas")
+    @RequirePermission("parking:view")
+    public ApiResponse<List<String>> areas() {
+        return ApiResponse.success(parkingService.listAreaOptions());
+    }
+
+    /** 将所选车位批量关联到目标企业或解除关联。
+     * @param request 车位 ID 列表和目标企业 ID
+     * @return 空响应
+     */
+    @PostMapping("/batch-assignment")
+    @RequirePermission("parking:assign")
+    public ApiResponse<Void> assignEnterprise(@Valid @RequestBody ParkingBatchAssignmentRequest request) {
+        Long firstId = request.ids() == null || request.ids().isEmpty() ? null : request.ids().getFirst();
+        parkingService.updateParkingEnterpriseAssignments(
+            firstId, request.ids(), request.enterpriseId());
+        return ApiResponse.success("车位企业关联已更新", null);
     }
 
     /**

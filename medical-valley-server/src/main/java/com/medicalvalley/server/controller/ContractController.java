@@ -69,6 +69,11 @@ public class ContractController {
         return ApiResponse.success(contractService.getAmountTrend());
     }
 
+    /** 查询指定天数内到期的合同。
+     * @param days 到期窗口天数，范围为 1 至 365
+     * @param limit 最多返回条数
+     * @return 即将到期的合同分页结果
+     */
     @GetMapping("/expiring")
     @RequirePermission("contract:view")
     public ApiResponse<PageResponse<ContractItem>> expiring(@RequestParam(defaultValue = "3") int days,

@@ -5,15 +5,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medicalvalley.server.mapper.SessionMapper;
 import com.medicalvalley.server.modules.auth.AuthUser;
 import com.medicalvalley.server.modules.settlement.SettlementAuthUser;
-import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
 
 /**
  * 基于 MySQL 的会话持久化实现（mv_session 表）。
  * 管理端与企业端会话共表，按 user_type 区分，用户信息以 JSON 存入 payload 列；
- * 服务重启后登录态不丢失，InMemorySessionService 保留作回退。
+ * 服务重启后登录态不丢失。
  */
-@Primary
 @Service
 public class DbSessionService implements SessionService {
 
