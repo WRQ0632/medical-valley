@@ -24,6 +24,7 @@ class ApplyTaskIntegrationTest {
     @Autowired org.springframework.test.web.servlet.MockMvc mvc;
     @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
     @Autowired ApplyTaskService tasks;
+    @Autowired ApplyMaterialService applyMaterials;
     @Autowired SettlementService settlement;
     @Autowired JdbcTemplate jdbc;
     @SpyBean ApplyTaskMapper mapper;
@@ -67,6 +68,18 @@ class ApplyTaskIntegrationTest {
             var a=pool.submit(upload); var b=pool.submit(upload); start.countDown();
             assertEquals(1,(a.get(15,TimeUnit.SECONDS)?1:0)+(b.get(15,TimeUnit.SECONDS)?1:0));
             assertEquals(5,tasks.latest(token).materials().size());
+        } finally { pool.shutdownNow(); }
+    }
+    @Test void concurrentFormalApplicationUploadsCannotExceedFiveFiles() throws Exception {
+        long applyId=settlement.submitApply(token,
+            new SettlementApplyRequest("材料并发测试企业","测试","13800000000",null,null,null,null)).applyId();
+        for(int i=0;i<4;i++) applyMaterials.upload(token,applyId,file());
+        var start=new CountDownLatch(1); var pool=Executors.newFixedThreadPool(2);
+        Callable<Boolean> upload=()->{ assertTrue(start.await(5,TimeUnit.SECONDS)); try { applyMaterials.upload(token,applyId,file()); return true; } catch(IllegalArgumentException e) { return false; } };
+        try {
+            var a=pool.submit(upload); var b=pool.submit(upload); start.countDown();
+            assertEquals(1,(a.get(15,TimeUnit.SECONDS)?1:0)+(b.get(15,TimeUnit.SECONDS)?1:0));
+            assertEquals(5,applyMaterials.list(token,applyId).size());
         } finally { pool.shutdownNow(); }
     }
     @Test void httpUploadDownloadAndConfirmedSubmission() throws Exception {

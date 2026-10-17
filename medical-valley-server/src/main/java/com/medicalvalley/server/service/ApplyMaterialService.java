@@ -1,7 +1,8 @@
 package com.medicalvalley.server.service;
 
 import com.medicalvalley.server.mapper.ApplyMaterialMapper;
-import com.medicalvalley.server.modules.apply.ApplyItem;
+import com.medicalvalley.server.mapper.ApplyQueries.LockedApply;
+import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.settlement.ApplyMaterialItem;
 import java.io.IOException;
 import java.util.HashMap;
@@ -31,10 +32,13 @@ public class ApplyMaterialService {
 
     private final SettlementService settlementService;
     private final ApplyMaterialMapper applyMaterialMapper;
+    private final ParkQueryMapper parkQueryMapper;
 
-    public ApplyMaterialService(SettlementService settlementService, ApplyMaterialMapper applyMaterialMapper) {
+    public ApplyMaterialService(SettlementService settlementService, ApplyMaterialMapper applyMaterialMapper,
+                                ParkQueryMapper parkQueryMapper) {
         this.settlementService = settlementService;
         this.applyMaterialMapper = applyMaterialMapper;
+        this.parkQueryMapper = parkQueryMapper;
     }
 
     /**
@@ -75,12 +79,18 @@ public class ApplyMaterialService {
      */
     @Transactional
     public ApplyMaterialItem upload(String token, long applyId, MultipartFile file) throws IOException {
-        ApplyItem apply = settlementService.requireApplyVisible(token, applyId);
-        if (!List.of("pending", "processing").contains(apply.status())) {
+        settlementService.requireApplyVisible(token, applyId);
+        // 与审批/删除路径共用申请行锁；锁后重查状态并在同一事务内计数、插入，避免并发超限。
+        LockedApply lockedApply = parkQueryMapper.lockApply(applyId);
+        if (lockedApply == null) {
+            throw new IllegalArgumentException("入驻申请不存在");
+        }
+        if (!List.of("pending", "processing").contains(lockedApply.status())) {
             throw new IllegalArgumentException("当前申请状态不支持补充材料");
         }
         String fileName = file.getOriginalFilename();
-        validateMaterial(fileName, file.getSize(), file.getContentType(), applyMaterialMapper.countByApplyId(applyId));
+        long currentCount = applyMaterialMapper.lockIdsByApplyId(applyId).size();
+        validateMaterial(fileName, file.getSize(), file.getContentType(), currentCount);
         long ownerUserId = settlementService.getCurrentUser(token).enterpriseUserId();
         Map<String, Object> values = new HashMap<>();
         values.put("applyId", applyId);
@@ -90,7 +100,11 @@ public class ApplyMaterialService {
         values.put("sizeBytes", file.getSize());
         values.put("content", file.getBytes());
         applyMaterialMapper.insert(values);
-        return applyMaterialMapper.findById((long) values.get("id"));
+        Object generatedId = values.get("id");
+        if (!(generatedId instanceof Number id)) {
+            throw new IllegalStateException("申请材料保存失败");
+        }
+        return applyMaterialMapper.findById(id.longValue());
     }
 
     /**

@@ -45,12 +45,13 @@ public interface ApplyMaterialMapper {
     ApplyMaterialItem findById(@Param("id") long id);
 
     /**
-     * 统计指定申请的材料数量。
+     * 锁定读取指定申请的现有材料 ID。
+     * 使用当前读，避免事务较早建立的一致性快照漏掉已提交的并发上传。
      * @param applyId 正式申请 ID
-     * @return 材料数量
+     * @return 当前材料 ID；上传上限为 5，因此结果集有界
      */
-    @Select("SELECT COUNT(*) FROM mv_apply_material WHERE apply_id = #{applyId}")
-    long countByApplyId(@Param("applyId") long applyId);
+    @Select("SELECT id FROM mv_apply_material WHERE apply_id = #{applyId} ORDER BY id LIMIT 5 FOR UPDATE")
+    List<Long> lockIdsByApplyId(@Param("applyId") long applyId);
 
     /** 下载材料所需的文件正文。 */
     record MaterialContent(byte[] content) {}
