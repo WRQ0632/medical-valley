@@ -132,7 +132,7 @@ public class SettlementAuthService {
         }
         if (!("active".equals(current.status()) || "pending".equals(current.status()))) {
             sessionService.removeSettlementSession(token);
-            throw new SecurityException("账号已被禁用，请重新登录");
+            throw new SettlementAccountDisabledException();
         }
         return new SettlementAuthUser(current.account(), current.enterpriseName(), current.id());
     }

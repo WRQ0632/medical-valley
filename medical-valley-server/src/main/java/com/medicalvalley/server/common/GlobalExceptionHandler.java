@@ -1,5 +1,6 @@
 package com.medicalvalley.server.common;
 
+import com.medicalvalley.server.service.SettlementAccountDisabledException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
@@ -62,6 +63,13 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiResponse<Void> handleDuplicateKey(DuplicateKeyException e) {
         return ApiResponse.failure("数据已存在，请勿重复提交");
+    }
+
+    /** 提供稳定错误码，使企业端能区分账号禁用与普通权限不足。 */
+    @ExceptionHandler(SettlementAccountDisabledException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ApiResponse<Void> handleSettlementAccountDisabled(SettlementAccountDisabledException e) {
+        return ApiResponse.failure("SETTLEMENT_ACCOUNT_DISABLED", e.getMessage());
     }
 
     /**

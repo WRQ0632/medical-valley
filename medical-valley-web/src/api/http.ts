@@ -29,6 +29,7 @@ export interface ApiEnvelope<T> {
   success: boolean      // 请求是否成功
   message: string       // 响应消息
   data: T               // 响应数据
+  code?: string         // 可选的稳定业务错误码
 }
 
 /** 优先读取环境变量中的 API 地址，否则使用本地开发地址。 */
@@ -118,16 +119,23 @@ export async function request<T>(
 
       if (!response.ok) {
         let message = `请求失败 (${response.status})`
+        let code: string | undefined
         try {
           const result = await response.json() as Partial<ApiEnvelope<unknown>>
           if (typeof result.message === 'string' && result.message) {
             message = result.message
+          }
+          if (typeof result.code === 'string') {
+            code = result.code
           }
         } catch {
           // 忽略无效的 JSON 响应体
         }
         // 401 未授权时清除认证信息并跳转登录页
         if (response.status === 401) {
+          handleUnauthorized(tokenKey, token)
+        } else if (response.status === 403 && tokenKey === 'settlement-token'
+          && code === 'SETTLEMENT_ACCOUNT_DISABLED') {
           handleUnauthorized(tokenKey, token)
         }
         throw new ApiError(message, response.status)

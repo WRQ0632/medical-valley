@@ -46,9 +46,9 @@ function fixture(tokenKey = 'park-token', token = 'old-token', requestOptions = 
   }
   vm.runInNewContext(compiled, context)
   const request = context.exports.request('/api/test', { tokenKey, ...requestOptions })
-  const fail = async () => {
-    release({ ok: false, status: 401, json: async () => ({ message: 'expired' }) })
-    await assert.rejects(request, error => error.status === 401)
+  const fail = async (status = 401, body = { message: 'expired' }) => {
+    release({ ok: false, status, json: async () => body })
+    await assert.rejects(request, error => error.status === status)
   }
   return { storage, redirects, context, fail, get requestInit() { return requestInit } }
 }
@@ -115,4 +115,32 @@ test('current 401 logs out its own system; unauthenticated 401 leaves later logi
   await login.fail()
   assert.equal(login.storage.get('park-token'), 'new-token')
   assert.deepEqual(login.redirects, [])
+})
+
+test('disabled enterprise account clears only its matching session on the dedicated 403 code', async () => {
+  const f = fixture('settlement-token')
+  f.context.window.location.pathname = '/settlement/contract'
+  await f.fail(403, { code: 'SETTLEMENT_ACCOUNT_DISABLED', message: '账号已被禁用，请重新登录' })
+
+  for (const key of ['settlement-token', 'settlement-user-name', 'settlement-user-company', 'settlement-user']) {
+    assert.equal(f.storage.has(key), false, `${key} 应随禁用账号的会话一起清除`)
+  }
+  assert.equal(f.storage.get('park-token'), 'valid-park')
+  assert.deepEqual(f.redirects, ['/settlement/login'])
+})
+
+test('ordinary 403 does not clear session; late disabled-account response preserves a new login', async () => {
+  const forbidden = fixture('settlement-token')
+  forbidden.context.window.location.pathname = '/settlement/contract'
+  await forbidden.fail(403, { message: '无权操作' })
+  assert.equal(forbidden.storage.get('settlement-token'), 'old-token')
+  assert.deepEqual(forbidden.redirects, [])
+
+  const late = fixture('settlement-token')
+  late.context.window.location.pathname = '/settlement/contract'
+  late.storage.set('settlement-token', 'new-settlement')
+  await late.fail(403, { code: 'SETTLEMENT_ACCOUNT_DISABLED', message: '账号已被禁用，请重新登录' })
+  assert.equal(late.storage.get('settlement-token'), 'new-settlement')
+  assert.equal(late.storage.get('settlement-user-name'), '企业账号')
+  assert.deepEqual(late.redirects, [])
 })
