@@ -42,7 +42,7 @@ public class RepairController {
      * @param status 报修状态筛选条件，可选（如：待处理、处理中、已完成）
      * @param type 报修类型筛选条件，可选（如：水电维修、设施损坏）
      * @param page 页码，默认第1页
-     * @param pageSize 每页记录数，默认500条（对齐前端全量展示现状）
+     * @param pageSize 每页记录数，未传时服务端默认500条
      * @return ApiResponse 包含报修分页列表数据
      */
     @GetMapping

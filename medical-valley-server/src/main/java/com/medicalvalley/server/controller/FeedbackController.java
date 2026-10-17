@@ -42,7 +42,7 @@ public class FeedbackController {
      * @param status 反馈状态筛选条件，可选（如：待处理、处理中、已处理）
      * @param type 反馈类型筛选条件，可选（如：建议、投诉、咨询）
      * @param page 页码，默认第1页
-     * @param pageSize 每页记录数，默认500条（对齐前端全量展示现状）
+     * @param pageSize 每页记录数，未传时服务端默认500条
      * @return ApiResponse 包含反馈分页列表数据
      */
     @GetMapping

@@ -49,7 +49,7 @@ public class ApplyController {
      *
      * @param status 申请状态筛选条件，可选（如：待审核、已通过、已拒绝）
      * @param page 页码，默认第1页
-     * @param pageSize 每页记录数，默认500条（对齐前端全量展示现状）
+     * @param pageSize 每页记录数，未传时服务端默认500条
      * @return ApiResponse 包含申请分页列表数据
      */
     @GetMapping

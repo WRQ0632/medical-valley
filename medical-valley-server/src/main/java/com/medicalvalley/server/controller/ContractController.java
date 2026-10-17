@@ -42,7 +42,7 @@ public class ContractController {
      * @param status 合同状态筛选条件，可选（如：生效中、已到期、已终止）
      * @param type 合同类型筛选条件，可选（如：租赁合同、服务合同）
      * @param page 页码，默认第1页
-     * @param pageSize 每页记录数，默认500条（对齐前端全量展示现状）
+     * @param pageSize 每页记录数，未传时服务端默认500条
      * @return ApiResponse 包含合同分页列表数据
      */
     @GetMapping

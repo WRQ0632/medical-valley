@@ -42,7 +42,7 @@ public class AdminController {
      * @param role 角色筛选条件，可选（如：超级管理员、普通管理员）
      * @param department 部门筛选条件，可选
      * @param page 页码，默认第1页
-     * @param pageSize 每页记录数，默认500条（对齐前端全量展示现状）
+     * @param pageSize 每页记录数，未传时服务端默认500条
      * @return ApiResponse 包含管理员分页列表数据
      */
     @GetMapping

@@ -19,6 +19,8 @@ import jakarta.validation.constraints.Size;
  * @param status 状态
  * @param handler 处理人
  * @param progress 处理进度
+ * @param expectedRevision 管理端更新时用于乐观锁校验的版本号，不匹配时返回409
+ * @param requestId 管理端创建工单时使用的UUID幂等键；重试需复用，同键不同内容返回409
  */
 public record RepairUpsertRequest(
     String enterpriseName,

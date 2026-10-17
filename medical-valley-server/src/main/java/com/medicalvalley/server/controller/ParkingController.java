@@ -62,7 +62,7 @@ public class ParkingController {
      * @param area 区域筛选条件，可选（如：A区、B区）
      * @param keyword 搜索关键字，用于匹配车位编号或其他字段，可选
      * @param page 页码，默认第1页
-     * @param pageSize 每页记录数，默认500条（对齐前端全量展示现状）
+     * @param pageSize 每页记录数，未传时服务端默认500条
      * @return ApiResponse 包含车位分页列表数据
      */
     @GetMapping
