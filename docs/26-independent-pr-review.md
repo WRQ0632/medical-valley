@@ -33,6 +33,8 @@ Surefire报告位于`medical-valley-server/target/surefire-reports/`，后续测
 
 ## 最终合并结论与交付身份
 
+后续已将审批对象固定为8e10f6a，并于2026-10-21核实四项检查成功、Draft和无冲突，详见[最终合并审批单](27-merge-approval.md)；[目标环境表](28-target-environment-checklist.md)仍有待负责人确认项。此补录不改写下方历史run或制品收据。
+
 独立agent发现的P2已修复并复审通过，未留下已证实的代码阻断项；修复提交已通过下列真实CI，技术层面可进入人工合并审批；后续文档提交的head仍须核对对应Checks。PR保持Draft，当前不合并main、不部署生产。目标环境配置、实际迁移差异、恢复窗口和真实模型质量仍沿用[发布清单](21-release-and-rollback.md)的未验收边界。
 
 历史固定交付物继续属于`839de80d69337a20c4e5f2dc21e2e97d7311c7e2`与[push CI #16](https://github.com/WRQ0632/medical-valley/actions/runs/39452091626)，准确校验值见[交付记录](25-candidate-delivery.md)。本轮修改交付工具，旧CI不证明新守卫已在Actions通过；新run产生的同名artifact属于新源码SHA，不能替换旧收据或宣称字节相同。本轮无需重写历史原件。

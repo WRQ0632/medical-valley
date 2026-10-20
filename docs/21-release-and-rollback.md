@@ -2,11 +2,13 @@
 
 本清单适用于当前24表版本，2026-10-20已用两个全新MySQL9.6.0实例和合成数据演练。这里准备发布步骤，不代表已批准部署、已执行生产迁移或已确认正式数据库版本。本工作区禁止连接127.0.0.1:3306的medical_valley、读取backups或调用真实模型，编写流程不解除这些限制。
 
+合并身份与人工决定统一见[审批单](27-merge-approval.md)，目标环境填报见[静态核对表](28-target-environment-checklist.md)。本页保留既有演练步骤与历史证据，目标状态不从历史结果推定。
+
 ## 发布前必须确认
 
 | 项目 | 通过标准 / 当前情况 |
 |---|---|
-| 发布身份 | 记录审核后的提交SHA、版本号和发布负责人。候选e4b4765已推送独立分支并通过真实CI，见[候选记录](22-candidate-ci.md)；正式版本号和负责人仍待确认。 |
+| 发布身份 | 记录审核后的提交SHA、版本号和发布负责人。当前合并审批对象8e10f6a及其4项检查见[审批单](27-merge-approval.md)，各历史归档仍保留原SHA/run；正式发布SHA、版本号和负责人待确认。 |
 | 数据库 | 记录目标主机/端口/schema、实际MySQL版本、备份责任人与恢复目标。本机验证9.6.0，后续Actions隔离验证9.7.2通过；正式目标版本仍未知。 |
 | 迁移差异 | 逐项核对目标列/索引/约束和迁移依赖；文件存在不等于已执行。无版本表，不能机械重放所有历史脚本。见[SQL清单](../medical-valley-server/sql/README.md)。 |
 | 一致性窗口 | 约定停止写入的时间T0、可接受数据损失和恢复时限；记录写入口、定时/启动作业及其他写入进程是否已停止。逻辑快照期间不得并行DDL。 |
@@ -104,7 +106,7 @@ python3 medical-valley-server/scripts/accept_backup_restore.py \
 
 后端CI现在使用两个一次性服务容器：源映射主机127.0.0.1:13390，恢复容器只映射127.0.0.1:13391供受控后端HTTP验收。先核实容器ID/镜像、MySQL版本/datadir/port与不同UUID，再初始化独立ci schema；备份恢复用容器内与服务匹配的mysql/mysqldump，不依赖runner上未知版本的客户端。容器入口仅接受GitHub Actions提供的显式ID，不能用于本机现有库。密码只通过环境传给客户端，不进入命令参数。
 
-CI当前运行38项Python工具回归、两实例备份恢复、Maven verify和Surefire门禁，最后always删除私有dump、会话和配置，不上传这些文件或含环境属性的原始XML报告。候选e4b4765的真实Actions已在两个MySQL9.7.2容器通过：备份恢复81项、后端232项无跳过、前端99项及构建/lint均通过，且只保存两份候选摘要，见[运行证据](22-candidate-ci.md)。CI已补受控恢复后端和恢复HTTP脚本，efd18a7真实Actions通过32项（含清空旧会话后重新登录/退出），见[草稿PR审查记录](23-draft-pr-review.md)。恢复HTTP通过后才生成/上传server摘要。当前另在内容门禁后固定实际JAR和显式同源API静态归档，新增2份交付artifact（30天），保留原2份摘要（14天）；仅包含应用payload、清单和校验文件，不含SQL、会话、私密配置或日志。固定源码SHA、具体run/artifact和tar.gz校验值见[候选交付记录](25-candidate-delivery.md)。
+CI当前运行41项Python工具回归（新增源码身份守卫回归及真实CI见[独立复核](26-independent-pr-review.md)）、两实例备份恢复、Maven verify和Surefire门禁，最后always删除私有dump、会话和配置，不上传这些文件或含环境属性的原始XML报告。候选e4b4765的真实Actions已在两个MySQL9.7.2容器通过：备份恢复81项、后端232项无跳过、前端99项及构建/lint均通过，且只保存两份候选摘要，见[运行证据](22-candidate-ci.md)。CI已补受控恢复后端和恢复HTTP脚本，efd18a7真实Actions通过32项（含清空旧会话后重新登录/退出），见[草稿PR审查记录](23-draft-pr-review.md)。恢复HTTP通过后才生成/上传server摘要。当前另在内容门禁后固定实际JAR和显式同源API静态归档，新增2份交付artifact（30天），保留原2份摘要（14天）；仅包含应用payload、清单和校验文件，不含SQL、会话、私密配置或日志。固定源码SHA、具体run/artifact和tar.gz校验值见[候选交付记录](25-candidate-delivery.md)。
 
 | 本机原生演练实测（早于候选CI） | 结果 |
 |---|---|
