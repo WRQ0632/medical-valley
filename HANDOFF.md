@@ -7,7 +7,7 @@
 单独一轮重核完整PR，优先权限/归属/材料/事务/迁移；发现问题直接修复补回归。固定候选源码SHA、JAR、前端静态包、SHA256与安全内容清单，更新文档和交接。PR #1保持Draft，不合并main、不部署生产，不访问业务库/备份或真实模型。
 
 ## 已完成与当前变更
-已读前轮交接并单独重核高风险链路。发现交付内容路径/符号链接漏检，新增4方法修复前7子断言失败、修复后通过；新增package_candidate与6项回归。CI将上传实际JAR/静态归档、receipt/SHA256SUMS，不只摘要。docs25记录审查范围、门禁、固定CI artifact地址和两份tar.gz校验值；PR描述已同步交付与审查边界。应用运行代码无新增修改。
+已读前轮交接并单独重核高风险链路。发现交付内容路径/符号链接漏检，新增4方法修复前7子断言失败、修复后通过；新增package_candidate与6项回归。CI将上传实际JAR/静态归档、receipt/SHA256SUMS，不只摘要。docs25记录审查范围、门禁、固定CI artifact地址和两份tar.gz校验值；docs21/22同步现行38工具用例及4份artifact契约，旧只上传JSON记录保留为历史；PR描述已同步交付与审查边界。应用运行代码无新增修改。
 
 ## 验证证据
 本轮Python38通过；12类无数据库后端单元/最小上下文63项通过，离线clean verify成功；前端112项、lint与显式空API构建通过。YAML/Ruby、14条bash -n、Python AST与diff检查通过。日志/private/tmp/mv-delivery-{tools,unit,web-test,web-lint,web-build}.log。

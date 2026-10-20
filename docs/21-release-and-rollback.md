@@ -104,7 +104,7 @@ python3 medical-valley-server/scripts/accept_backup_restore.py \
 
 后端CI现在使用两个一次性服务容器：源映射主机127.0.0.1:13390，恢复容器只映射127.0.0.1:13391供受控后端HTTP验收。先核实容器ID/镜像、MySQL版本/datadir/port与不同UUID，再初始化独立ci schema；备份恢复用容器内与服务匹配的mysql/mysqldump，不依赖runner上未知版本的客户端。容器入口仅接受GitHub Actions提供的显式ID，不能用于本机现有库。密码只通过环境传给客户端，不进入命令参数。
 
-CI运行28项Python工具回归、两实例备份恢复、Maven verify和Surefire门禁，最后always删除私有dump、会话和配置，不上传这些文件或含环境属性的原始XML报告。候选e4b4765的真实Actions已在两个MySQL9.7.2容器通过：备份恢复81项、后端232项无跳过、前端99项及构建/lint均通过，且只保存两份候选摘要，见[运行证据](22-candidate-ci.md)。CI已补受控恢复后端和恢复HTTP脚本，efd18a7真实Actions通过32项（含清空旧会话后重新登录/退出），见[草稿PR审查记录](23-draft-pr-review.md)。恢复HTTP通过后才生成/上传server摘要。
+CI当前运行38项Python工具回归、两实例备份恢复、Maven verify和Surefire门禁，最后always删除私有dump、会话和配置，不上传这些文件或含环境属性的原始XML报告。候选e4b4765的真实Actions已在两个MySQL9.7.2容器通过：备份恢复81项、后端232项无跳过、前端99项及构建/lint均通过，且只保存两份候选摘要，见[运行证据](22-candidate-ci.md)。CI已补受控恢复后端和恢复HTTP脚本，efd18a7真实Actions通过32项（含清空旧会话后重新登录/退出），见[草稿PR审查记录](23-draft-pr-review.md)。恢复HTTP通过后才生成/上传server摘要。当前另在内容门禁后固定实际JAR和显式同源API静态归档，新增2份交付artifact（30天），保留原2份摘要（14天）；仅包含应用payload、清单和校验文件，不含SQL、会话、私密配置或日志。固定源码SHA、具体run/artifact和tar.gz校验值见[候选交付记录](25-candidate-delivery.md)。
 
 | 本机原生演练实测（早于候选CI） | 结果 |
 |---|---|
