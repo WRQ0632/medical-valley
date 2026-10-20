@@ -1,3 +1,4 @@
+import { chatFixture } from './chat-fixtures.mjs'
 const today = '2026-10-20'
 const base = {
   id: 1,
@@ -243,6 +244,7 @@ export async function mockApi(req, res) {
       } catch {}
     }
   }
+  if (await chatFixture({ path, scenario, res, ok })) return
   if (path === '/api/auth/login')
     return ok(res, {
       token: 'mock-park-' + (body.username === 'property' ? 'property' : 'super'),
