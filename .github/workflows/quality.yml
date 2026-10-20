@@ -27,11 +27,25 @@ jobs:
       - run: npm test
       - run: npm run lint
       - run: npm run build
+        env:
+          VITE_API_BASE_URL: ''
 
       - name: Record candidate web manifest
         run: |
           python3 ../medical-valley-server/scripts/release_manifest.py --kind web --input dist \
             --output "$RUNNER_TEMP/candidate-web-manifest.json"
+
+      - name: Freeze candidate web delivery
+        run: |
+          python3 ../medical-valley-server/scripts/package_candidate.py --kind web --input dist \
+            --output-dir "$RUNNER_TEMP/candidate-web-delivery" --web-api-base ''
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: candidate-web-delivery
+          path: ${{ runner.temp }}/candidate-web-delivery/
+          if-no-files-found: error
+          retention-days: 30
 
       - uses: actions/upload-artifact@v7
         with:
@@ -131,6 +145,18 @@ jobs:
         run: |
           python3 scripts/release_manifest.py --kind server --input target/medical-valley-server-0.0.1-SNAPSHOT.jar \
             --output "$RUNNER_TEMP/candidate-server-manifest.json"
+
+      - name: Freeze candidate server delivery
+        run: |
+          python3 scripts/package_candidate.py --kind server --input target/medical-valley-server-0.0.1-SNAPSHOT.jar \
+            --output-dir "$RUNNER_TEMP/candidate-server-delivery"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: candidate-server-delivery
+          path: ${{ runner.temp }}/candidate-server-delivery/
+          if-no-files-found: error
+          retention-days: 30
 
       - uses: actions/upload-artifact@v7
         with:

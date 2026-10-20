@@ -6,20 +6,39 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import zipfile
+
+
+def safe_artifact_path(name):
+    # Inspect each component, not just the beginning/end of the full relative path.
+    parts = name.rstrip('/').split('/')
+    if not parts or any(not part or part in ('.', '..') or part.startswith('.') for part in parts) or '\\' in name:
+        raise ValueError('Unsafe or hidden candidate artifact path')
+    basename = parts[-1].lower()
+    if (re.fullmatch(r'application[-.]local\.(yml|yaml|properties)', basename)
+            or basename.endswith(('.local.yml', '.local.yaml', '.local.properties', '.sql', '.dump', '.log', '.pem', '.key', '.p12', '.pfx'))
+            or any(part.lower() in ('backups', 'logs') for part in parts)):
+        raise ValueError('Private configuration, backup or key must not be packaged')
 
 
 def manifest(kind, artifact, commit):
     if not re.fullmatch(r'[a-f0-9]{40}', commit):
         raise ValueError('Full source commit SHA required')
     artifact = Path(artifact)
+    if kind not in ('server', 'web'):
+        raise ValueError('Unknown candidate artifact kind')
     if artifact.is_symlink():
         raise ValueError('Candidate artifact must not be a symlink')
     if kind == 'server':
         with zipfile.ZipFile(artifact) as archive:
             names = archive.namelist()
-            if any(name.endswith(('.local.yml', '/.env')) for name in names):
-                raise ValueError('Private local configuration must not be packaged')
+            if len(names) != len(set(names)):
+                raise ValueError('Duplicate candidate JAR entries')
+            for entry in archive.infolist():
+                safe_artifact_path(entry.filename)
+                if stat.S_ISLNK(entry.external_attr >> 16):
+                    raise ValueError('Candidate JAR must not contain symlinks')
             registration = next((name for name in ('META-INF/spring.factories', 'BOOT-INF/classes/META-INF/spring.factories') if name in names), None)
             if not registration or b'StartupSafetyEnvironmentPostProcessor' not in archive.read(registration):
                 raise ValueError('Candidate JAR is missing startup safety registration')
@@ -27,9 +46,15 @@ def manifest(kind, artifact, commit):
     else:
         if not (artifact / 'index.html').is_file():
             raise ValueError('Candidate web directory must contain index.html')
-        files = {path.relative_to(artifact).as_posix(): path for path in artifact.rglob('*') if path.is_file()}
-        if any(path.is_symlink() or name.startswith('.') or name.endswith(('.local.yml', '.sql')) for name, path in files.items()):
-            raise ValueError('Unexpected private file or symlink in candidate web artifact')
+        files = {}
+        for path in artifact.rglob('*'):
+            name = path.relative_to(artifact).as_posix()
+            safe_artifact_path(name)
+            mode = path.lstat().st_mode
+            if stat.S_ISLNK(mode) or not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+                raise ValueError('Candidate web artifact contains a link or special file')
+            if stat.S_ISREG(mode):
+                files[name] = path
     hashes = {name: {'size': path.stat().st_size, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
               for name, path in sorted(files.items())}
     digest = hashlib.sha256(json.dumps(hashes, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
