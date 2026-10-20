@@ -9,6 +9,7 @@ import urllib.parse
 import urllib.request
 
 from review_db import ReviewDatabase, output_directory, review_schema
+from accept_ci_restored_http import NoRedirect
 
 
 def main():
@@ -29,8 +30,11 @@ def main():
     db = ReviewDatabase(args.restore_config)
     db.verify()
     output = output_directory(args.output_dir)
-    actors = json.loads(Path(args.actors_file).read_text())
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    actors_path = Path(args.actors_file)
+    if actors_path.stat().st_mode & 0o077:
+        raise ValueError('Synthetic actors file must have mode 600')
+    actors = json.loads(actors_path.read_text())
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     checks = []
 
     def call(name, path, token=None, *, method='GET', body=None, status=200, binary_hash=None):
@@ -101,6 +105,14 @@ def main():
     call('rollback policy revokes restored enterprise session', '/api/settlement/profile', verified, status=401)
     call('rollback policy revokes restored editing session', '/api/settlement/profile', editing, status=401)
     call('rollback policy revokes restored admin session', '/api/auth/me', park, status=401)
+    login = call('fresh login works with restored password hash', '/api/settlement/auth/login', method='POST',
+                 body={'account': 'restore_verified', 'password': actors['verifiedPassword']})
+    fresh = login['token']
+    profile = call('new session works after restored sessions reset', '/api/settlement/profile', fresh)
+    verify('fresh login retains verified ownership', profile['enterpriseVerified']
+           and login['user']['enterpriseUserId'] == 901)
+    call('fresh session can log out', '/api/settlement/auth/logout', fresh, method='POST')
+    call('logged out fresh session is rejected', '/api/settlement/profile', fresh, status=401)
     report = {'schema': schema, 'checks': checks, 'passed': len(checks), 'realModelCalls': 0,
               'sessionResetOnlyOnSyntheticRestore': True}
     (output / 'restored-api-results.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')

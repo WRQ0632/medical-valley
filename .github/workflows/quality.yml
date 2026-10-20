@@ -60,6 +60,8 @@ jobs:
         image: mysql:9.7
         env:
           MYSQL_ROOT_PASSWORD: ci-only-password
+        ports:
+          - 127.0.0.1:13391:3306
         options: >-
           --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-only-password --silent"
           --health-interval=10s
@@ -115,6 +117,15 @@ jobs:
         run: |
           ./mvnw clean verify
           python3 scripts/check_test_results.py target/surefire-reports
+
+      - name: Verify restored HTTP workflows with an owned isolated backend
+        run: |
+          python3 scripts/accept_ci_restored_http.py \
+            --restore-config "$RUNNER_TEMP/medical-valley-review/restore-config.json" \
+            --schema medical_valley_review_ci_backup_restored \
+            --actors-file "$RUNNER_TEMP/medical-valley-review/backup/restore-actors.json" \
+            --output-dir "$RUNNER_TEMP/medical-valley-review/http" \
+            --jar target/medical-valley-server-0.0.1-SNAPSHOT.jar
 
       - name: Record candidate server manifest
         run: |

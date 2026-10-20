@@ -5,10 +5,12 @@ Never accepts an existing backup or existing schema. No model requests are made.
 Both instance configurations must pass review_db's transport and identity checks.
 """
 import argparse
+import base64
 import hashlib
 import json
 from pathlib import Path
 import re
+import secrets
 import uuid
 
 from accept_materials import pdf_fixture
@@ -30,11 +32,16 @@ def seed(db, schema, private):
     payload = {'enterpriseName': '合成恢复企业', 'contactName': '测试', 'contactPhone': '13800000000',
                'industry': '测试行业', 'scale': '50人以下', 'address': '合成地址', 'description': '草稿内容🧪'}
     enterprise_token, editing_token, park_token = (str(uuid.uuid4()) for _ in range(3))
+    password = 'Restore1_' + secrets.token_urlsafe(24)
+    salt = secrets.token_bytes(16)
+    password_hash = 'pbkdf2$120000$' + base64.b64encode(salt).decode() + '$' + base64.b64encode(
+        hashlib.pbkdf2_hmac('sha256', password.encode(), salt, 120000)).decode()
     db.execute(f"""
 INSERT INTO mv_enterprise_user(id,account,login_password,enterprise_name,enterprise_id,contact_name,phone,status,apply_id,enterprise_verified,verification_revision)
 VALUES(901,'restore_verified','unusable-synthetic-hash','合成恢复企业',1,'测试','13800000000','active',1,1,2),
 (902,'restore_editing','unusable-synthetic-hash','合成草稿企业',NULL,'测试','13800000000','active',NULL,0,0);
 UPDATE mv_apply_record SET owner_user_id=901,enterprise_id=1,status='approved' WHERE id=1;
+UPDATE mv_enterprise_user SET login_password={literal(password_hash)} WHERE id=901;
 UPDATE mv_repair_order SET owner_user_id=901,enterprise_id=1,revision=7 WHERE id=1;
 UPDATE mv_feedback SET owner_user_id=901,enterprise_id=1,reply_content='独立回复🧪' WHERE id=(SELECT v.id FROM (SELECT id FROM mv_feedback ORDER BY id LIMIT 1) v);
 INSERT INTO mv_apply_task(id,owner_user_id,status,revision,payload,apply_id,apply_no)
@@ -70,6 +77,7 @@ UPDATE mv_id_generator SET value=9000 WHERE name='apply';
     ]:
         db.execute(f"INSERT INTO mv_session(token,user_type,user_id,payload,expires_at) VALUES({literal(token)},'{user_type}',{user_id},{literal(json.dumps(payload, ensure_ascii=False))},DATE_ADD(NOW(),INTERVAL 8 HOUR));", schema)
     private_json(private / 'restore-actors.json', {'verifiedToken': enterprise_token, 'editingToken': editing_token,
+                 'verifiedPassword': password,
                  'parkToken': park_token, 'editingTask': editing, 'submittedTask': submitted,
                  'pdfSHA256': hashlib.sha256(pdf).hexdigest(), 'pdfSize': len(pdf)})
     return {'material': hashlib.sha256(pdf).hexdigest(), 'knowledge': hashlib.sha256(original).hexdigest()}
