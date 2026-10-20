@@ -64,3 +64,12 @@
 | 当时四项检查 / 增量变化 | 待填写对应证据；本单快照不自动延续。 |
 | 附加条件 / 负责人与截止时间 | 待填写。 |
 | 发布授权 | 无；不随合并决定自动授予。 |
+
+
+## 审批资料提交与真实CI（2026-10-21）
+
+经用户明确授权，本轮6份文档已在候选分支提交并推送为`ea9cd8fc6ff960aa86febbf7f17741b5343c85ee`；相对8e10f6a仅涉及HANDOFF、docs21/26/27/28/README，没有应用、SQL、依赖或CI脚本变化。8e10f6a仍是本单既有审查基线，ea9cd8f是提交审批资料的后续文档身份，不表示人工批准已发生。
+
+对应[push CI #26](https://github.com/WRQ0632/medical-valley/actions/runs/39457889176)为Success，2分20秒；前端49秒、后端2分15秒。工具回归、完整后端/Surefire门禁、隔离跨实例恢复、恢复HTTP、冻结上传4份artifact及清理步骤成功。恢复HTTP日志明确`{"passed": 32}`、`owned backend stopped`；3条SpyBean弃用警告和2条runner迁移通知未阻断。该run的制品属于完整ea9cd8f，不能改写为既有8e10f6a/6bc2a57或后续文档SHA；未重新下载解包本run制品。
+
+网页文本/截图证据在仓库外`approval-push-20261021/`。后续收尾仅补录本段及交接；其head的push/pull_request四项检查另以当前PR Checks为准，不将#26改记到收尾SHA。正式合并前仍核对当时完整head/base和新增文档范围；PR继续Draft，不合并main、不部署生产，环境确认表仍待填写。
