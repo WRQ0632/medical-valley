@@ -107,6 +107,8 @@ export function useAiChat(scope: AiScope) {
       for (const entry of entries) {
         if (generation !== state.generation || !currentIdentity()) return
         const message = await restoreEntry(entry, sessionId)
+        // 恢复卡片可能继续请求办理任务；等待期间可切换对话或账号。
+        if (generation !== state.generation || !currentIdentity()) return
         if (message) state.messages.value.push(message)
       }
     } catch (error) {

@@ -377,3 +377,29 @@ test('提交失败仍保留材料错误与草稿内容，供用户纠正或重�
   assert.equal(card.payload.enterpriseName, payload.enterpriseName)
   assert.equal(chat.taskError.value, '提交暂时不可用')
 })
+
+for (const action of ['new-conversation', 'select-other', 'account-change']) {
+  test(`历史申请卡片加载期间 ${action} 后，迟到任务不能追加到当前对话`, async () => {
+    const task = deferred()
+    const { chat, setToken } = fixture({
+      getApplyTask: () => task.promise,
+      ai: {
+        listSettlementConversations: async () => [{ sessionId: 'old' }, { sessionId: 'other' }],
+        getSettlementConversation: async id => id === 'old'
+          ? [{ id: 1, role: 'event', eventType: 'apply:create', eventId: 'old-event', payload: { ...payload, taskId: 'task-1' } }]
+          : [{ id: 2, role: 'user', content: '当前对话' }],
+      },
+    })
+    await chat.refreshConversations()
+    const previous = chat.selectConversation('old')
+    await flush()
+    if (action === 'new-conversation') chat.startNewConversation()
+    else if (action === 'select-other') await chat.selectConversation('other')
+    else setToken('replacement-session')
+    const expected = JSON.stringify(chat.messages.value)
+    task.resolve(base())
+    await previous
+    assert.equal(JSON.stringify(chat.messages.value), expected)
+    assert.equal(chat.messages.value.some(message => message.applyCard?.conversationEventId === 'old-event'), false)
+  })
+}
