@@ -181,14 +181,12 @@ public class ApplyTaskService {
         if(row.revision()!=request.expectedRevision()) throw new IllegalArgumentException("任务已更新，请重新加载并核对");
         if(!request.confirmed()) throw new IllegalArgumentException("请先核对申请信息和材料并确认提交");
         var payload=decode(row.payload());
-        if(blank(payload.enterpriseName()) || blank(payload.contactName()) || blank(payload.contactPhone()))
-            throw new IllegalArgumentException("请填写企业名称、联系人和联系电话");
+        // 字段完整性、格式和长度统一由正式提交服务校验，草稿保存仍允许不完整。
         var result=settlement.submitApply(token,payload);
         mapper.attach(id,result.applyId(),owner);
         mapper.submitted(id,result.applyId(),result.applyNo());
         return item(mapper.lock(id,owner));
     }
-    private boolean blank(String value) { return value==null || value.isBlank(); }
     private ApplyTaskItem item(ApplyTaskMapper.Row row) {
         return new ApplyTaskItem(row.id(),row.status(),row.revision(),decode(row.payload()),row.applyId(),row.applyNo(),mapper.materials(row.id()));
     }

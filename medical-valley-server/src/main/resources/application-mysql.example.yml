@@ -5,15 +5,13 @@ spring:
   application:
     name: medical-valley-server
   datasource:
-    url: jdbc:mysql://127.0.0.1:3306/medical_valley?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
-    username: root
-    password: 123456
+    url: ${DB_URL:}
+    username: ${DB_USERNAME:}
+    password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
 mybatis:
   configuration:
     map-underscore-to-camel-case: true
 
-logging:
-  level:
-    com.medicalvalley.server.mapper: debug
+# 不在示例中开启 SQL 参数日志，避免凭据或业务内容被记录。

@@ -10,8 +10,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "app.ai")
 public class AiProperties {
 
-    /** AI 功能总开关：false 时聊天接口直接返回未启用错误事件（AI 模块可拔插） */
-    private boolean enabled = true;
+    /** AI 总开关，默认关闭；聊天、向量、模型目录及连通性测试的外部访问均受此保护。 */
+    private boolean enabled = false;
 
     /** mock 模式：true 时无论有无模型配置都返回逐字 mock 流式回复，供无模型 Key 环境联调前端 */
     private boolean mock = false;
@@ -45,6 +45,12 @@ public class AiProperties {
 
     public void setMock(boolean mock) {
         this.mock = mock;
+    }
+
+    public boolean isExternalCallsEnabled() { return enabled && !mock; }
+
+    public void requireExternalCalls() {
+        if (!isExternalCallsEnabled()) throw new IllegalArgumentException("AI 未启用或处于演示模式，不能访问外部模型服务");
     }
 
     public String getStoreFile() {

@@ -67,5 +67,6 @@ EXECUTE apply_submit_time_stmt;
 DEALLOCATE PREPARE apply_submit_time_stmt;
 
 UPDATE mv_apply_record
-SET submit_time = created_at
+SET submit_time = created_at,
+    updated_at = updated_at
 WHERE submit_time IS NULL;

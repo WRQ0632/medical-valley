@@ -3,7 +3,7 @@
 -- mv_ai_chat_record：AI 对话记录（user / assistant 各一条落库，供审计与多轮记忆回放）
 -- 适用于已初始化的存量数据库；全新执行 mysql_bootstrap.sql 的库无需执行本脚本
 
-USE medical_valley;
+-- 由连接显式选择并核实目标 schema；不切换数据库，可重复执行。
 
 CREATE TABLE IF NOT EXISTS mv_model_config (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,

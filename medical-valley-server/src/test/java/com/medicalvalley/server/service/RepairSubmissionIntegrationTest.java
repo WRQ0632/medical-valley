@@ -4,6 +4,7 @@ import com.medicalvalley.server.common.ResourceConflictException;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.mapper.StatusJobMapper;
 import com.medicalvalley.server.modules.auth.AuthUser;
+import com.medicalvalley.server.modules.admin.AdminUpsertRequest;
 import com.medicalvalley.server.modules.repair.RepairUpsertRequest;
 import com.medicalvalley.server.modules.settlement.*;
 import com.medicalvalley.server.security.UserContext;
@@ -24,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class RepairSubmissionIntegrationTest {
     @Autowired SettlementService settlement;
     @Autowired RepairService repairs;
+    @Autowired AdminService admins;
     @Autowired ParkQueryMapper mapper;
     @Autowired StatusJobMapper jobs;
     @Autowired JdbcTemplate jdbc;
@@ -80,11 +82,19 @@ class RepairSubmissionIntegrationTest {
     }
     @Test void managementAndEnterpriseNamespacesCannotCollideAndManagementRetryUsesSameOrder() {
         var user=user();String id=UUID.randomUUID().toString();var enterprise=settlement.submitRepair(user.token(),request(id,"域隔离"));
-        UserContext.setCurrentUser(new AuthUser("管理员","super",6L));
-        var input=new RepairUpsertRequest(null,null,"ac","域隔离","测试","13800000000","2026-10-13 10:00","pending",null,0,0L,id);
-        var managed=repairs.createManagedRepair(input);assertEquals(managed.id(),repairs.createManagedRepair(input).id());
-        assertNotEquals(enterprise.id(),managed.id());
-        assertNotNull(mapper.repairSubmission("park",6,id));
-        assertThrows(ResourceConflictException.class,()->repairs.createManagedRepair(new RepairUpsertRequest(null,null,"ac","变更内容","测试","13800000000","2026-10-13 10:00","pending",null,0,0L,id)));
+        var admin=admins.createAdmin(new AdminUpsertRequest("repair_admin_"+UUID.randomUUID().toString().replace("-",""),
+            "Test123456","测试管理员","super","测试","13800000000","enabled"));
+        try {
+            UserContext.setCurrentUser(new AuthUser("管理员","super",admin.id()));
+            var input=new RepairUpsertRequest(null,null,"ac","域隔离","测试","13800000000","2026-10-13 10:00","pending",null,0,0L,id);
+            var managed=repairs.createManagedRepair(input);assertEquals(managed.id(),repairs.createManagedRepair(input).id());
+            assertNotEquals(enterprise.id(),managed.id());
+            assertNotNull(mapper.repairSubmission("park",admin.id(),id));
+            assertThrows(ResourceConflictException.class,()->repairs.createManagedRepair(new RepairUpsertRequest(null,null,"ac","变更内容","测试","13800000000","2026-10-13 10:00","pending",null,0,0L,id)));
+        } finally {
+            UserContext.clear();
+            jdbc.update("DELETE FROM mv_repair_submission WHERE user_type='park' AND user_id=?",admin.id());
+            jdbc.update("DELETE FROM mv_admin_user WHERE id=?",admin.id());
+        }
     }
 }

@@ -22,12 +22,14 @@ import org.springframework.stereotype.Component;
 public class AiChatModelFactory {
 
     private final AiModelConfigMapper modelConfigMapper;
+    private final AiProperties properties;
 
     /** 当前生效配置与构建出的模型实例（按配置行 equals 缓存） */
     private volatile BuiltModels cached;
 
-    public AiChatModelFactory(AiModelConfigMapper modelConfigMapper) {
+    public AiChatModelFactory(AiModelConfigMapper modelConfigMapper, AiProperties properties) {
         this.modelConfigMapper = modelConfigMapper;
+        this.properties = properties;
     }
 
     /**
@@ -35,6 +37,7 @@ public class AiChatModelFactory {
      * @return 构建好的模型组合；无启用配置返回 null
      */
     public synchronized BuiltModels models() {
+        if (!properties.isExternalCallsEnabled()) { cached = null; return null; }
         ModelConfigRow row = modelConfigMapper.findEnabled();
         if (row == null) {
             cached = null;

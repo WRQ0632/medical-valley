@@ -10,6 +10,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class AiChatAdmissionTest {
+    private AiProperties enabledProperties() {
+        var properties = new AiProperties();
+        properties.setEnabled(true); // 本类使用 mock/stub，不访问真实模型。
+        return properties;
+    }
     private AiChatService service(AiProperties config,AiChatModelFactory models,ChatRecordService records,AiAdmissionLimiter limiter,AiTrafficProperties traffic) {
         return new AiChatService(config,models,mock(KnowledgeService.class),records,mock(AiConversationService.class),new AiChatMemoryStore(records),mock(SettlementService.class),mock(com.medicalvalley.server.service.ApplyTaskService.class),
             mock(com.medicalvalley.server.service.DashboardService.class),mock(com.medicalvalley.server.service.ContractService.class),
@@ -18,7 +23,7 @@ class AiChatAdmissionTest {
     }
     @Test void disabledOrUnconfiguredServiceDoesNotLeakConcurrency() {
         var traffic=new AiTrafficProperties();var limiter=new AiAdmissionLimiter(traffic,()->0L);
-        var config=new AiProperties();config.setEnabled(false);
+        var config=enabledProperties();config.setEnabled(false);
         var service=service(config,mock(AiChatModelFactory.class),mock(ChatRecordService.class),limiter,traffic);
         try {
             service.chatPark(new AuthUser("测试","park",1L),new ChatRequest(null,"测试"));assertEquals(0,limiter.activeRequests());
@@ -29,7 +34,7 @@ class AiChatAdmissionTest {
     @Test void startupFailureReleasesLeaseAndInvalidSessionDoesNotConsumeAdmission() {
         var traffic=new AiTrafficProperties();var limiter=new AiAdmissionLimiter(traffic,()->0L);
         var models=mock(AiChatModelFactory.class);when(models.models()).thenThrow(new IllegalStateException("测试配置失败"));
-        var service=service(new AiProperties(),models,mock(ChatRecordService.class),limiter,traffic);
+        var service=service(enabledProperties(),models,mock(ChatRecordService.class),limiter,traffic);
         try {
             assertThrows(IllegalArgumentException.class,()->service.chatPark(new AuthUser("测试","park",1L),new ChatRequest("invalid","测试")));
             assertEquals(0,limiter.trackedAccounts());
@@ -38,7 +43,7 @@ class AiChatAdmissionTest {
     }
     @Test void mockRecordFailureReleasesLeaseFromWorker() throws Exception {
         var traffic=new AiTrafficProperties();var limiter=new AiAdmissionLimiter(traffic,()->0L);
-        var config=new AiProperties();config.setMock(true);
+        var config=enabledProperties();config.setMock(true);
         var records=mock(ChatRecordService.class);
         doThrow(new IllegalStateException("测试数据库失败")).when(records).save(anyString(),anyString(),anyString(),anyString(),anyString());
         var service=service(config,mock(AiChatModelFactory.class),records,limiter,traffic);
@@ -118,7 +123,7 @@ class AiChatAdmissionTest {
             };
         final AiChatService chatService;
         PendingProvider() {
-            var config = new AiProperties();
+            var config = enabledProperties();
             config.setEmitterTimeoutMs(500);
             config.setHardRequestTimeoutMs(1000);
             try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
@@ -162,7 +167,7 @@ class AiChatAdmissionTest {
         when(models.models()).thenReturn(new AiChatModelFactory.BuiltModels(
             new com.medicalvalley.server.ai.modules.ModelConfigRow(1,"本地测试","local","test","test",null,true,"",""),model,null));
         var records=mock(ChatRecordService.class);
-        var service=service(new AiProperties(),models,records,limiter,traffic);
+        var service=service(enabledProperties(),models,records,limiter,traffic);
         var user=new AuthUser("测试","park",1L);
         try {
             service.chatPark(user,new ChatRequest(null,"测试"));
@@ -181,7 +186,7 @@ class AiChatAdmissionTest {
 
     @Test void deadlineEndsClientStreamButKeepsRunningProviderConcurrency() throws Exception {
         var traffic=new AiTrafficProperties();var limiter=new AiAdmissionLimiter(traffic,()->0L);
-        var config=new AiProperties();config.setEmitterTimeoutMs(500);
+        var config=enabledProperties();config.setEmitterTimeoutMs(500);
         var handler=new java.util.concurrent.atomic.AtomicReference<dev.langchain4j.model.chat.response.StreamingChatResponseHandler>();
         var model=new dev.langchain4j.model.chat.StreamingChatModel() {
             @Override public void doChat(dev.langchain4j.model.chat.request.ChatRequest request,

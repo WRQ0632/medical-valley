@@ -21,6 +21,7 @@ class KnowledgeServiceTest {
     private KnowledgeService service;
     private KnowledgeDocument publicDocument;
     private KnowledgeDocument internalDocument;
+    private AiProperties properties;
 
     @BeforeEach void setup() {
         documents = mock(KnowledgeDocumentMapper.class);
@@ -39,9 +40,9 @@ class KnowledgeServiceTest {
         var factory = mock(AiChatModelFactory.class);
         when(factory.models()).thenReturn(new AiChatModelFactory.BuiltModels(
             new ModelConfigRow(1, "test", "local", "test", "chat", "embed", true, "", ""), null, embeddings));
-        var properties = new AiProperties();
+        properties = new AiProperties();
+        properties.setEnabled(true); // 下方 embedding 是进程内 stub，不访问外部模型。
         properties.setStoreFile(directory.resolve("store.json").toString());
-        properties.setMock(true);
         service = new KnowledgeService(factory, notices, documents, properties, new KnowledgeDocumentParser());
     }
     @AfterEach void cleanup() { service.destroy(); }
@@ -74,6 +75,7 @@ class KnowledgeServiceTest {
         assertTrue(sources.stream().anyMatch(s -> s.id().equals("2") && s.title().equals("资料2") && s.location().equals("内部条款")));
     }
     @Test void mockModeMarksIndexStatusAsDisabled() throws Exception {
+        properties.setMock(true);
         // mock 模式下 invalidate 后不再停留在「等待建立索引」，而是可区分的 disabled 状态
         service.invalidate();
         long deadline = System.nanoTime() + 2_000_000_000L;
@@ -110,6 +112,7 @@ class KnowledgeServiceTest {
         var notices = mock(AiKnowledgeMapper.class);
         when(notices.listPublishedNotices()).thenReturn(List.of());
         var properties = new AiProperties();
+        properties.setEnabled(true);
         properties.setStoreFile(directory.resolve("store-slow.json").toString());
         var slowService = new KnowledgeService(factory, notices, slowDocuments, properties, new KnowledgeDocumentParser());
         try {

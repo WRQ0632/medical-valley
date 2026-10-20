@@ -5,7 +5,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * 园区管理平台后端应用入口，同时启用定时状态收敛任务。
+ * 园区管理平台后端应用入口；定时任务设施可用，状态作业须显式开启。
  *
  * @author Medical Valley
  * @date 2026/10/16

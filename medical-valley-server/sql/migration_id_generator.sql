@@ -2,7 +2,7 @@
 -- 背景：应用层取号由 SELECT MAX(id)+1 改为发号器（行锁 + LAST_INSERT_ID），消除并发主键冲突风险
 -- 适用于已初始化的存量数据库；全新执行 mysql_bootstrap.sql 的库无需执行本脚本
 
-USE medical_valley;
+-- 由连接显式选择并核实目标 schema；不切换数据库，可重复执行。
 
 CREATE TABLE IF NOT EXISTS mv_id_generator (
     name VARCHAR(64) PRIMARY KEY,

@@ -104,25 +104,20 @@ public class SettlementService {
                 && List.of("pending", "processing").contains(previousApply.status()))) {
             throw new IllegalArgumentException("已有待审核申请或已核验企业，请联系园区管理员");
         }
-        String enterpriseName = request.enterpriseName() != null && !request.enterpriseName().isBlank()
-            ? request.enterpriseName()
-            : currentUser.enterpriseName();
-        String contactName = request.contactName() != null && !request.contactName().isBlank()
-            ? request.contactName()
-            : currentUser.enterpriseName();
-        String contactPhone = request.contactPhone() != null ? request.contactPhone() : "";
+        // 普通表单与办理任务（含 AI 草稿）都经过此入口，不能只依赖 Controller 的 @Valid。
+        var submission = SettlementApplyValidation.forSubmission(request);
 
         ApplyUpsertRequest applyRequest = new ApplyUpsertRequest(
-            enterpriseName,
-            contactName,
-            contactPhone,
+            submission.enterpriseName(),
+            submission.contactName(),
+            submission.contactPhone(),
             LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")),
             "pending",
             null,
-            request.industry(),
-            request.scale(),
-            request.address(),
-            request.description()
+            submission.industry(),
+            submission.scale(),
+            submission.address(),
+            submission.description()
         );
 
         var applyItem = applyService.createApplyForUser(applyRequest, currentUser.enterpriseUserId());

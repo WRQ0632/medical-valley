@@ -69,6 +69,7 @@ public class KnowledgeService implements DisposableBean {
      */
     public ContentRetriever retriever(String scope) {
         if (!List.of("park", "settlement").contains(scope)) throw new IllegalArgumentException("无效的助手类型");
+        if (!properties.isExternalCallsEnabled()) return null;
         var models = modelFactory.models();
         if (models == null || models.embeddingModel() == null) return null;
         return query -> {

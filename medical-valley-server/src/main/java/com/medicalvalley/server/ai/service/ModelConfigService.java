@@ -1,6 +1,7 @@
 package com.medicalvalley.server.ai.service;
 
 import com.medicalvalley.server.ai.config.AiChatModelFactory;
+import com.medicalvalley.server.ai.config.AiProperties;
 import com.medicalvalley.server.ai.mapper.AiModelConfigMapper;
 import com.medicalvalley.server.ai.modules.ModelConfigItem;
 import com.medicalvalley.server.ai.modules.ModelConfigRow;
@@ -25,14 +26,16 @@ public class ModelConfigService {
     private final AiModelConfigMapper modelConfigMapper;
     private final AiChatModelFactory modelFactory;
     private final KnowledgeService knowledgeService;
+    private final AiProperties properties;
 
     public ModelConfigService(
             AiModelConfigMapper modelConfigMapper,
             AiChatModelFactory modelFactory,
-            KnowledgeService knowledgeService) {
+            KnowledgeService knowledgeService, AiProperties properties) {
         this.modelConfigMapper = modelConfigMapper;
         this.modelFactory = modelFactory;
         this.knowledgeService = knowledgeService;
+        this.properties = properties;
     }
 
     /**
@@ -139,6 +142,7 @@ public class ModelConfigService {
      * @return 测试结果（含耗时）
      */
     public ModelConfigTestResult test(ModelConfigTestRequest request) {
+        properties.requireExternalCalls();
         String apiKey = request.apiKey();
         if ((apiKey == null || apiKey.isBlank() || apiKey.contains("****")) && request.id() != null) {
             ModelConfigRow row = modelConfigMapper.findById(request.id());

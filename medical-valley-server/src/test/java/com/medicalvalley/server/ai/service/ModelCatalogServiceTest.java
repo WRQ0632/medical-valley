@@ -11,7 +11,13 @@ import org.junit.jupiter.api.Test;
 class ModelCatalogServiceTest {
     private final AiModelConfigMapper mapper = mock(AiModelConfigMapper.class);
     private final ModelCatalogClient client = mock(ModelCatalogClient.class);
-    private final ModelCatalogService service = new ModelCatalogService(mapper, client);
+    private final ModelCatalogService service = new ModelCatalogService(mapper, client, enabledProperties());
+
+    private static com.medicalvalley.server.ai.config.AiProperties enabledProperties() {
+        var properties = new com.medicalvalley.server.ai.config.AiProperties();
+        properties.setEnabled(true); // 客户端为 mock，仅测试目录凭据路由。
+        return properties;
+    }
 
     private void existing() {
         when(mapper.findById(7L)).thenReturn(new ModelConfigRow(7, "测试", "https://relay.example/v1/",

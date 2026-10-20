@@ -69,7 +69,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(SettlementAccountDisabledException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public ApiResponse<Void> handleSettlementAccountDisabled(SettlementAccountDisabledException e) {
-        return ApiResponse.failure("SETTLEMENT_ACCOUNT_DISABLED", e.getMessage());
+        return ApiResponse.failure(SettlementAccountDisabledException.CODE, e.getMessage());
     }
 
     /**

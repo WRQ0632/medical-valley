@@ -1,7 +1,7 @@
 package com.medicalvalley.server.modules.settlement;
 
 /**
- * 入驻平台申请提交请求参数（与企业端申请表单字段对齐）。
+ * 入驻表单与办理草稿共用的字段结构；正式提交由 SettlementService 统一校验完整性、格式和长度，草稿可不完整。
  * @param enterpriseName 企业名称
  * @param contactName 联系人姓名
  * @param contactPhone 联系电话

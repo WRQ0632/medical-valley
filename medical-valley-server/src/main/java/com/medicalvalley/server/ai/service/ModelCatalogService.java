@@ -1,6 +1,7 @@
 package com.medicalvalley.server.ai.service;
 
 import com.medicalvalley.server.ai.mapper.AiModelConfigMapper;
+import com.medicalvalley.server.ai.config.AiProperties;
 import com.medicalvalley.server.ai.modules.ModelCatalogItem;
 import com.medicalvalley.server.ai.modules.ModelCatalogRequest;
 import java.net.URI;
@@ -18,10 +19,12 @@ import org.springframework.stereotype.Service;
 public class ModelCatalogService {
     private final AiModelConfigMapper configs;
     private final ModelCatalogClient client;
+    private final AiProperties properties;
 
-    public ModelCatalogService(AiModelConfigMapper configs, ModelCatalogClient client) {
+    public ModelCatalogService(AiModelConfigMapper configs, ModelCatalogClient client, AiProperties properties) {
         this.configs = configs;
         this.client = client;
+        this.properties = properties;
     }
 
     /**
@@ -32,6 +35,7 @@ public class ModelCatalogService {
      * @throws IllegalArgumentException 地址、凭证或配置不合法时抛出
      */
     public List<ModelCatalogItem> list(ModelCatalogRequest request) {
+        properties.requireExternalCalls();
         String baseUrl = request.baseUrl().trim();
         // 先校验地址，再处理凭证；已保存的密钥只允许发往原配置地址。
         ModelCatalogClient.modelsUri(baseUrl);

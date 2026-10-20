@@ -5,13 +5,14 @@ import com.medicalvalley.server.common.ApiResponse;
 import com.medicalvalley.server.modules.auth.AuthUser;
 import com.medicalvalley.server.service.AuthService;
 import com.medicalvalley.server.service.SettlementService;
+import com.medicalvalley.server.service.SettlementAccountDisabledException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.AsyncHandlerInterceptor;
 
 /**
  * 认证拦截器。
@@ -19,7 +20,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
  * 区分入驻平台(/api/settlement/)和园区管理平台(/api/**)两种认证方式。
  */
 @Component
-public class AuthInterceptor implements HandlerInterceptor {
+public class AuthInterceptor implements AsyncHandlerInterceptor {
 
     private final AuthService authService;
     private final SettlementService settlementService;
@@ -47,6 +48,7 @@ public class AuthInterceptor implements HandlerInterceptor {
      */
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+        UserContext.clear();
         if (HttpMethod.OPTIONS.matches(request.getMethod())) {
             response.setStatus(HttpServletResponse.SC_OK);
             return true;
@@ -69,7 +71,10 @@ public class AuthInterceptor implements HandlerInterceptor {
                 response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 response.setCharacterEncoding(StandardCharsets.UTF_8.name());
                 response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                objectMapper.writeValue(response.getWriter(), ApiResponse.failure(exception.getMessage()));
+                ApiResponse<Void> failure = exception instanceof SettlementAccountDisabledException
+                    ? ApiResponse.failure(SettlementAccountDisabledException.CODE, exception.getMessage())
+                    : ApiResponse.failure(exception.getMessage());
+                objectMapper.writeValue(response.getWriter(), failure);
                 return false;
             } catch (IllegalArgumentException exception) {
                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
@@ -103,6 +108,12 @@ public class AuthInterceptor implements HandlerInterceptor {
      */
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
+        UserContext.clear();
+    }
+
+    /** SSE 转入异步处理时原请求线程即被释放，必须在此清理其身份。 */
+    @Override
+    public void afterConcurrentHandlingStarted(HttpServletRequest request, HttpServletResponse response, Object handler) {
         UserContext.clear();
     }
 }
