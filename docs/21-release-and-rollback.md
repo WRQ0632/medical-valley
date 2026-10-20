@@ -102,9 +102,9 @@ python3 medical-valley-server/scripts/accept_backup_restore.py \
 
 `.github/workflows/quality.yml`仍使用当前官方存在的[checkout v7](https://github.com/actions/checkout/blob/main/CHANGELOG.md)、[setup-node v7](https://github.com/actions/setup-node)、[setup-java v6](https://github.com/actions/setup-java)与[mysql:9.7](https://hub.docker.com/_/mysql/tags)。Java21与Node24配置保留。核实标签存在不代表其在本项目运行通过。
 
-后端CI现在使用两个一次性服务容器：源映射主机127.0.0.1:13390，恢复容器不暴露主机端口。先核实容器ID/镜像、MySQL版本/datadir/port与不同UUID，再初始化独立ci schema；备份恢复用容器内与服务匹配的mysql/mysqldump，不依赖runner上未知版本的客户端。容器入口仅接受GitHub Actions提供的显式ID，不能用于本机现有库。密码只通过环境传给客户端，不进入命令参数。
+后端CI现在使用两个一次性服务容器：源映射主机127.0.0.1:13390，恢复容器只映射127.0.0.1:13391供受控后端HTTP验收。先核实容器ID/镜像、MySQL版本/datadir/port与不同UUID，再初始化独立ci schema；备份恢复用容器内与服务匹配的mysql/mysqldump，不依赖runner上未知版本的客户端。容器入口仅接受GitHub Actions提供的显式ID，不能用于本机现有库。密码只通过环境传给客户端，不进入命令参数。
 
-CI运行20项Python工具回归、两实例备份恢复、Maven verify和Surefire门禁，最后always删除私有dump、会话和配置，不上传这些文件或含环境属性的原始XML报告。候选e4b4765的真实Actions已在两个MySQL9.7.2容器通过：备份恢复81项、后端232项无跳过、前端99项及构建/lint均通过，且只保存两份候选摘要，见[运行证据](22-candidate-ci.md)。CI目前未自动跑恢复后的HTTP脚本，该项仍仅由本轮原生9.6演练完成。
+CI运行28项Python工具回归、两实例备份恢复、Maven verify和Surefire门禁，最后always删除私有dump、会话和配置，不上传这些文件或含环境属性的原始XML报告。候选e4b4765的真实Actions已在两个MySQL9.7.2容器通过：备份恢复81项、后端232项无跳过、前端99项及构建/lint均通过，且只保存两份候选摘要，见[运行证据](22-candidate-ci.md)。CI已补受控恢复后端和恢复HTTP脚本，efd18a7真实Actions通过32项（含清空旧会话后重新登录/退出），见[草稿PR审查记录](23-draft-pr-review.md)。恢复HTTP通过后才生成/上传server摘要。
 
 | 本机原生演练实测（早于候选CI） | 结果 |
 |---|---|

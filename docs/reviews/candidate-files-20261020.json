@@ -1,0 +1,2826 @@
+{
+  "base": "24786f7fea210413d97a3b8c38614d38180fce7b",
+  "head": "baef3363ee62ab0737725ec5237fde232d705ee0",
+  "files": 401,
+  "groups": {
+    "build-ci-development": 12,
+    "documentation": 32,
+    "acceptance-tooling": 14,
+    "database": 19,
+    "backend-runtime": 154,
+    "backend-tests": 45,
+    "frontend-runtime": 105,
+    "frontend-tests": 20
+  },
+  "privatePathOrCredentialPatternFindings": [],
+  "scope": "Full base...head path inventory and pattern screening; focused semantic review and regression evidence in docs/23-draft-pr-review.md. Not an independent security audit.",
+  "changes": [
+    {
+      "path": ".env.example",
+      "group": "build-ci-development",
+      "added": "2",
+      "deleted": "0",
+      "headSHA256": "59c9607bb3f271eba46fb2bdfa8c7a8ebf2c2508f322a29c67ddf5e1389a6949"
+    },
+    {
+      "path": ".github/workflows/quality.yml",
+      "group": "build-ci-development",
+      "added": "151",
+      "deleted": "0",
+      "headSHA256": "22f0a4d3f6ccab070621b25594e62b75891f370ff525edd274b17d2a8cf6cefe"
+    },
+    {
+      "path": ".gitignore",
+      "group": "build-ci-development",
+      "added": "4",
+      "deleted": "0",
+      "headSHA256": "44e468a143af6f1ca5962324cac6c6a78e2808d0a09b4f2f42977f75f54eddbc"
+    },
+    {
+      "path": ".idea/compiler.xml",
+      "group": "build-ci-development",
+      "added": "0",
+      "deleted": "1",
+      "headSHA256": "67fbe73aab9c5f6107c6b20b92c3aed9d9fd6251b68c894f7b1baa314a0eab9b"
+    },
+    {
+      "path": ".idea/doNotAskNotifications.xml",
+      "group": "build-ci-development",
+      "added": "10",
+      "deleted": "0",
+      "headSHA256": "fc51c61a7347efc344f0416d811539030806dfd9dab9e9b930a7968a18e21566"
+    },
+    {
+      "path": ".idea/inspectionProfiles/Project_Default.xml",
+      "group": "build-ci-development",
+      "added": "1",
+      "deleted": "0",
+      "headSHA256": "7d340b0d998b6a9e9b797c91b984a46959c248c192415b44431b65d92409f347"
+    },
+    {
+      "path": "AGENTS.md",
+      "group": "documentation",
+      "added": "71",
+      "deleted": "0",
+      "headSHA256": "f3a768c4b6f0619b8cf9f7ce784f84a2b74562a72bae387d079b3c0884804cf8"
+    },
+    {
+      "path": "HANDOFF.md",
+      "group": "documentation",
+      "added": "22",
+      "deleted": "0",
+      "headSHA256": "7e73ec30c4023a9d413062c3108c7f441b1e37f7c0ddab2a9d5f522ce6195d26"
+    },
+    {
+      "path": "README.md",
+      "group": "documentation",
+      "added": "82",
+      "deleted": "21",
+      "headSHA256": "e41bef53705c30f50714432efa1ea7e100a901d49015499c178bf74577718ce2"
+    },
+    {
+      "path": "docker-compose.yml",
+      "group": "build-ci-development",
+      "added": "16",
+      "deleted": "15",
+      "headSHA256": "87f216774b890b54c9d537541a7c36a7f77ab2dc8dd6a18ec2d16605bed3da6a"
+    },
+    {
+      "path": "docs/01-project-overview.md",
+      "group": "documentation",
+      "added": "10",
+      "deleted": "6",
+      "headSHA256": "017f6f9c201987386fe4884fa38cd251f1f67e2d260c4fe2db1640522b03a5f1"
+    },
+    {
+      "path": "docs/02-backend-architecture.md",
+      "group": "documentation",
+      "added": "42",
+      "deleted": "31",
+      "headSHA256": "a23bbb19b66b88048b949d47995f0d8fdc5377252015bfeb12bb06ba4c6c9bd6"
+    },
+    {
+      "path": "docs/03-api-reference.md",
+      "group": "documentation",
+      "added": "135",
+      "deleted": "29",
+      "headSHA256": "3da9784d6bcf5d660ae5c84f8750c854ecfc368685216cb88abeb073a33e282a"
+    },
+    {
+      "path": "docs/04-database-design.md",
+      "group": "documentation",
+      "added": "58",
+      "deleted": "12",
+      "headSHA256": "702fc4f3ccf84e58bad723744aa011eda966c6c7abe7a2794026f18fe7d9f37f"
+    },
+    {
+      "path": "docs/05-security-and-permissions.md",
+      "group": "documentation",
+      "added": "33",
+      "deleted": "11",
+      "headSHA256": "3bb8650a4e17555470b12541ec9d1d2c13f19eb07cb8ff66d93a00a856173d67"
+    },
+    {
+      "path": "docs/06-frontend-architecture.md",
+      "group": "documentation",
+      "added": "160",
+      "deleted": "31",
+      "headSHA256": "c885ff35c37587ec395332bdb5b369f82e9aa20505a2249c497d5f8a92ffcc34"
+    },
+    {
+      "path": "docs/07-deployment-and-configuration.md",
+      "group": "documentation",
+      "added": "139",
+      "deleted": "36",
+      "headSHA256": "8a6a7d06d68ae798e367f6d593004b13ff84d52f8ba35c7eccf705934905d252"
+    },
+    {
+      "path": "docs/08-known-issues.md",
+      "group": "documentation",
+      "added": "128",
+      "deleted": "4",
+      "headSHA256": "e7f6a3b715212e5f849ec8266ee8b4337dfac3e1992750549ede7a0987e067f2"
+    },
+    {
+      "path": "docs/09-ai-agent-plan.md",
+      "group": "documentation",
+      "added": "23",
+      "deleted": "9",
+      "headSHA256": "f631ece64a4ad79dbf6a74f50983af6e697be2c070abed331af2f3b207ea3d38"
+    },
+    {
+      "path": "docs/10-knowledge-base.md",
+      "group": "documentation",
+      "added": "64",
+      "deleted": "0",
+      "headSHA256": "0b9cb9c9b419d51b70a705160a5fa6a2426384b23693f997d9d0d35030ac91aa"
+    },
+    {
+      "path": "docs/11-enterprise-isolation.md",
+      "group": "documentation",
+      "added": "50",
+      "deleted": "0",
+      "headSHA256": "483646319685b2b1e5bd68ffd2c92d4f0cfa738f43c40ce39ee027341b5f8e02"
+    },
+    {
+      "path": "docs/12-enterprise-verification.md",
+      "group": "documentation",
+      "added": "52",
+      "deleted": "0",
+      "headSHA256": "f1f9450f59f42049fb1c213ed722fa6841dddf48ed0216eec4cb0e3b72bae529"
+    },
+    {
+      "path": "docs/13-ai-traffic-control.md",
+      "group": "documentation",
+      "added": "65",
+      "deleted": "0",
+      "headSHA256": "d9a2db5ed4fe302282308e72b3de13f384e1768f3860ee5e5674658f7b0d2efb"
+    },
+    {
+      "path": "docs/14-server-pagination.md",
+      "group": "documentation",
+      "added": "44",
+      "deleted": "0",
+      "headSHA256": "7db8c133bbf85097efa321473a77a7220e9d23a851620a7f36fdb81ed18d3b2e"
+    },
+    {
+      "path": "docs/15-repair-workflow.md",
+      "group": "documentation",
+      "added": "27",
+      "deleted": "0",
+      "headSHA256": "d561dda96ab5df0a276a96bef31eb46cef56d11820461ab14ef4f6fa547a8d31"
+    },
+    {
+      "path": "docs/16-business-acceptance.md",
+      "group": "documentation",
+      "added": "184",
+      "deleted": "0",
+      "headSHA256": "222fad29547014509e48fab38a73c1a9277e604c32b007452d2047cf3b9ca017"
+    },
+    {
+      "path": "docs/17-interface-copy.md",
+      "group": "documentation",
+      "added": "174",
+      "deleted": "0",
+      "headSHA256": "e6bb5d116b4060e48e23a49dbb426d555adfd7453ebdcb29af3d3949ddafb145"
+    },
+    {
+      "path": "docs/18-dialog-theme.md",
+      "group": "documentation",
+      "added": "47",
+      "deleted": "0",
+      "headSHA256": "17844e335992cd3362628dfee54dee4f113bee44a3c161e6c2b810b9fce17171"
+    },
+    {
+      "path": "docs/19-ui-acceptance.md",
+      "group": "documentation",
+      "added": "54",
+      "deleted": "0",
+      "headSHA256": "7042afe1c7c00f45e29e7a193f1283785e514ed2bd58c461738129496d893162"
+    },
+    {
+      "path": "docs/20-release-review.md",
+      "group": "documentation",
+      "added": "61",
+      "deleted": "0",
+      "headSHA256": "305b13c8ece8360918fd5068c5a592fb8c5c6ce33bfd0e379fdb056457a33054"
+    },
+    {
+      "path": "docs/21-release-and-rollback.md",
+      "group": "documentation",
+      "added": "118",
+      "deleted": "0",
+      "headSHA256": "b4a9d49c2e12b237242e0c8c83c0c56be14d683b0e712d088d2cd1a29eda1691"
+    },
+    {
+      "path": "docs/22-candidate-ci.md",
+      "group": "documentation",
+      "added": "55",
+      "deleted": "0",
+      "headSHA256": "4cb396428cbb985c859eadd13d12263af2b274d0bf05c4d3a0ee9525537183bd"
+    },
+    {
+      "path": "docs/README.md",
+      "group": "documentation",
+      "added": "28",
+      "deleted": "1",
+      "headSHA256": "37ee69a924d1ef88cdc799e2e868de2678209575c48c8ff500ca58a9d8e2c31b"
+    },
+    {
+      "path": "docs/agent-handoff.md",
+      "group": "documentation",
+      "added": "48",
+      "deleted": "0",
+      "headSHA256": "f49826f8e31bf8ac7044c9a2e0b92d2fac745af71566d2a7e248231995585886"
+    },
+    {
+      "path": "medical-valley-server/.gitignore",
+      "group": "build-ci-development",
+      "added": "2",
+      "deleted": "0",
+      "headSHA256": "111d753aa7e0cf5d7117e2f3a8a20f970db4d2d3da90ce51225cc5e0060759f6"
+    },
+    {
+      "path": "medical-valley-server/pom.xml",
+      "group": "build-ci-development",
+      "added": "9",
+      "deleted": "16",
+      "headSHA256": "87f0ce8c1f9a84315b875fa3ecffd09c248b36d42334eabdd462d3b61c0f02ce"
+    },
+    {
+      "path": "medical-valley-server/scripts/accept_backup_restore.py",
+      "group": "acceptance-tooling",
+      "added": "150",
+      "deleted": "0",
+      "headSHA256": "060dea8ffc473e9695b15477c48075f25ad54a22f1e4a2fb166cd8ce3aadd04a"
+    },
+    {
+      "path": "medical-valley-server/scripts/accept_business.py",
+      "group": "acceptance-tooling",
+      "added": "163",
+      "deleted": "0",
+      "headSHA256": "c0b27a8d476fa4b9374d66cccd2d285a2e87123ed1045a0b12a7fbbfabe65e9d"
+    },
+    {
+      "path": "medical-valley-server/scripts/accept_ci_restored_http.py",
+      "group": "acceptance-tooling",
+      "added": "131",
+      "deleted": "0",
+      "headSHA256": "65185063c3faf0d2584dd298e053dfeabc381d959c9fb456c5d5796336ddd67d"
+    },
+    {
+      "path": "medical-valley-server/scripts/accept_materials.py",
+      "group": "acceptance-tooling",
+      "added": "190",
+      "deleted": "0",
+      "headSHA256": "8a07785ad9bbf2df0d2596c84034dcda0b5e882bbfc16c10b17d7ea4964b6508"
+    },
+    {
+      "path": "medical-valley-server/scripts/accept_migrations.py",
+      "group": "acceptance-tooling",
+      "added": "164",
+      "deleted": "0",
+      "headSHA256": "298db68f584561ce2ba77f3c69279aa52516b0ac7fee0cbccf966a11a67ae368"
+    },
+    {
+      "path": "medical-valley-server/scripts/accept_restored_api.py",
+      "group": "acceptance-tooling",
+      "added": "123",
+      "deleted": "0",
+      "headSHA256": "beed7f91edbe05c854ef0a5dc4c5c1701ec4a284166da9a7a4dceff4a575730a"
+    },
+    {
+      "path": "medical-valley-server/scripts/check_test_results.py",
+      "group": "acceptance-tooling",
+      "added": "34",
+      "deleted": "0",
+      "headSHA256": "4a15e842941ff8ef0f183647d9f0724623d1f0503e796b00361b0d0d22db5e6c"
+    },
+    {
+      "path": "medical-valley-server/scripts/fixtures/legacy_schema.sql",
+      "group": "acceptance-tooling",
+      "added": "191",
+      "deleted": "0",
+      "headSHA256": "7145cf5a807ed08096ec01592f9494e54f962d3c009760bbec24b7527b439add"
+    },
+    {
+      "path": "medical-valley-server/scripts/prepare_ci_review.py",
+      "group": "acceptance-tooling",
+      "added": "29",
+      "deleted": "0",
+      "headSHA256": "e5e1e767732878e631cdcd886458f772f902685b6d2e4f1af5d5ed0a1862a9e0"
+    },
+    {
+      "path": "medical-valley-server/scripts/release_manifest.py",
+      "group": "acceptance-tooling",
+      "added": "50",
+      "deleted": "0",
+      "headSHA256": "54f2f4ebde1506e9685c20396cc2aae770cbe32d5707597ec54a5cf308599413"
+    },
+    {
+      "path": "medical-valley-server/scripts/review_db.py",
+      "group": "acceptance-tooling",
+      "added": "138",
+      "deleted": "0",
+      "headSHA256": "e4f1d35c457ce4af44d805731b01bab56c4baa51eb52738a3758c73a622d8b54"
+    },
+    {
+      "path": "medical-valley-server/scripts/tests/test_ci_restored_http.py",
+      "group": "acceptance-tooling",
+      "added": "114",
+      "deleted": "0",
+      "headSHA256": "70682848655af6d14cf8c66f1d9bafb40ce18313c51ceebe3aeb4d69c5a17d17"
+    },
+    {
+      "path": "medical-valley-server/scripts/tests/test_rehearsal.py",
+      "group": "acceptance-tooling",
+      "added": "169",
+      "deleted": "0",
+      "headSHA256": "25f0588f8097be04a6834587d561dbf738c142c82f3dd781f63dbb47aabf90ae"
+    },
+    {
+      "path": "medical-valley-server/scripts/tests/test_release_manifest.py",
+      "group": "acceptance-tooling",
+      "added": "49",
+      "deleted": "0",
+      "headSHA256": "3e3dd0fe2e6708015cd24acb9ec1d0ec4f4d439bb99ce43674f7bb180d4bb67a"
+    },
+    {
+      "path": "medical-valley-server/sql/README.md",
+      "group": "documentation",
+      "added": "105",
+      "deleted": "10",
+      "headSHA256": "d203e9868d9b0279dd60e5063215e1a336069b4123b4541d0eefa88458d8489e"
+    },
+    {
+      "path": "medical-valley-server/sql/init.sh",
+      "group": "database",
+      "added": "4",
+      "deleted": "4",
+      "headSHA256": "3bd3a8160d624d083ca9ab8304efc73643c4d050733455abd2dbc5a712ed32c5"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_ai.sql",
+      "group": "database",
+      "added": "1",
+      "deleted": "1",
+      "headSHA256": "f71da422a4cdd831885d5f525358e394963e602ed266445eb641ac4d2135d034"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_ai_conversation.sql",
+      "group": "database",
+      "added": "75",
+      "deleted": "0",
+      "headSHA256": "3b524f88f13430aa9e01401dc6afd5a6b625b838e49689d5edeb35ec6dfecc2b"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_apply_material.sql",
+      "group": "database",
+      "added": "14",
+      "deleted": "0",
+      "headSHA256": "f5e0c626a10499da590af5876093425105319a43d1656c52a179fd795cf3d957"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_apply_record_profile.sql",
+      "group": "database",
+      "added": "72",
+      "deleted": "0",
+      "headSHA256": "9382caca4832771a0ff2d3cea852d29861133e065067003f39e4c49ac5909b9b"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_apply_task.sql",
+      "group": "database",
+      "added": "24",
+      "deleted": "0",
+      "headSHA256": "cda4bdccecb7edd93c8b394c525d711de8e2be95a9cbcdcef09f6f4e775f7ca1"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_enterprise_isolation.sql",
+      "group": "database",
+      "added": "11",
+      "deleted": "8",
+      "headSHA256": "2afaf089765b7c11cd62f88cea6b7bb4ef1abc3bbe9bcb17b43fa7453dc277ba"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_enterprise_isolation_schema.sql",
+      "group": "database",
+      "added": "137",
+      "deleted": "0",
+      "headSHA256": "d9e8196c8426a3a510dca1eca645ece58f753d0643e4ecc29f5b6156d30e0d20"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_enterprise_verification.sql",
+      "group": "database",
+      "added": "23",
+      "deleted": "0",
+      "headSHA256": "ccfa04a51ff00e7c46633946f44d7ddbff3ff96ad67748be877e596fa3c87f89"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_feedback_reply.sql",
+      "group": "database",
+      "added": "17",
+      "deleted": "0",
+      "headSHA256": "dd94c31b9557d6ef8e5deea1ef4c6e9d3ab4d90f9ca51af479b5bffdf97dc009"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_id_generator.sql",
+      "group": "database",
+      "added": "1",
+      "deleted": "1",
+      "headSHA256": "c1cb776b64af06468a0b67b93b98e5b95e77b616ebbba1258ae3835f0c72874d"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_interface_copy.sql",
+      "group": "database",
+      "added": "8",
+      "deleted": "0",
+      "headSHA256": "43f60a849eba4a57ed3c6aff53ce7bbd60b569d19639df199e9a3dd808db2869"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_knowledge.sql",
+      "group": "database",
+      "added": "29",
+      "deleted": "0",
+      "headSHA256": "ef9afefcd7fbd69715ddbbc489f0dfb6441b30aeee5ebf9ac5b9f8f4cbd4a14e"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_notice_read_state.sql",
+      "group": "database",
+      "added": "11",
+      "deleted": "0",
+      "headSHA256": "cc532ef9cb970a82416ee30bf247a3e4156af41c13835cb6bb2004ab8765a28c"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_repair_enterprise_name.sql",
+      "group": "database",
+      "added": "22",
+      "deleted": "4",
+      "headSHA256": "3c7ac8968c6030704b725b319bc2e195d6ae576ea622ebf790d3fbb09d2fec90"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_repair_workflow.sql",
+      "group": "database",
+      "added": "16",
+      "deleted": "0",
+      "headSHA256": "16f40a8d8ead558f895eb79a18d063c4bfc2c09e3e07583f7c3b21c3131f7fad"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_session.sql",
+      "group": "database",
+      "added": "1",
+      "deleted": "1",
+      "headSHA256": "c7372e5d80c79cfe3437eb1a77ed725de42052a999a79246859a5cc1caa910f6"
+    },
+    {
+      "path": "medical-valley-server/sql/migration_settlement_ownership.sql",
+      "group": "database",
+      "added": "49",
+      "deleted": "0",
+      "headSHA256": "998039b3357102cbe97953b2942d16de41da43f1cf0165a12e93fc0c3b8cc4d8"
+    },
+    {
+      "path": "medical-valley-server/sql/mysql_bootstrap.sql",
+      "group": "database",
+      "added": "166",
+      "deleted": "10",
+      "headSHA256": "4e1e885c6ecdecbac484147199abdd76fb45350093f70502a73002a17a33cc25"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/MedicalValleyServerApplication.java",
+      "group": "backend-runtime",
+      "added": "7",
+      "deleted": "0",
+      "headSHA256": "2512953bf337b4e8953372667c369edd943d5ee7e16c6e98d4a811b465a052ec"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/config/AiChatModelFactory.java",
+      "group": "backend-runtime",
+      "added": "4",
+      "deleted": "1",
+      "headSHA256": "5ce9734f7bbe823f3d1f6503d538cb3254bda5077acbcc002b667f0bd5fdf540"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/config/AiProperties.java",
+      "group": "backend-runtime",
+      "added": "32",
+      "deleted": "2",
+      "headSHA256": "638e30bf91b695570f1ea490a7dca9fc98cd197919801276c901dc9e1822232c"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/config/AiTrafficProperties.java",
+      "group": "backend-runtime",
+      "added": "37",
+      "deleted": "0",
+      "headSHA256": "fe26031f24dbc167aeba8e496bd8bb7ded58c99ccbc899fba20a2ed871fc96dd"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/controller/AiChatController.java",
+      "group": "backend-runtime",
+      "added": "1",
+      "deleted": "1",
+      "headSHA256": "2403c23e15dd74bfbc94945766f09fb7874ac107703b7016a7e9afbefbe43992"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/controller/AiConfigController.java",
+      "group": "backend-runtime",
+      "added": "21",
+      "deleted": "8",
+      "headSHA256": "b912c4214ab972b35961c4c5c3c2c0a916395a9ec2d3e4d525ac001055995cb8"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/controller/KnowledgeDocumentController.java",
+      "group": "backend-runtime",
+      "added": "139",
+      "deleted": "0",
+      "headSHA256": "d3f72de600a8e9b5afb1afaf74848b5997e6574c9aef62c096396b70abcafd14"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/controller/KnowledgeSourceController.java",
+      "group": "backend-runtime",
+      "added": "38",
+      "deleted": "0",
+      "headSHA256": "10722fbc76664a7a6d9dc419bb75abe90f06c0d97e038887384897d7850797ec"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/controller/SettlementAiConversationController.java",
+      "group": "backend-runtime",
+      "added": "84",
+      "deleted": "0",
+      "headSHA256": "5e52ccdaa2935aec940f14b56103c0d0feb26d4e87470f6ccfb7c3d41b4844f7"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/mapper/AiChatRecordMapper.java",
+      "group": "backend-runtime",
+      "added": "73",
+      "deleted": "1",
+      "headSHA256": "8ccff2a5c31744035f8fa7979cb583836222ef528367e76e8a23b85099f8938a"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/mapper/AiConversationMapper.java",
+      "group": "backend-runtime",
+      "added": "71",
+      "deleted": "0",
+      "headSHA256": "324e5374e622350eb3bd845920b93861cca23e22b310603dcee8aad5cbd0296a"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/mapper/AiKnowledgeMapper.java",
+      "group": "backend-runtime",
+      "added": "9",
+      "deleted": "1",
+      "headSHA256": "eb5967023e9235e21c3feb9e314548188534c5a65bb119a643f2a52c1c62f99b"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/mapper/AiModelConfigMapper.java",
+      "group": "backend-runtime",
+      "added": "1",
+      "deleted": "2",
+      "headSHA256": "26c51afff3430188328157bebea96b0d8734c35de02b1f5d0171f954c4787e22"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/mapper/KnowledgeDocumentMapper.java",
+      "group": "backend-runtime",
+      "added": "136",
+      "deleted": "0",
+      "headSHA256": "eb334b4cdb77733667122d2c985cd7b197e3c5efd4fb642cf73e761ffa54229d"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/modules/AiConversationEntry.java",
+      "group": "backend-runtime",
+      "added": "7",
+      "deleted": "0",
+      "headSHA256": "52ac4566c017b8b85a27d1f4ab4df8d147ce011fc6fb3b19540254dec28ffae3"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/modules/AiConversationSummary.java",
+      "group": "backend-runtime",
+      "added": "4",
+      "deleted": "0",
+      "headSHA256": "c7a4c235162d5f8be77db743e81a0516677762f553f4dd8b053b1cb01d73255b"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/modules/ChatRequest.java",
+      "group": "backend-runtime",
+      "added": "3",
+      "deleted": "2",
+      "headSHA256": "8430fcfc4f48eca62283c6502e957449ef3c03fbba6b1e56549027aa12add360"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/modules/KnowledgeChunk.java",
+      "group": "backend-runtime",
+      "added": "14",
+      "deleted": "0",
+      "headSHA256": "e8d9af522627cc3e3ed2bb3eb48cca5be9f7101c4b115f9221c32506682dc90b"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/modules/KnowledgeDocument.java",
+      "group": "backend-runtime",
+      "added": "6",
+      "deleted": "0",
+      "headSHA256": "50615aaff8cfb4255b8f4e17538a9315898747f433f467dfc519dbb8bca4b2bf"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/modules/KnowledgeDocumentRequest.java",
+      "group": "backend-runtime",
+      "added": "21",
+      "deleted": "0",
+      "headSHA256": "058101556379f0335b4b45f56504c78b3b4837e3c69a930ee10fa8fcc7502c4c"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/modules/KnowledgeNotice.java",
+      "group": "backend-runtime",
+      "added": "1",
+      "deleted": "1",
+      "headSHA256": "78bb3e253f16e460941d2736d29b81d405ec0c3645dd000b5773d8f40fa2458a"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/modules/KnowledgeSource.java",
+      "group": "backend-runtime",
+      "added": "5",
+      "deleted": "0",
+      "headSHA256": "f0ec80937bfb903439387b36baf4bddce8dcb54cb3d28bcd189c5079b453748e"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/modules/ModelCatalogItem.java",
+      "group": "backend-runtime",
+      "added": "4",
+      "deleted": "0",
+      "headSHA256": "3aec74430dabfb0b946d1e13be73d68cbca7cb586d6653df782beca03bc9fed7"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/modules/ModelCatalogRequest.java",
+      "group": "backend-runtime",
+      "added": "10",
+      "deleted": "0",
+      "headSHA256": "db0053e4b7b66e3f9aa324f95975f044892bc5e2e0334d3c3d70ed58a4a5da30"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/modules/ModelConfigTestRequest.java",
+      "group": "backend-runtime",
+      "added": "2",
+      "deleted": "2",
+      "headSHA256": "8ff05bc4575b38ba3bd80d15c1239d86d90299cc99617df674f4c87c45f20830"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/modules/ModelConfigUpsertRequest.java",
+      "group": "backend-runtime",
+      "added": "2",
+      "deleted": "2",
+      "headSHA256": "69266cdf66ae14f06e2aaa2cdccc37dcb7141d9b8688f8737fc2d786231a6533"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/AiAdmissionLimiter.java",
+      "group": "backend-runtime",
+      "added": "101",
+      "deleted": "0",
+      "headSHA256": "e6e44dbeeb220f512df45025f830208084df7f573671570597cc0d75bc4ff5d8"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/AiChatMemoryStore.java",
+      "group": "backend-runtime",
+      "added": "16",
+      "deleted": "6",
+      "headSHA256": "623ba609fec0daf69eeca858c3e0d1bdced3edebc8019b9edbb346cfadc1a688"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/AiChatService.java",
+      "group": "backend-runtime",
+      "added": "149",
+      "deleted": "212",
+      "headSHA256": "f22cd4bc400fdd4437d8a7c294abf6c7df5f263c6f4ce9514171d3addd521686"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/AiConversationService.java",
+      "group": "backend-runtime",
+      "added": "227",
+      "deleted": "0",
+      "headSHA256": "bf715172f956bd5dfec25dbc0611e2464f13d93cedee27a7b1e51baf374e6eae"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/AiMockChatService.java",
+      "group": "backend-runtime",
+      "added": "136",
+      "deleted": "0",
+      "headSHA256": "4cc6c7a43082960e0b80250911c80aafd41c64ff7f343b16fb4f856ab070ccf5"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/AiSseSender.java",
+      "group": "backend-runtime",
+      "added": "129",
+      "deleted": "0",
+      "headSHA256": "6469fce69dcb4b193c0d89435618f72b1b913ba12b7bc78dedf4895ffb872b63"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/AiTrafficRejectedException.java",
+      "group": "backend-runtime",
+      "added": "25",
+      "deleted": "0",
+      "headSHA256": "ac74736ef46a6af593848f45cf6c4af910a0dcb24616aa93d3d614cdacfce406"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/ChatRecordService.java",
+      "group": "backend-runtime",
+      "added": "28",
+      "deleted": "0",
+      "headSHA256": "af27cc6749965d83179ea67cdd1abfde91f62e2ce2e330fadc848d9752a4dba5"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/ChatSessionKey.java",
+      "group": "backend-runtime",
+      "added": "38",
+      "deleted": "0",
+      "headSHA256": "0fe768c8653013560590698fa392569624ba31cbc65d5c98b69e0ad5e8f3aa06"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/KnowledgeDocumentParser.java",
+      "group": "backend-runtime",
+      "added": "192",
+      "deleted": "0",
+      "headSHA256": "2ad1510c2217bd7235f1589d6a955403c144a8aeb4c3c29f326c0f042b1f87e1"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/KnowledgeDocumentService.java",
+      "group": "backend-runtime",
+      "added": "147",
+      "deleted": "0",
+      "headSHA256": "1f194ae22888509cbbe14869d259c8583ae88dca337d6709b91957860c1c7b08"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/KnowledgeService.java",
+      "group": "backend-runtime",
+      "added": "212",
+      "deleted": "139",
+      "headSHA256": "8ee3698e477b9f21145950d883fe1039c036e4f53b513960e48ac44df6af0f0d"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/ModelCatalogClient.java",
+      "group": "backend-runtime",
+      "added": "124",
+      "deleted": "0",
+      "headSHA256": "b7d3efec640c372fe2c75370606ef251852f758d40af7b9e1842b080f01b5864"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/ModelCatalogService.java",
+      "group": "backend-runtime",
+      "added": "61",
+      "deleted": "0",
+      "headSHA256": "295debd2ea6ce62b7112ce97f8889162739194b9289da2c1ac61f4f0c980e1c2"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/ModelConfigService.java",
+      "group": "backend-runtime",
+      "added": "7",
+      "deleted": "2",
+      "headSHA256": "7991955e7c8458f9f3c3abde173e1e60dc9b046201f051914107b51ccfe47e56"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/ParkAssistant.java",
+      "group": "backend-runtime",
+      "added": "4",
+      "deleted": "1",
+      "headSHA256": "30814481cbf93ed37a1e9fd90a1f528d5809f55a73d819d0abd4547bfe299453"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/service/SettlementAssistant.java",
+      "group": "backend-runtime",
+      "added": "6",
+      "deleted": "0",
+      "headSHA256": "af0b74b8a61dc5d96c930e13deb64c596d81be00d0c79ef3744b2d7c9281265c"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/tool/ApplyDraftHolder.java",
+      "group": "backend-runtime",
+      "added": "30",
+      "deleted": "0",
+      "headSHA256": "e95576ed3940e6097be688e0705d9b601aa25d8e4696b151a39cd68c286a6968"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/tool/ApplyTaskTools.java",
+      "group": "backend-runtime",
+      "added": "25",
+      "deleted": "0",
+      "headSHA256": "c43cda31d0b84eaea94bc24893d1237501ea445153359e33f0d4e0c241bffae7"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/tool/ApplyTools.java",
+      "group": "backend-runtime",
+      "added": "112",
+      "deleted": "0",
+      "headSHA256": "ce88b72017b73f2585f7c5b0f173a988769528340712a72bc85df8bfa3def5e1"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/tool/ParkStatsTools.java",
+      "group": "backend-runtime",
+      "added": "319",
+      "deleted": "0",
+      "headSHA256": "356b05cf8357919463a130c99d71b0ddd91d551a64a3a1394bc2d68c43cd1b41"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/tool/RepairTools.java",
+      "group": "backend-runtime",
+      "added": "5",
+      "deleted": "0",
+      "headSHA256": "d776b9aa133c10e063a0a77fa9d9830a9051d9ad33ca5059f257074863061199"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/ai/tool/SettlementTools.java",
+      "group": "backend-runtime",
+      "added": "11",
+      "deleted": "3",
+      "headSHA256": "d898032b6ac1878e1c733e5968c582c15101afe3bedbfa9cabfc8c7014826b1e"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/common/ApiResponse.java",
+      "group": "backend-runtime",
+      "added": "14",
+      "deleted": "1",
+      "headSHA256": "c60c32639e54dbf2e050ce8dc47a6812dc8ce8fe0ced53ba5e145cb4b8eb452b"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/common/GlobalExceptionHandler.java",
+      "group": "backend-runtime",
+      "added": "44",
+      "deleted": "0",
+      "headSHA256": "0c544550c8b72cd0193fa940da1e2a39e1c72e0e04028022b14fd4aa8c4e63cf"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/common/OperationLogAspect.java",
+      "group": "backend-runtime",
+      "added": "51",
+      "deleted": "7",
+      "headSHA256": "976b4b98f4069badabf66fec1c6af5c9db69513c716e64722925faf5d7064251"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/common/PageBounds.java",
+      "group": "backend-runtime",
+      "added": "24",
+      "deleted": "0",
+      "headSHA256": "359f407a043d05e5df7717a640a612d5ca61acebfa85cfa669339066a8c09fec"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/common/RequestIdFilter.java",
+      "group": "backend-runtime",
+      "added": "36",
+      "deleted": "0",
+      "headSHA256": "a593960fcde2b003f93ecfa1e3f0a1322bcb4fc7e92e0656d86a44a85f8dbf29"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/common/ResourceConflictException.java",
+      "group": "backend-runtime",
+      "added": "6",
+      "deleted": "0",
+      "headSHA256": "cf1cf793e58547641d984c87c2bdfa4807f67c6b7d43226bd5397336139e0b1f"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/config/AppJobsProperties.java",
+      "group": "backend-runtime",
+      "added": "7",
+      "deleted": "0",
+      "headSHA256": "a0cf902a694d2f1d450f24eed485f442766030ac42a701bab256783a216dd1b2"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/config/StartupSafetyEnvironmentPostProcessor.java",
+      "group": "backend-runtime",
+      "added": "49",
+      "deleted": "0",
+      "headSHA256": "fb785c7ef00990693e78a1c1d1fe4a7cef34bbacb4d3224ed74bd3297aace50d"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/controller/AdminController.java",
+      "group": "backend-runtime",
+      "added": "1",
+      "deleted": "1",
+      "headSHA256": "8996bf9e587054629db00a475615ee6c03d150c2d6921f5d787f8bc3664e12ea"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/controller/ApplyController.java",
+      "group": "backend-runtime",
+      "added": "43",
+      "deleted": "2",
+      "headSHA256": "33118fbc85be8de96dbf981601a6a1a3c5d331c9b69e1100c5214f325567cb0a"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/controller/ContractController.java",
+      "group": "backend-runtime",
+      "added": "14",
+      "deleted": "1",
+      "headSHA256": "d49e6690785e05aba009c6d79f6b2af9e1ec692bf5580b41d6854c844f2a7afc"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/controller/EnterpriseVerificationController.java",
+      "group": "backend-runtime",
+      "added": "92",
+      "deleted": "0",
+      "headSHA256": "b5d3145491e88fad702e4d874059335d5b7e26d1d81f8de51ff9d1800ea53bd9"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/controller/FeedbackController.java",
+      "group": "backend-runtime",
+      "added": "1",
+      "deleted": "1",
+      "headSHA256": "671a5c220bb4b5770a258c546400f2bc95ba5e2a9116b7844163efc3f6f21679"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/controller/HealthController.java",
+      "group": "backend-runtime",
+      "added": "81",
+      "deleted": "4",
+      "headSHA256": "5cdf321bf7a6b6d934926be53102369ef85acafa57af5ca22449858742c60d13"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/controller/ListSummaryController.java",
+      "group": "backend-runtime",
+      "added": "45",
+      "deleted": "0",
+      "headSHA256": "090519b054dc2cbe68cf76f30228864e8006271dd87353cdd5eff76212e8ea0a"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/controller/NoticeController.java",
+      "group": "backend-runtime",
+      "added": "5",
+      "deleted": "2",
+      "headSHA256": "9036e972f85bd65a0f9a0e50cdad6fce30651d1761ad2c5dfd1f82266f8582fd"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/controller/NotificationController.java",
+      "group": "backend-runtime",
+      "added": "44",
+      "deleted": "0",
+      "headSHA256": "83585d03c8ddd7c315b4ffee3afdf6802c2eea72d38942eadbe8022e3cb18b6a"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/controller/ParkingController.java",
+      "group": "backend-runtime",
+      "added": "23",
+      "deleted": "1",
+      "headSHA256": "1f120a3b8c18eb8be322ac91e09cbf0bf908ac70ad8979fed36efc0cd3219f24"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/controller/RepairController.java",
+      "group": "backend-runtime",
+      "added": "2",
+      "deleted": "2",
+      "headSHA256": "128cc6e2231c3ce301a47a67d774f93336373a2f91c8a9357709d1cb281b3c9c"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/controller/SettlementApplyController.java",
+      "group": "backend-runtime",
+      "added": "2",
+      "deleted": "2",
+      "headSHA256": "a85b1c5f06b612ad5f0e827d2e4982a5e3197bf08be0194907a852fc88c90be0"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/controller/SettlementApplyMaterialController.java",
+      "group": "backend-runtime",
+      "added": "93",
+      "deleted": "0",
+      "headSHA256": "3227082df3edb5c06a576670920ebdc8fc3dfc9afd8e81ef6ec32645ab53d398"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/controller/SettlementApplyTaskController.java",
+      "group": "backend-runtime",
+      "added": "124",
+      "deleted": "0",
+      "headSHA256": "b3a6cea1613ec238fc178d705dd95c3015ab830d535ced8797072e733406f977"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/controller/SettlementListSummaryController.java",
+      "group": "backend-runtime",
+      "added": "31",
+      "deleted": "0",
+      "headSHA256": "5c7268a0d37454d30c9525627d1548011f8ee60335e6eb34d603daf6e3518342"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/controller/SpaceController.java",
+      "group": "backend-runtime",
+      "added": "9",
+      "deleted": "1",
+      "headSHA256": "22f10a595691e140097b9c941dd1337bd87d4c0ffc87f067280017e1c1b8454b"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/job/StatusScheduler.java",
+      "group": "backend-runtime",
+      "added": "8",
+      "deleted": "4",
+      "headSHA256": "4fac0cd8464ed5e16c03d8dcfffac9d659fba9750b4fa9dd4bb5956fc3bd8b58"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/AdminQueries.java",
+      "group": "backend-runtime",
+      "added": "293",
+      "deleted": "0",
+      "headSHA256": "5975187e63cd5c91897a1fde928973f4056a2d247d2290b6b94af6fc20eaf9ef"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/ApplyMaterialMapper.java",
+      "group": "backend-runtime",
+      "added": "66",
+      "deleted": "0",
+      "headSHA256": "36bb3c19d58b85da3fb1fb594e39e5b938da97340bed5acede3796ee8bc25138"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/ApplyQueries.java",
+      "group": "backend-runtime",
+      "added": "184",
+      "deleted": "0",
+      "headSHA256": "c4cc1cbf5ac5b998ecf8f76b098aa41b4237f1e00272d9853fdfa7399bb1334f"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/ApplyTaskMapper.java",
+      "group": "backend-runtime",
+      "added": "138",
+      "deleted": "0",
+      "headSHA256": "75abc14f4d6a37fe99c92ca3f4e3bc4943bf378e9cc97e88a3fb679ce6d47f1b"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/ContractQueries.java",
+      "group": "backend-runtime",
+      "added": "228",
+      "deleted": "0",
+      "headSHA256": "06b35b06c723728978439570bc4b1970d2fa17eb0247cd0e98952f419e7b2594"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/DashboardQueries.java",
+      "group": "backend-runtime",
+      "added": "135",
+      "deleted": "0",
+      "headSHA256": "ed8c01a06b711359778864f4acc0069077b51708626c2b9e5d0b0f4bfa9be2bb"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/EnterpriseQueries.java",
+      "group": "backend-runtime",
+      "added": "262",
+      "deleted": "0",
+      "headSHA256": "b2690e4a74f1a740d68a69cc3e05a3a95188044a92739e71dbe71f148a743774"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/EnterpriseVerificationMapper.java",
+      "group": "backend-runtime",
+      "added": "115",
+      "deleted": "0",
+      "headSHA256": "75046aacc30d3f3bf7ea7a925b62f090169d8239be455c14075817828d97c2fe"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/FeedbackQueries.java",
+      "group": "backend-runtime",
+      "added": "195",
+      "deleted": "0",
+      "headSHA256": "1fdab5338855a2fc90f2d3b7a5f71d2f2e013e90304bf90502c4eeac98c86edf"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/HealthQueries.java",
+      "group": "backend-runtime",
+      "added": "16",
+      "deleted": "0",
+      "headSHA256": "f8778f1631520280ace683bb0fd3581b9c9649cf2c99ea4a258fac6eb618b16e"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/IdSequenceQueries.java",
+      "group": "backend-runtime",
+      "added": "121",
+      "deleted": "0",
+      "headSHA256": "fae5de1521218a04b0312397621ee604059ec6c2fe26c709882de26964e073df"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/ListSummaryMapper.java",
+      "group": "backend-runtime",
+      "added": "99",
+      "deleted": "0",
+      "headSHA256": "a3f024f0bd03bf91c9682676371e38dfc10ec2cd4e3985ddc828ae04cb566a26"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/NoticeQueries.java",
+      "group": "backend-runtime",
+      "added": "183",
+      "deleted": "0",
+      "headSHA256": "235a3ab37c96b122c67a4a7a03ef65acafc242a1eaa72f31828376b1fa17da00"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/NoticeReadMapper.java",
+      "group": "backend-runtime",
+      "added": "45",
+      "deleted": "0",
+      "headSHA256": "c3139f6db95539a5da7f4673ad3c401b749f87b38f798ec27d491d61bfca660f"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/ParkQueryMapper.java",
+      "group": "backend-runtime",
+      "added": "14",
+      "deleted": "2236",
+      "headSHA256": "0be5ed67b570a83234942f0fa18aa6cb9f5f467ca048ef2c9266c8540111a3a2"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/ParkingQueries.java",
+      "group": "backend-runtime",
+      "added": "197",
+      "deleted": "0",
+      "headSHA256": "4799d7a49dcc7da075f8d9f075dea02864cfe88c77554f5277a33ea46456dedc"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/RepairQueries.java",
+      "group": "backend-runtime",
+      "added": "234",
+      "deleted": "0",
+      "headSHA256": "44b0b07b56bea6156f99d787401ed1d6243ec4dedc60c815f8c45eaa68fafd16"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/SessionMapper.java",
+      "group": "backend-runtime",
+      "added": "19",
+      "deleted": "4",
+      "headSHA256": "31f5780d6d37c3ad647049233061051437fbfa24954d891ae8529093320c8842"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/SettlementQueries.java",
+      "group": "backend-runtime",
+      "added": "391",
+      "deleted": "0",
+      "headSHA256": "1f863fd8f2fc26dd29da79cbc05b2775a2c74208398a4a31d7396c4940ab4bd1"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/SpaceQueries.java",
+      "group": "backend-runtime",
+      "added": "161",
+      "deleted": "0",
+      "headSHA256": "60dada0709eee667b21016f1dd27beba9d34b70c2873280f9e64d4f3409cbbbc"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/StatusJobMapper.java",
+      "group": "backend-runtime",
+      "added": "1",
+      "deleted": "1",
+      "headSHA256": "bd587f0508f2544c60d76504250bdceecd3610f8dbb87d991343e468724c1e7f"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/apply/ApplyUpsertRequest.java",
+      "group": "backend-runtime",
+      "added": "9",
+      "deleted": "1",
+      "headSHA256": "3502fac9e81de615469f335de5c191a632e64d0a33f49b5b9a75cbfe6471a3e8"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/auth/AuthSession.java",
+      "group": "backend-runtime",
+      "added": "0",
+      "deleted": "13",
+      "headSHA256": null
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/auth/AuthUser.java",
+      "group": "backend-runtime",
+      "added": "6",
+      "deleted": "2",
+      "headSHA256": "74c22598790c008c26bb25ee20918ed1690f5df6810e0f995191afdbea0c6fc8"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/contract/ContractItem.java",
+      "group": "backend-runtime",
+      "added": "2",
+      "deleted": "0",
+      "headSHA256": "028b2fc8ca4a20b0671f725a097c434d730b059fad1fc4c0d8bb051e418ea8f7"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/dashboard/DashboardChartDataResponse.java",
+      "group": "backend-runtime",
+      "added": "4",
+      "deleted": "2",
+      "headSHA256": "36adf175cdbf91b9782969643574725f31d59a972ffb2e990d9c4cdf3a9365dd"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/enterprise/EnterpriseDistributionResponse.java",
+      "group": "backend-runtime",
+      "added": "4",
+      "deleted": "2",
+      "headSHA256": "3917944fa24cde92b8a91325333c3adc07fc0d7211c96d08630cd8c189745aff"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/enterprise/EnterpriseStatusCount.java",
+      "group": "backend-runtime",
+      "added": "12",
+      "deleted": "0",
+      "headSHA256": "975d13e3c4a1faf0672b71e9bcf3189a607e6aa1ecfdcc04809ac2de321a94a2"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/feedback/FeedbackItem.java",
+      "group": "backend-runtime",
+      "added": "3",
+      "deleted": "1",
+      "headSHA256": "347b3faa8647684a2691cb28ca57ae931965b9cd6310f39c3d2dc1579448609f"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/feedback/FeedbackUpsertRequest.java",
+      "group": "backend-runtime",
+      "added": "4",
+      "deleted": "1",
+      "headSHA256": "006f415e6a7ddfe521051888e83f0037bba6f82d9c22a09b057b3c3152390e71"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/notice/NoticeInboxItem.java",
+      "group": "backend-runtime",
+      "added": "11",
+      "deleted": "0",
+      "headSHA256": "386ebb039ea3595f9264c6abbe17c8003c6b39ca72cd1bf706037ad414ec0252"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/parking/ParkingBatchAssignmentRequest.java",
+      "group": "backend-runtime",
+      "added": "15",
+      "deleted": "0",
+      "headSHA256": "4346062025ceff0f0f372001ac0fe84813404b97bc91743b5721c45ec2828ccf"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/parking/ParkingSpaceItem.java",
+      "group": "backend-runtime",
+      "added": "4",
+      "deleted": "0",
+      "headSHA256": "f4104f7ca2bfc37502ac73cf79ae05ddf31771ccfe314bc071e61067f1f6e419"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/repair/RepairItem.java",
+      "group": "backend-runtime",
+      "added": "6",
+      "deleted": "1",
+      "headSHA256": "588e44558b4f81940c5c5f7b8f54540df10f0e5fa4f4fb4e0b86412f65be1c64"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/repair/RepairUpsertRequest.java",
+      "group": "backend-runtime",
+      "added": "19",
+      "deleted": "5",
+      "headSHA256": "126a26e7045d83ffd7edfabf69f1e8c5cacb2b12b0a7fd57dd4783a577c88840"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/settlement/ApplyMaterialItem.java",
+      "group": "backend-runtime",
+      "added": "20",
+      "deleted": "0",
+      "headSHA256": "04847f42af1f5bab42cbdcd6b79e34cf9aecf67a868b686c4c0cbf70ec46699d"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/settlement/ApplyTaskItem.java",
+      "group": "backend-runtime",
+      "added": "17",
+      "deleted": "0",
+      "headSHA256": "2b070913f6f1b4664771edda136af89c76e2472fda1e81e23701dbb7d1a69456"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/settlement/EnterpriseUserItem.java",
+      "group": "backend-runtime",
+      "added": "4",
+      "deleted": "3",
+      "headSHA256": "1e576f067c2cc32c1cef91b5fbe286ec5bd3007aa42c917e1fd73942ff851414"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/settlement/SettlementApplyItem.java",
+      "group": "backend-runtime",
+      "added": "2",
+      "deleted": "0",
+      "headSHA256": "17339cac2cbd9e510805d38e3a6dff47b17ccb0a9338934493b15d064b233eca"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/settlement/SettlementApplyRequest.java",
+      "group": "backend-runtime",
+      "added": "14",
+      "deleted": "4",
+      "headSHA256": "aba4d80e1fb330df0689d33fc7d0d5998e9721717c264d4e1d316ad6ffba6999"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/settlement/SettlementApplySubmitResponse.java",
+      "group": "backend-runtime",
+      "added": "11",
+      "deleted": "0",
+      "headSHA256": "170fcd58cf18a6b1a8a8f78e048fe642379f11d6be93e5d688b9aa87649f83dc"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/settlement/SettlementAuthUser.java",
+      "group": "backend-runtime",
+      "added": "3",
+      "deleted": "2",
+      "headSHA256": "c77c28d993b236fcb81eaa39ac140afe736b10a225da0cd74c29e5b16f54e101"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/settlement/SettlementFeedbackItem.java",
+      "group": "backend-runtime",
+      "added": "3",
+      "deleted": "1",
+      "headSHA256": "558943423d965b85a9492020860945a7537cd7c6f9a02bff962568db8d0fdc9f"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/settlement/SettlementLoginRequest.java",
+      "group": "backend-runtime",
+      "added": "5",
+      "deleted": "3",
+      "headSHA256": "950d4e3a11ffd36aec1f49d26937007683ab4dcc48cefae18f7d2b3bb3b459a7"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/settlement/SettlementProfileItem.java",
+      "group": "backend-runtime",
+      "added": "2",
+      "deleted": "1",
+      "headSHA256": "ec7f76a03f29eb2834184290b98879bf82c7024c3385c34b861d59f43205b02e"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/settlement/SettlementRegisterRequest.java",
+      "group": "backend-runtime",
+      "added": "16",
+      "deleted": "6",
+      "headSHA256": "d5cc278905fca2dc41c9118a9b7b48df1d1c276ff9ed9c79a5c55781c60b3fd8"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/settlement/SettlementRepairRequest.java",
+      "group": "backend-runtime",
+      "added": "18",
+      "deleted": "7",
+      "headSHA256": "bc82241cf5b25b1ad49c0b5f51cba4e898f551eeb49acbfafe89d446200fe051"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/settlement/SettlementSession.java",
+      "group": "backend-runtime",
+      "added": "0",
+      "deleted": "12",
+      "headSHA256": null
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/modules/space/SpaceItem.java",
+      "group": "backend-runtime",
+      "added": "2",
+      "deleted": "0",
+      "headSHA256": "22f8e94e77d8e9b7288d7c248d64bd65ee9c930cf0dcd0f46645f70b14c460d1"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/security/AuthInterceptor.java",
+      "group": "backend-runtime",
+      "added": "19",
+      "deleted": "2",
+      "headSHA256": "69814c546be673849ee408d805485efe034404b357cdfae71053c5b9cca89f2f"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/AdminService.java",
+      "group": "backend-runtime",
+      "added": "41",
+      "deleted": "6",
+      "headSHA256": "3dd253a9c72b92e5f06fabaaefaba3ecea494a18551d37139ccd1b0b7d5c169f"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/ApplyMaterialRecognition.java",
+      "group": "backend-runtime",
+      "added": "31",
+      "deleted": "0",
+      "headSHA256": "bfb3dbc79c56e1cc1f3d6b223621c5c049a7bba7f22bbe9f9969e9db0fdeb060"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/ApplyMaterialService.java",
+      "group": "backend-runtime",
+      "added": "165",
+      "deleted": "0",
+      "headSHA256": "99ab3f0923cdb2a7689afbe637cc97a10245fd3cd74d0642c8823981fbdc260b"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/ApplyService.java",
+      "group": "backend-runtime",
+      "added": "42",
+      "deleted": "8",
+      "headSHA256": "757fc43c45a33d3638e28963ec980fb83acfaf9257e4c8e14f5f038c023a68bb"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/ApplyTaskService.java",
+      "group": "backend-runtime",
+      "added": "201",
+      "deleted": "0",
+      "headSHA256": "aaa2860adc4f6febaf56d69c3a13607e697a86487af206dbf6e0fad66af867db"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/AuthService.java",
+      "group": "backend-runtime",
+      "added": "15",
+      "deleted": "6",
+      "headSHA256": "3995109451d7e9728329ec061ee76a79760cd6b2f5aa4ae70622dc5b3f23d935"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/ContractService.java",
+      "group": "backend-runtime",
+      "added": "48",
+      "deleted": "5",
+      "headSHA256": "02e0b7416c158fd7aa70a1daea6f1d115417fcaaabc8c0a5f08214dc9ce700d6"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/DashboardService.java",
+      "group": "backend-runtime",
+      "added": "19",
+      "deleted": "42",
+      "headSHA256": "c7964be8558b326258ecc7af1edafb4c8c5e54d2c91f06ed4bc8d16a9dfea9c1"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/EnterpriseAccountPasswordService.java",
+      "group": "backend-runtime",
+      "added": "64",
+      "deleted": "0",
+      "headSHA256": "5b06dcc1a6dd20d58f7ffe36672ed7950b4e06c9a79360fc99eaded829b80127"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/EnterpriseService.java",
+      "group": "backend-runtime",
+      "added": "16",
+      "deleted": "5",
+      "headSHA256": "54863b11e06952268c175f5315066f9a4ed4ac1720726efc0d8fb974504769fe"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/EnterpriseVerificationService.java",
+      "group": "backend-runtime",
+      "added": "135",
+      "deleted": "0",
+      "headSHA256": "ce2cc34fd9edd44505a1741534d05e999151fcb5a8ed94f5bcb6a4bc580effca"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/FeedbackService.java",
+      "group": "backend-runtime",
+      "added": "27",
+      "deleted": "3",
+      "headSHA256": "14c4ba5effd06bc9f04ab34f7c6131b9b9d3d07d0148fa099f2fea551080d7b0"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/NoticeService.java",
+      "group": "backend-runtime",
+      "added": "24",
+      "deleted": "3",
+      "headSHA256": "0bbab4327e2b69cfdbbc4f5499f74d07c69a8f95fc9695166fc22303c862d948"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/NotificationService.java",
+      "group": "backend-runtime",
+      "added": "49",
+      "deleted": "0",
+      "headSHA256": "8a757450880858f7be87b46384b4a6e22138996424f7f7741c9b24ce2395d7e4"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/ParkingService.java",
+      "group": "backend-runtime",
+      "added": "46",
+      "deleted": "0",
+      "headSHA256": "0f22c68419d587ddeff549e77f21c1c2ded4bd7ee60d57b8fa44a14d7eaae6dc"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/RepairService.java",
+      "group": "backend-runtime",
+      "added": "79",
+      "deleted": "2",
+      "headSHA256": "5d0bb99053bb506a04bd39f889f2a4364dbaf8f9ff0263a0f509088709734d7a"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/SettlementAccountDisabledException.java",
+      "group": "backend-runtime",
+      "added": "10",
+      "deleted": "0",
+      "headSHA256": "8a769b2fac7aa6b90afe1d7087cd64aa6fbe91a9beae40f55602391da898e707"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/SettlementApplyValidation.java",
+      "group": "backend-runtime",
+      "added": "31",
+      "deleted": "0",
+      "headSHA256": "65c922d803c997cd98b4200b7ac3090d3343e9777c7b0a55073e27f8dc1b0b73"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/SettlementAuthService.java",
+      "group": "backend-runtime",
+      "added": "190",
+      "deleted": "0",
+      "headSHA256": "1d9117a19166b2ccffa91c873ca61e4fe397de7b184651f9f12baa8ce16aefac"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/SettlementService.java",
+      "group": "backend-runtime",
+      "added": "161",
+      "deleted": "179",
+      "headSHA256": "4a24da1582378a9b26a94d0cd0936a678d8e4420a6284c7e0dcfd9cc868fd0e6"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/SpaceService.java",
+      "group": "backend-runtime",
+      "added": "7",
+      "deleted": "0",
+      "headSHA256": "89054876ff041222ec9d522fb6aa0a7bec1149a4593a5c02a5d9b4745ee4b0f1"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/session/DbSessionService.java",
+      "group": "backend-runtime",
+      "added": "12",
+      "deleted": "4",
+      "headSHA256": "0286c9638e3e23d62c94bce4e45c850b7b67d4ff29dfc8971c7ca2812bcc320a"
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/session/InMemorySessionService.java",
+      "group": "backend-runtime",
+      "added": "0",
+      "deleted": "68",
+      "headSHA256": null
+    },
+    {
+      "path": "medical-valley-server/src/main/java/com/medicalvalley/server/service/session/SessionService.java",
+      "group": "backend-runtime",
+      "added": "41",
+      "deleted": "0",
+      "headSHA256": "95d039f6d91bb287786e73f83824ea554daf3e3d96b21dfc01c880b126ea8af3"
+    },
+    {
+      "path": "medical-valley-server/src/main/resources/META-INF/spring.factories",
+      "group": "backend-runtime",
+      "added": "2",
+      "deleted": "0",
+      "headSHA256": "4fa983da8a67939878e9cf1d235b46e5bf1b337b3f1d98ba20609e0d2b85fcec"
+    },
+    {
+      "path": "medical-valley-server/src/main/resources/ai-knowledge/fee-standard.md",
+      "group": "documentation",
+      "added": "3",
+      "deleted": "19",
+      "headSHA256": "93c2930ba5e739436fe6b2ede1d6fd8de13421c82a6f8c2f04312ae45fe97f0a"
+    },
+    {
+      "path": "medical-valley-server/src/main/resources/ai-knowledge/repair-guide.md",
+      "group": "documentation",
+      "added": "3",
+      "deleted": "7",
+      "headSHA256": "6dc62296533198eec61e7e395a56929d3a29592c90a9391ef0b963e5efaee1b9"
+    },
+    {
+      "path": "medical-valley-server/src/main/resources/ai-knowledge/settlement-guide.md",
+      "group": "documentation",
+      "added": "6",
+      "deleted": "6",
+      "headSHA256": "41cfaef7e72ca8ed609a094fe2a759198435da3b80a4479cb96285ef133d9894"
+    },
+    {
+      "path": "medical-valley-server/src/main/resources/application-dev.yml",
+      "group": "backend-runtime",
+      "added": "11",
+      "deleted": "0",
+      "headSHA256": "97a3c49653d43d5e023e55b611b0ca52e5b07da21c730653331e4fa10870d88a"
+    },
+    {
+      "path": "medical-valley-server/src/main/resources/application-mysql.example.yml",
+      "group": "backend-runtime",
+      "added": "4",
+      "deleted": "6",
+      "headSHA256": "2684ad6634e8dbe60cc4ff52013b0010d9edd2ba661b5ebd124123932240cf9c"
+    },
+    {
+      "path": "medical-valley-server/src/main/resources/application-prod.yml",
+      "group": "backend-runtime",
+      "added": "4",
+      "deleted": "0",
+      "headSHA256": "b06a442faf0252d16e067710dc636b5d770eb3cc7b2ddd7a75ba05a252383f18"
+    },
+    {
+      "path": "medical-valley-server/src/main/resources/application-test.yml",
+      "group": "backend-runtime",
+      "added": "8",
+      "deleted": "0",
+      "headSHA256": "8b970e18cc9c545aa86b643a425fe3ddc0e9293fee0c143dc378716e8f685eb7"
+    },
+    {
+      "path": "medical-valley-server/src/main/resources/application.yml",
+      "group": "backend-runtime",
+      "added": "19",
+      "deleted": "6",
+      "headSHA256": "dec4c5a3829c56b558511c17360db6a2409bee2e54d01322d4d8c65fa032c4ee"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/ai/ChatSessionKeyTest.java",
+      "group": "backend-tests",
+      "added": "21",
+      "deleted": "0",
+      "headSHA256": "6b247b7f191838773821731a845870c2d96f0665f0c3297eaf585055843a61bc"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/ai/KnowledgeDocumentParserTest.java",
+      "group": "backend-tests",
+      "added": "75",
+      "deleted": "0",
+      "headSHA256": "e4e5fe7c6a3d8a5c8e0214a22461ed1e9de152dd2b2f8e255d3a3928a5dbba35"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/ai/KnowledgeDocumentServiceTest.java",
+      "group": "backend-tests",
+      "added": "43",
+      "deleted": "0",
+      "headSHA256": "a576f89e99fe95d909a5d9b41a95d511071267c887ba281d257e8a0bbf0cf4a7"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/ai/KnowledgeServiceTest.java",
+      "group": "backend-tests",
+      "added": "134",
+      "deleted": "0",
+      "headSHA256": "0f5627185800a274908b3b983d9c812a6fe09bb92a7bbc3e156c0ec2e01a928a"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/ai/service/AiAdmissionLimiterTest.java",
+      "group": "backend-tests",
+      "added": "74",
+      "deleted": "0",
+      "headSHA256": "4eae721749805a7a07c0507f3af059ffb2f63138cc528656229488f6b390f024"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/ai/service/AiChatAdmissionTest.java",
+      "group": "backend-tests",
+      "added": "218",
+      "deleted": "0",
+      "headSHA256": "f252bf02d502d86c9cdeb90e99ddc3790f4c9728513f449eb9c84e6ecd117f61"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/ai/service/AiConversationServiceTest.java",
+      "group": "backend-tests",
+      "added": "69",
+      "deleted": "0",
+      "headSHA256": "e233055e66419c6d4faa506f9fbd464d0e0fd7dbc84104364014b802b0e505fa"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/ai/service/AiExternalCallSafetyTest.java",
+      "group": "backend-tests",
+      "added": "53",
+      "deleted": "0",
+      "headSHA256": "4bd8cd7f2c0aa6bfccb61ef710c67ed89be222187bca2601f7388bf836bc9dd1"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/ai/service/ModelCatalogClientTest.java",
+      "group": "backend-tests",
+      "added": "77",
+      "deleted": "0",
+      "headSHA256": "a305ce3d0ffb1f7da501a718a4421e81b4c131a791585398e00668a165134fbe"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/ai/service/ModelCatalogServiceTest.java",
+      "group": "backend-tests",
+      "added": "55",
+      "deleted": "0",
+      "headSHA256": "20131c087bfe92696ce7aeb624c861c46de42e81f5a8f735d9649796746acb48"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/ai/tool/ApplyToolsTest.java",
+      "group": "backend-tests",
+      "added": "80",
+      "deleted": "0",
+      "headSHA256": "c561e01562001a2060bb45ac3eee5355b0b589ce021e011f0104c6758471a4bd"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/ai/tool/ParkStatsToolsTest.java",
+      "group": "backend-tests",
+      "added": "178",
+      "deleted": "0",
+      "headSHA256": "5e5c6bf9408502a24526e224dcf67eb59cacb54af71fc0df7b6163661f792a59"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/common/GlobalExceptionHandlerTest.java",
+      "group": "backend-tests",
+      "added": "42",
+      "deleted": "0",
+      "headSHA256": "eacc7e34262b1e3786631cfdc87c0f8aa2101137ecbb12d1f77693035a2e8b2e"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/common/OperationLogAspectTest.java",
+      "group": "backend-tests",
+      "added": "86",
+      "deleted": "0",
+      "headSHA256": "b9ae7250f1e56681958a909101b971970af3ebc26e99f7c4a0502b438d659cd1"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/config/StartupSafetyTest.java",
+      "group": "backend-tests",
+      "added": "161",
+      "deleted": "0",
+      "headSHA256": "c20909d5bc64586dd944f2773df949ec4bf8e0b7ef9fa603cfd3062d4c788130"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/config/StatusSchedulerConfigurationTest.java",
+      "group": "backend-tests",
+      "added": "61",
+      "deleted": "0",
+      "headSHA256": "516f159307cf6c7d96733e90f1008bd055ee3b7ed1da824109f755ad37d113fc"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/controller/HealthControllerTest.java",
+      "group": "backend-tests",
+      "added": "55",
+      "deleted": "0",
+      "headSHA256": "da31fde35a31e17cfed02b12db62ccc30ef9742ba59413c9db5b974b10b21c83"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/controller/ListSummaryControllerTest.java",
+      "group": "backend-tests",
+      "added": "46",
+      "deleted": "0",
+      "headSHA256": "e4e5a28a8a9b41bf3b5263c7c370247ef3a22ca9d7b353e43316c7b364b36dd7"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/controller/RepairRequestValidationTest.java",
+      "group": "backend-tests",
+      "added": "29",
+      "deleted": "0",
+      "headSHA256": "90c7c5ad3bff5f9c595033d83c6c7bae126acc1cab203926617989f60757d181"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/modules/auth/AuthUserPermissionsTest.java",
+      "group": "backend-tests",
+      "added": "63",
+      "deleted": "0",
+      "headSHA256": "24227ee23b22f6be632a491a615a8d622cb0c5095f248020cdfd72be453e07ce"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/modules/settlement/SettlementRegisterRequestTest.java",
+      "group": "backend-tests",
+      "added": "47",
+      "deleted": "0",
+      "headSHA256": "821204b702234a52c6bfb8329f420cbbdf86906cf2674d91eeb402eadfb2099a"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/security/AuthInterceptorAsyncTest.java",
+      "group": "backend-tests",
+      "added": "86",
+      "deleted": "0",
+      "headSHA256": "0a357a53ef9148a66ccbae7f68cf2f0f892281ad8d6ce697ffe6bf1b4adfe83a"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/security/AuthInterceptorTest.java",
+      "group": "backend-tests",
+      "added": "77",
+      "deleted": "0",
+      "headSHA256": "3d7c36a3f21fae689e35aa16652e935d0af8e9011a32f988d8af142106c3f53f"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/AdminServiceTest.java",
+      "group": "backend-tests",
+      "added": "96",
+      "deleted": "0",
+      "headSHA256": "a25c933a0dc3dde297b61b9340371d3bdda939f0e341f61495212d3f7e5a929e"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/ApplyMaterialRecognitionTest.java",
+      "group": "backend-tests",
+      "added": "32",
+      "deleted": "0",
+      "headSHA256": "28330baea6c67f925a4c378afd502b0f42b5014bbbfb63f47df6083362437e7d"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/ApplyMaterialServiceTest.java",
+      "group": "backend-tests",
+      "added": "95",
+      "deleted": "0",
+      "headSHA256": "f9996948f605b53296e228eac3ffa42692cb2eb584c0b034f6c3ad699a11c6a4"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/ApplyMaterialValidationTest.java",
+      "group": "backend-tests",
+      "added": "59",
+      "deleted": "0",
+      "headSHA256": "72b1869266179501b06daf980be3beabe31c9c7e2b6aa29dfed21405c4e44f0c"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/ApplyTaskIntegrationTest.java",
+      "group": "backend-tests",
+      "added": "173",
+      "deleted": "0",
+      "headSHA256": "3c116f71a77dc4c949381de734670b6ce3b52922cd59b6e906ff2afff15fc51f"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/ApplyTaskServiceTest.java",
+      "group": "backend-tests",
+      "added": "80",
+      "deleted": "0",
+      "headSHA256": "5a6dbf494f27955b1f549f6a5369c8c6cde3d468c0bc6fb0da83a9805e9dc211"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/AuthServiceTest.java",
+      "group": "backend-tests",
+      "added": "29",
+      "deleted": "0",
+      "headSHA256": "b997df71efa75a587feacbd1088752ce01090dd2826a8a173a25acdbf348a99c"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/ContractStatsIsolationTest.java",
+      "group": "backend-tests",
+      "added": "116",
+      "deleted": "0",
+      "headSHA256": "6938467cc8c42d319d76cf30c6a09b5992f3fe79210a14a765b1b11918ca92ff"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/ContractValidationTest.java",
+      "group": "backend-tests",
+      "added": "35",
+      "deleted": "0",
+      "headSHA256": "9d6af4f38df7cfcc284ca12d76e352182e60f7e9179827b45cdd290b457620d0"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/EnterpriseAccountPasswordServiceTest.java",
+      "group": "backend-tests",
+      "added": "70",
+      "deleted": "0",
+      "headSHA256": "65bd70b35cc421d2a7123efb11f9561f0a1966ea839778d9dee5ef1e0ea0e453"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/EnterpriseVerificationTest.java",
+      "group": "backend-tests",
+      "added": "133",
+      "deleted": "0",
+      "headSHA256": "d6667fb7bf8b70b8fa614fbe59b43197e1e981d7857cb846b94e8e29f7b7a9be"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/NotificationServiceTest.java",
+      "group": "backend-tests",
+      "added": "62",
+      "deleted": "0",
+      "headSHA256": "bdd6958d2788ae414c0297a6b54825aabbd41f971bc6a8e05ba89a1ee75eca7e"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/ParkingAssignmentServiceTest.java",
+      "group": "backend-tests",
+      "added": "65",
+      "deleted": "0",
+      "headSHA256": "fab305bc25b66f9b4f1c67f8c10bb335ca6dc470f6912bae48a209a922deb224"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/PasswordChangeSessionTest.java",
+      "group": "backend-tests",
+      "added": "139",
+      "deleted": "0",
+      "headSHA256": "3259fe862b2c2fe37c11de60c52281fb6a68dff95490ea21096abea6bdddb993"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/RepairSubmissionIntegrationTest.java",
+      "group": "backend-tests",
+      "added": "100",
+      "deleted": "0",
+      "headSHA256": "b522d8ef9575383ffdf3e91e0df75828e3e6e3f93e7c1e0ca7ac4f4be6069563"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/RepairWorkflowTest.java",
+      "group": "backend-tests",
+      "added": "53",
+      "deleted": "0",
+      "headSHA256": "48a6e25b215ebe961c7a68cdb1c2d26a3ee9271055bc16df5257fa11471d1b9d"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/ReviewRegressionIntegrationTest.java",
+      "group": "backend-tests",
+      "added": "151",
+      "deleted": "0",
+      "headSHA256": "26e13f07764b97785638505b3fb538fb7575e64dc762b182acc7a690110116fd"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/ServerPaginationIntegrationTest.java",
+      "group": "backend-tests",
+      "added": "158",
+      "deleted": "0",
+      "headSHA256": "190217412f7f63805e13dd0d8a60de79d90bb131637b6fda0586b7c595afb210"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/SettlementApplySubmissionTest.java",
+      "group": "backend-tests",
+      "added": "150",
+      "deleted": "0",
+      "headSHA256": "ab385f674214750470ae78b636e19999ec2d2b995e8d3e8464ff40545e97567b"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/SettlementAuthServiceTest.java",
+      "group": "backend-tests",
+      "added": "32",
+      "deleted": "0",
+      "headSHA256": "fd7338f5545311a38d5d9f1b714a4935d8c3467896eb56bb6753bc0c9c935c94"
+    },
+    {
+      "path": "medical-valley-server/src/test/java/com/medicalvalley/server/service/SettlementIsolationTest.java",
+      "group": "backend-tests",
+      "added": "195",
+      "deleted": "0",
+      "headSHA256": "77b655216279a9450ec8c569488419b395f9cce5766646c63d59ff65e3cbf499"
+    },
+    {
+      "path": "medical-valley-server/src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker",
+      "group": "backend-tests",
+      "added": "1",
+      "deleted": "0",
+      "headSHA256": "8eca853a5a457f17e0479b71dfbe95f2a13aff9eeff250261ecdc8ca9b847a6a"
+    },
+    {
+      "path": "medical-valley-web/README.md",
+      "group": "documentation",
+      "added": "25",
+      "deleted": "33",
+      "headSHA256": "f9c368d5c5bdc08fe014e0ed21dc7615aeabddc3b84fb808acffdb74f1aceffc"
+    },
+    {
+      "path": "medical-valley-web/eslint.config.ts",
+      "group": "build-ci-development",
+      "added": "2",
+      "deleted": "2",
+      "headSHA256": "e45acdd7b9d4e3a2cc7db5f46540d3ca927da8403d1574feeceed7a1de1f7ad9"
+    },
+    {
+      "path": "medical-valley-web/package.json",
+      "group": "build-ci-development",
+      "added": "10",
+      "deleted": "4",
+      "headSHA256": "45ac35520f87968cb64471680b64068d6c2153207a4309340afce144e7f53883"
+    },
+    {
+      "path": "medical-valley-web/src/App.vue",
+      "group": "frontend-runtime",
+      "added": "7",
+      "deleted": "0",
+      "headSHA256": "16a5e192ef8bfc90da9d957547aa135be5282e29dab935e8d30a331aa9bac30d"
+    },
+    {
+      "path": "medical-valley-web/src/api/http.ts",
+      "group": "frontend-runtime",
+      "added": "53",
+      "deleted": "78",
+      "headSHA256": "6e6636d3d706fe407d0ffcb5b585bdc3c29b299825045061bb25b4172d332746"
+    },
+    {
+      "path": "medical-valley-web/src/components/ai/ApplyDraftCard.css",
+      "group": "frontend-runtime",
+      "added": "260",
+      "deleted": "0",
+      "headSHA256": "a02ecbe94d7a42c18ec74045b9bc69e3d90e867e0b3ad7856fee79f97ff54527"
+    },
+    {
+      "path": "medical-valley-web/src/components/ai/ApplyDraftCard.vue",
+      "group": "frontend-runtime",
+      "added": "264",
+      "deleted": "0",
+      "headSHA256": "39478bd28a3ed7a80e24654fd25f107a2470934d91022623140b6d89b9fcdf2f"
+    },
+    {
+      "path": "medical-valley-web/src/components/ai/ChatWidget-cards.css",
+      "group": "frontend-runtime",
+      "added": "169",
+      "deleted": "0",
+      "headSHA256": "b71247bdbc350e1d3bc0f2e32b43fc9689dd15d6e02d13ecafd4e5d8bd44b62b"
+    },
+    {
+      "path": "medical-valley-web/src/components/ai/ChatWidget-markdown.css",
+      "group": "frontend-runtime",
+      "added": "126",
+      "deleted": "0",
+      "headSHA256": "35fc550c935ea18f1965d854aa232aa74935b80f12d87bf419cb1d4bb953656c"
+    },
+    {
+      "path": "medical-valley-web/src/components/ai/ChatWidget.css",
+      "group": "frontend-runtime",
+      "added": "635",
+      "deleted": "0",
+      "headSHA256": "d65d61cdff5a29b13f08690115bfb03138c47105c2cf40f381a4241339d9537b"
+    },
+    {
+      "path": "medical-valley-web/src/components/ai/ChatWidget.vue",
+      "group": "frontend-runtime",
+      "added": "356",
+      "deleted": "744",
+      "headSHA256": "0591f239effc3b222dafd6ba433398900e4f0cf9125d9513c5a7d256cf0ac39d"
+    },
+    {
+      "path": "medical-valley-web/src/components/common/ActionButton.vue",
+      "group": "frontend-runtime",
+      "added": "0",
+      "deleted": "146",
+      "headSHA256": null
+    },
+    {
+      "path": "medical-valley-web/src/components/common/ChartCard.vue",
+      "group": "frontend-runtime",
+      "added": "4",
+      "deleted": "1",
+      "headSHA256": "7135f62602d26d8d39e73f87b9a37280bc3bc97546c489e4cef2c147bbf5513e"
+    },
+    {
+      "path": "medical-valley-web/src/components/common/DetailDialog.vue",
+      "group": "frontend-runtime",
+      "added": "57",
+      "deleted": "0",
+      "headSHA256": "89c988e3befa27bb6d1ca0983bde334e1ae5bfc26d9877392a2d06e6d2ba687f"
+    },
+    {
+      "path": "medical-valley-web/src/components/common/ParkSearchInput.vue",
+      "group": "frontend-runtime",
+      "added": "60",
+      "deleted": "0",
+      "headSHA256": "25a104502d7a05464ad68531a14f06497451680fa1974d26e912dcb8ed573f95"
+    },
+    {
+      "path": "medical-valley-web/src/components/common/SearchBox.vue",
+      "group": "frontend-runtime",
+      "added": "0",
+      "deleted": "82",
+      "headSHA256": null
+    },
+    {
+      "path": "medical-valley-web/src/components/common/StatCard.vue",
+      "group": "frontend-runtime",
+      "added": "44",
+      "deleted": "10",
+      "headSHA256": "b55d4184dd43a365ebb63d1508c61897cf2bd79e424e46dc7b458847eacda92b"
+    },
+    {
+      "path": "medical-valley-web/src/components/common/ThemeToggleButton.vue",
+      "group": "frontend-runtime",
+      "added": "70",
+      "deleted": "0",
+      "headSHA256": "ff0f0ad832df9e6f8bb86c7e491bd8791e952c101807178cf9a9646d591d6867"
+    },
+    {
+      "path": "medical-valley-web/src/components/common/index.ts",
+      "group": "frontend-runtime",
+      "added": "2",
+      "deleted": "2",
+      "headSHA256": "9e5aa799c9d10b1b72a623d6c4efefcd5ef6045a23627d9e9d5ab8668fe64c2f"
+    },
+    {
+      "path": "medical-valley-web/src/components/layout/ParkHeader.css",
+      "group": "frontend-runtime",
+      "added": "535",
+      "deleted": "0",
+      "headSHA256": "5f2d9c257c1feef2cd06b4fcf769904a51b653849915e33f4afdd7dd90df61a5"
+    },
+    {
+      "path": "medical-valley-web/src/components/layout/ParkHeader.vue",
+      "group": "frontend-runtime",
+      "added": "75",
+      "deleted": "541",
+      "headSHA256": "b396df2843ebbcd635bdbb66f3782ae61238ba834755c47e31813e8be15079f6"
+    },
+    {
+      "path": "medical-valley-web/src/components/layout/ParkSidebar.vue",
+      "group": "frontend-runtime",
+      "added": "65",
+      "deleted": "36",
+      "headSHA256": "b6ec3e148e8ef899b84c9f790836ce2403975d9bf025b177f14b383db0d61c86"
+    },
+    {
+      "path": "medical-valley-web/src/composables/aiChatTypes.ts",
+      "group": "frontend-runtime",
+      "added": "76",
+      "deleted": "0",
+      "headSHA256": "615e951033a7966a4c6542eab777877aa80fa4595eb212ceb516b95037f50d67"
+    },
+    {
+      "path": "medical-valley-web/src/composables/echarts/registerBarPieCharts.ts",
+      "group": "frontend-runtime",
+      "added": "7",
+      "deleted": "0",
+      "headSHA256": "ebf0f240438d697476b7d9363e8faa9d8746aac4182f5e1fe3dbd0bdc58c7481"
+    },
+    {
+      "path": "medical-valley-web/src/composables/echarts/registerContractCharts.ts",
+      "group": "frontend-runtime",
+      "added": "7",
+      "deleted": "0",
+      "headSHA256": "48d77b2efda0d35ddf02c4b5ade2f6e551acaa5fb728ef7f2f811591138e9c36"
+    },
+    {
+      "path": "medical-valley-web/src/composables/echarts/registerDashboardCharts.ts",
+      "group": "frontend-runtime",
+      "added": "7",
+      "deleted": "0",
+      "headSHA256": "a9aaa835b92e5b5c1b1f86340f17cd39e2513db12f770e02ec2dc89d75ff2132"
+    },
+    {
+      "path": "medical-valley-web/src/composables/useAiApplyTask.ts",
+      "group": "frontend-runtime",
+      "added": "255",
+      "deleted": "0",
+      "headSHA256": "6d98273858a8161827434ec32c62d1d9513cb163559dfb0640463fd31642ab01"
+    },
+    {
+      "path": "medical-valley-web/src/composables/useAiChat.ts",
+      "group": "frontend-runtime",
+      "added": "422",
+      "deleted": "0",
+      "headSHA256": "feedf846cfabccf4c6f2d91c3169ef877be4baadae8561bb605231604b23bdf8"
+    },
+    {
+      "path": "medical-valley-web/src/composables/useContractManagement.ts",
+      "group": "frontend-runtime",
+      "added": "286",
+      "deleted": "0",
+      "headSHA256": "f8feb1568fd548a72789c912d0028a81931be018177b63beb9027e28b1028189"
+    },
+    {
+      "path": "medical-valley-web/src/composables/useEcharts.ts",
+      "group": "frontend-runtime",
+      "added": "7",
+      "deleted": "12",
+      "headSHA256": "9868d4f5a5a3ad50f56e299a31e10bfd6915cdf661a408cf9e98d78dd4509f39"
+    },
+    {
+      "path": "medical-valley-web/src/composables/useListSummary.ts",
+      "group": "frontend-runtime",
+      "added": "28",
+      "deleted": "0",
+      "headSHA256": "34fc97a4c3ff9ab8c876f37abb6b3c6627a17ac3759c47b6dc36d116a600f8fb"
+    },
+    {
+      "path": "medical-valley-web/src/composables/useMediaQuery.ts",
+      "group": "frontend-runtime",
+      "added": "13",
+      "deleted": "0",
+      "headSHA256": "c86d4747cb76dbfaa1e0ee3bbaeff26f39a462267c596db0ce2dfe00f7def265"
+    },
+    {
+      "path": "medical-valley-web/src/composables/useModelCatalog.ts",
+      "group": "frontend-runtime",
+      "added": "39",
+      "deleted": "0",
+      "headSHA256": "b236850695a0e6bc5421655d174faf1884201e7ba6efd4bc92fd9d658e68844f"
+    },
+    {
+      "path": "medical-valley-web/src/composables/usePermission.ts",
+      "group": "frontend-runtime",
+      "added": "17",
+      "deleted": "16",
+      "headSHA256": "3df0f6760aa3b23e138d06809caee240033838d9409e9138b863799b97263bb6"
+    },
+    {
+      "path": "medical-valley-web/src/composables/useRepairChartOptions.ts",
+      "group": "frontend-runtime",
+      "added": "117",
+      "deleted": "0",
+      "headSHA256": "706e8c42bdb4e713e43f9808ef48166ef87aa3a59b9cb20cd40749ba8df33990"
+    },
+    {
+      "path": "medical-valley-web/src/composables/useServerList.ts",
+      "group": "frontend-runtime",
+      "added": "65",
+      "deleted": "0",
+      "headSHA256": "88f74039043b191664d9bb54f61da2d52cf682c70e41b904f7d807d2209ca2b4"
+    },
+    {
+      "path": "medical-valley-web/src/composables/useSettlementPortalData.ts",
+      "group": "frontend-runtime",
+      "added": "81",
+      "deleted": "0",
+      "headSHA256": "d5a2c32933a49f9db1d415434eed75a350757427fb606030ae05e45ead0c1dae"
+    },
+    {
+      "path": "medical-valley-web/src/composables/useTheme.ts",
+      "group": "frontend-runtime",
+      "added": "105",
+      "deleted": "0",
+      "headSHA256": "d5ee5ecfecdc872019c8f91e1a0cb5b7e018531f8048d7d53596167035d2e859"
+    },
+    {
+      "path": "medical-valley-web/src/constants/applyOptions.ts",
+      "group": "frontend-runtime",
+      "added": "14",
+      "deleted": "0",
+      "headSHA256": "71db807718d2c1ddd72a2b8a65855d6c6a9851228f10a964d00ca7fe4a06dd3b"
+    },
+    {
+      "path": "medical-valley-web/src/layouts/park/index.vue",
+      "group": "frontend-runtime",
+      "added": "36",
+      "deleted": "134",
+      "headSHA256": "678c4d496ffd5dc659d2f295381b33fba236d1e3de5f4848fa2a4766bb81d34a"
+    },
+    {
+      "path": "medical-valley-web/src/layouts/settlement/index.css",
+      "group": "frontend-runtime",
+      "added": "555",
+      "deleted": "0",
+      "headSHA256": "f3cfdd88664a25101e8671a9c7a4ee84d6fbd65facc47a52fb3cddbad1146d20"
+    },
+    {
+      "path": "medical-valley-web/src/layouts/settlement/index.vue",
+      "group": "frontend-runtime",
+      "added": "149",
+      "deleted": "532",
+      "headSHA256": "d7c6a88e0368f6e9375b3b35c3c3256caf362c22d35cef28778339f0a2ba4c32"
+    },
+    {
+      "path": "medical-valley-web/src/main.ts",
+      "group": "frontend-runtime",
+      "added": "13",
+      "deleted": "10",
+      "headSHA256": "217a89ed6b00a9c1415cfb92faf640043a8b2243d4e179f775a9075fcf75cda0"
+    },
+    {
+      "path": "medical-valley-web/src/plugins/element-plus.ts",
+      "group": "frontend-runtime",
+      "added": "37",
+      "deleted": "0",
+      "headSHA256": "1bb8fe08696c84ff9b5f4c814665eaf3d8463cbbc93ce5a301799fc12d75172d"
+    },
+    {
+      "path": "medical-valley-web/src/router/index.ts",
+      "group": "frontend-runtime",
+      "added": "4",
+      "deleted": "1",
+      "headSHA256": "cd537f89db58f5aa5453abc41ef40152f1ca6e1f99210ed6bdc4ed5aa991ee03"
+    },
+    {
+      "path": "medical-valley-web/src/router/routes.ts",
+      "group": "frontend-runtime",
+      "added": "34",
+      "deleted": "9",
+      "headSHA256": "6ad77202e2fb9b95b8fcdf87a856180d94cf6f44f518a42f64e24884b1425ada"
+    },
+    {
+      "path": "medical-valley-web/src/services/admin.ts",
+      "group": "frontend-runtime",
+      "added": "2",
+      "deleted": "1",
+      "headSHA256": "6d6c31664948eb17668f7cde084f19573d85538862bf51454b9ed727a3865790"
+    },
+    {
+      "path": "medical-valley-web/src/services/ai.ts",
+      "group": "frontend-runtime",
+      "added": "146",
+      "deleted": "14",
+      "headSHA256": "29a6d675fae52464ff29e214ac48f8d186f716557a6c815c8eb81e64e8f033ff"
+    },
+    {
+      "path": "medical-valley-web/src/services/apply.ts",
+      "group": "frontend-runtime",
+      "added": "29",
+      "deleted": "2",
+      "headSHA256": "c92c89b99d6aecb1fc019b037b12da6ee7122c4dbc5830ee6b593e8946c7354b"
+    },
+    {
+      "path": "medical-valley-web/src/services/contract.ts",
+      "group": "frontend-runtime",
+      "added": "8",
+      "deleted": "14",
+      "headSHA256": "b966b54f580193b6f96ec83d8d8cc79ac020644634aa12b596b070832d83cfba"
+    },
+    {
+      "path": "medical-valley-web/src/services/dashboard.ts",
+      "group": "frontend-runtime",
+      "added": "2",
+      "deleted": "1",
+      "headSHA256": "356f4228895800b9680c2c27062c5e4bddaf68d31e833622a82442f6130a47d3"
+    },
+    {
+      "path": "medical-valley-web/src/services/dict.ts",
+      "group": "frontend-runtime",
+      "added": "40",
+      "deleted": "10",
+      "headSHA256": "70168246777a8fac5b8af6ce13aca4bd4dc6c189409186bd924028c6897a2403"
+    },
+    {
+      "path": "medical-valley-web/src/services/enterprise.ts",
+      "group": "frontend-runtime",
+      "added": "10",
+      "deleted": "1",
+      "headSHA256": "13ea11c2535f08984ce04727cd2995d3e4b9dc4a397394becea22301f84cc6cf"
+    },
+    {
+      "path": "medical-valley-web/src/services/enterpriseVerification.ts",
+      "group": "frontend-runtime",
+      "added": "29",
+      "deleted": "0",
+      "headSHA256": "dd757e1271d98426fbcb294053fde999ed054c7cd8045229ec8648bca5527e84"
+    },
+    {
+      "path": "medical-valley-web/src/services/feedback.ts",
+      "group": "frontend-runtime",
+      "added": "4",
+      "deleted": "1",
+      "headSHA256": "ebb0cc886c6cb8a3a9bef224bec51383b7d740b0d16b32ef5649f55167d7e3d1"
+    },
+    {
+      "path": "medical-valley-web/src/services/knowledge.ts",
+      "group": "frontend-runtime",
+      "added": "74",
+      "deleted": "0",
+      "headSHA256": "d601583334964779f380adf79302525e59f85d079460fec650c7804d77e9eac9"
+    },
+    {
+      "path": "medical-valley-web/src/services/listSummary.ts",
+      "group": "frontend-runtime",
+      "added": "18",
+      "deleted": "0",
+      "headSHA256": "89e09e08d23eedbd9740db493c9c7dff9f0e57a9571f4e52c23cd78cce7929ad"
+    },
+    {
+      "path": "medical-valley-web/src/services/notice.ts",
+      "group": "frontend-runtime",
+      "added": "12",
+      "deleted": "4",
+      "headSHA256": "08f877c5b5bf32a1b21a9987db9362a81d0c7cd4645b776c1d105121c2b1024b"
+    },
+    {
+      "path": "medical-valley-web/src/services/parking.ts",
+      "group": "frontend-runtime",
+      "added": "18",
+      "deleted": "2",
+      "headSHA256": "739f2eba5a1a56e4e1fd4666afcd2b2f57ad82b90c2f13c9cda18e001c9b92de"
+    },
+    {
+      "path": "medical-valley-web/src/services/repair.ts",
+      "group": "frontend-runtime",
+      "added": "6",
+      "deleted": "2",
+      "headSHA256": "23de906eed18a3abe7df06edd4ef2442d33964ae98a9602db235c53b5326e2b9"
+    },
+    {
+      "path": "medical-valley-web/src/services/settlement.ts",
+      "group": "frontend-runtime",
+      "added": "140",
+      "deleted": "12",
+      "headSHA256": "cee46fccbfee3af2f98542823868cfc420ec1c7ec592a277f7ebb81af5d00b74"
+    },
+    {
+      "path": "medical-valley-web/src/services/space.ts",
+      "group": "frontend-runtime",
+      "added": "6",
+      "deleted": "3",
+      "headSHA256": "10d892e2e8dfbf6bed8220d627c3843f462cb726a0197e8425c15950ff5bfe80"
+    },
+    {
+      "path": "medical-valley-web/src/stores/settlementAuth.ts",
+      "group": "frontend-runtime",
+      "added": "79",
+      "deleted": "0",
+      "headSHA256": "b6831391429a34c4b3e2b22037e76ba4ff3b8608069b7292908a541efbf5f121"
+    },
+    {
+      "path": "medical-valley-web/src/styles/element-theme.css",
+      "group": "frontend-runtime",
+      "added": "330",
+      "deleted": "0",
+      "headSHA256": "d848e36054100a9bea20f5be7a2bb9d23976fb0e0dfc54ea2030a0737f9c4186"
+    },
+    {
+      "path": "medical-valley-web/src/styles/park-controls.css",
+      "group": "frontend-runtime",
+      "added": "23",
+      "deleted": "0",
+      "headSHA256": "4121ab13be0614da99be3b85b7a9c5edde79588860300b59abf6443a8510144c"
+    },
+    {
+      "path": "medical-valley-web/src/styles/park-management.css",
+      "group": "frontend-runtime",
+      "added": "137",
+      "deleted": "0",
+      "headSHA256": "71c5c34172eb7931a19d038ae95ab9f9addeb91dd0889a7b0df287a92ea3c760"
+    },
+    {
+      "path": "medical-valley-web/src/styles/theme-tokens.css",
+      "group": "frontend-runtime",
+      "added": "102",
+      "deleted": "0",
+      "headSHA256": "f2abcec75970aa6c3605b81d677a1b93457b15decee30d7cb7434a1a07235170"
+    },
+    {
+      "path": "medical-valley-web/src/styles/theme-transition.css",
+      "group": "frontend-runtime",
+      "added": "40",
+      "deleted": "0",
+      "headSHA256": "6746e4157b2bb8ae31b0a4bf022842744f9a6395fdee2c1a5ecd516fd6abd8f7"
+    },
+    {
+      "path": "medical-valley-web/src/utils/chartTheme.ts",
+      "group": "frontend-runtime",
+      "added": "56",
+      "deleted": "0",
+      "headSHA256": "23c35d660acfdabc4c08905624df90088cafb65ea81dad10fc2ce729d8074f7c"
+    },
+    {
+      "path": "medical-valley-web/src/utils/date.ts",
+      "group": "frontend-runtime",
+      "added": "7",
+      "deleted": "0",
+      "headSHA256": "2cb2e0653520da81f16b091aff934eaf5915484512673cd3c516782330664f15"
+    },
+    {
+      "path": "medical-valley-web/src/utils/exportConfirmation.ts",
+      "group": "frontend-runtime",
+      "added": "73",
+      "deleted": "0",
+      "headSHA256": "0d340b9df87804f4332ff687ee06123a0f4d0b4a943a9d633919b294ecbc0c29"
+    },
+    {
+      "path": "medical-valley-web/src/utils/exportCsv.ts",
+      "group": "frontend-runtime",
+      "added": "48",
+      "deleted": "0",
+      "headSHA256": "d4f2185f7cb05322bfca36a28e93faba11e6b86fcad52c6a00c9884934c6766a"
+    },
+    {
+      "path": "medical-valley-web/src/utils/repairSubmission.ts",
+      "group": "frontend-runtime",
+      "added": "31",
+      "deleted": "0",
+      "headSHA256": "755667efa4e530b228541a995df71eec574b6d5f4aad3dad6f884902b2bf0e17"
+    },
+    {
+      "path": "medical-valley-web/src/utils/settlementAuth.ts",
+      "group": "frontend-runtime",
+      "added": "88",
+      "deleted": "0",
+      "headSHA256": "7229550063bf266fdd8fc48aa08f2c50d288eca673d04a65c4c2a4316e285c65"
+    },
+    {
+      "path": "medical-valley-web/src/views/help/index.vue",
+      "group": "frontend-runtime",
+      "added": "32",
+      "deleted": "105",
+      "headSHA256": "ab31402740aa95d1404f25c1147c0665f4004a1f44283b9cecc3a09126a00a2d"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/admin/index.css",
+      "group": "frontend-runtime",
+      "added": "340",
+      "deleted": "0",
+      "headSHA256": "3be0c9a40ff28b8d98fc72524357d2de552684c77536f415c48f328fe19813b6"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/admin/index.vue",
+      "group": "frontend-runtime",
+      "added": "158",
+      "deleted": "470",
+      "headSHA256": "7bab2bf4b050da77bb357550c7d94910e0d42d0269f945fc76da8546752ae0e0"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/ai-setting/index.vue",
+      "group": "frontend-runtime",
+      "added": "181",
+      "deleted": "160",
+      "headSHA256": "a4185e0bb2de0d262b8093648414228274f91ddc0ae496e7171e623b17a4ddcd"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/apply/index.css",
+      "group": "frontend-runtime",
+      "added": "340",
+      "deleted": "0",
+      "headSHA256": "b9571e35cf97f1e892396dfc1bab7124ec64341b488d6ce44d3472452e972670"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/apply/index.vue",
+      "group": "frontend-runtime",
+      "added": "184",
+      "deleted": "368",
+      "headSHA256": "08b5d233d3af1d6c121a40489670c657b0f125942624fa15fe8722926f71c7e5"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/contract/index.css",
+      "group": "frontend-runtime",
+      "added": "693",
+      "deleted": "0",
+      "headSHA256": "203bc3e3a5b4d92a7140585bfab7ff0629c1c36a2f43b711682751fc02022e06"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/contract/index.vue",
+      "group": "frontend-runtime",
+      "added": "114",
+      "deleted": "1055",
+      "headSHA256": "27dc484fc015c3533ca28a476c5870da95a097f788a308abc46b6e4f5fb3c410"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/dashboard/index.vue",
+      "group": "frontend-runtime",
+      "added": "145",
+      "deleted": "97",
+      "headSHA256": "1372420377f4abf0478c0ad6ab0d64944434f0e647bd1ab7947ec81b36c5f8ea"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/enterprise-accounts/index.vue",
+      "group": "frontend-runtime",
+      "added": "181",
+      "deleted": "0",
+      "headSHA256": "c82c1965b20f92d27826677b68c26f1cc1a61a6199d2847b49618c6f954d175b"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/enterprise/index.css",
+      "group": "frontend-runtime",
+      "added": "325",
+      "deleted": "0",
+      "headSHA256": "92134629d7f30407c8709624c0c40eb9ecdc025917f7255795d427cd32578ebb"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/enterprise/index.vue",
+      "group": "frontend-runtime",
+      "added": "170",
+      "deleted": "456",
+      "headSHA256": "ddcaab066bffe30db1e15e8d38fcc8201d383daadc0dcca59f40f07a1dabbb0b"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/feedback/index.css",
+      "group": "frontend-runtime",
+      "added": "346",
+      "deleted": "0",
+      "headSHA256": "82d04d129d16a2fdb6e89bbdc60c5de28ea0150fb60c5a1b553207a3ca7ce8a2"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/feedback/index.vue",
+      "group": "frontend-runtime",
+      "added": "191",
+      "deleted": "479",
+      "headSHA256": "498d72321ab98ed689291a3b04ff2185eb3d8d42e808debf8f322a58edc3ffdc"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/knowledge/index.vue",
+      "group": "frontend-runtime",
+      "added": "251",
+      "deleted": "0",
+      "headSHA256": "1cc8f44ea6dda20a7b733826a545081d3d6dc5310669eba8622e522cd18ca4d5"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/login/index.vue",
+      "group": "frontend-runtime",
+      "added": "62",
+      "deleted": "68",
+      "headSHA256": "1816f51a2293eec01f0a84d276effd2ce45c245465cb5ad3686dc7be9af5f4d7"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/notice/index.vue",
+      "group": "frontend-runtime",
+      "added": "167",
+      "deleted": "178",
+      "headSHA256": "00b816640fe62b5523a092e0b036876dba68ca2f66bbc5baad77bac332d7e155"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/parking/index.css",
+      "group": "frontend-runtime",
+      "added": "451",
+      "deleted": "0",
+      "headSHA256": "1a7b0345f44c917b4480374ec96771d07b1d3ca7ca03c2ab36849b77a6f691cd"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/parking/index.vue",
+      "group": "frontend-runtime",
+      "added": "256",
+      "deleted": "547",
+      "headSHA256": "4e380320f26380cc8d7356fb3093ea7ab3b17f27d2dfc28e8362a26fc0816252"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/repair/index.css",
+      "group": "frontend-runtime",
+      "added": "506",
+      "deleted": "0",
+      "headSHA256": "a2c49ca3214662f5dd840b45eda5f135c1259dcb5588b65d3240b4ba6d63360a"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/repair/index.vue",
+      "group": "frontend-runtime",
+      "added": "191",
+      "deleted": "739",
+      "headSHA256": "cec865580b1ebb8f84272b2bc3fb084c7eea0b50f693924bc7e6fd79dc2f320c"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/search/index.vue",
+      "group": "frontend-runtime",
+      "added": "389",
+      "deleted": "0",
+      "headSHA256": "da707fed371007fab11307d864cdc0ecf9fd813b6bd91a273dce0337409c9ee9"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/space/index.css",
+      "group": "frontend-runtime",
+      "added": "558",
+      "deleted": "0",
+      "headSHA256": "c0cc78a171d49770d59b5dc117938fa5ad1dcb6c20724543ac07cda92599379c"
+    },
+    {
+      "path": "medical-valley-web/src/views/park/space/index.vue",
+      "group": "frontend-runtime",
+      "added": "147",
+      "deleted": "687",
+      "headSHA256": "fa27d7155802c39f0b6795a1bd9efce5b2a6433de92490d5a6e9210546f074ee"
+    },
+    {
+      "path": "medical-valley-web/src/views/portal/index.vue",
+      "group": "frontend-runtime",
+      "added": "23",
+      "deleted": "18",
+      "headSHA256": "7f10bd5bb13d452155e04f0a6090fca4932a6b17e37f18944b13699662d03c67"
+    },
+    {
+      "path": "medical-valley-web/src/views/settlement/apply/index.vue",
+      "group": "frontend-runtime",
+      "added": "71",
+      "deleted": "61",
+      "headSHA256": "5b34473343cbe81a4a6b04b1908108f53c60d1964a8f7d33365c2a579eb08deb"
+    },
+    {
+      "path": "medical-valley-web/src/views/settlement/contract/index.vue",
+      "group": "frontend-runtime",
+      "added": "44",
+      "deleted": "56",
+      "headSHA256": "10650f4983f8bcd0a7ba73c2c4ac0b777eaf8f232dc66f30ec9d0d4438580d8a"
+    },
+    {
+      "path": "medical-valley-web/src/views/settlement/feedback/index.vue",
+      "group": "frontend-runtime",
+      "added": "59",
+      "deleted": "59",
+      "headSHA256": "f77285e007218ceff30dbe7b42d15808128b4f61f8e49565b34132b0f583dbf4"
+    },
+    {
+      "path": "medical-valley-web/src/views/settlement/login/index.vue",
+      "group": "frontend-runtime",
+      "added": "33",
+      "deleted": "27",
+      "headSHA256": "1b3d76614afa3e01f3bb6767f4741d01290764260ae7d7dad18b7470abf1572f"
+    },
+    {
+      "path": "medical-valley-web/src/views/settlement/notice/index.vue",
+      "group": "frontend-runtime",
+      "added": "25",
+      "deleted": "37",
+      "headSHA256": "5e9fa600c26876e042f39c7605c2c7a1aa1ab455da72f7bec1967311c60c54ba"
+    },
+    {
+      "path": "medical-valley-web/src/views/settlement/portal/index.vue",
+      "group": "frontend-runtime",
+      "added": "464",
+      "deleted": "269",
+      "headSHA256": "2d9927e9a48c61cf76b142a60fc34ba42243b7c2d4ef2548efcc0a16748817c3"
+    },
+    {
+      "path": "medical-valley-web/src/views/settlement/profile/index.vue",
+      "group": "frontend-runtime",
+      "added": "81",
+      "deleted": "79",
+      "headSHA256": "dd28f9a76ef8e135cf767b9925d77736715c434068c0fcfd80d823a44dd42770"
+    },
+    {
+      "path": "medical-valley-web/src/views/settlement/register/index.vue",
+      "group": "frontend-runtime",
+      "added": "35",
+      "deleted": "24",
+      "headSHA256": "30c3fe79518df24257bd9f513954d0186e38e6fa053537fd7a09f1e28c434937"
+    },
+    {
+      "path": "medical-valley-web/src/views/settlement/repair/index.vue",
+      "group": "frontend-runtime",
+      "added": "66",
+      "deleted": "73",
+      "headSHA256": "6304c1ebcfac4155f1896339a97977bdf47ef6a986aebe586f10cfd0b4acd0f0"
+    },
+    {
+      "path": "medical-valley-web/tests/ai-apply-confirm.test.mjs",
+      "group": "frontend-tests",
+      "added": "116",
+      "deleted": "0",
+      "headSHA256": "3dc4f9dd5df44caf09e8bd326f5a7778ed312e1f12c5ae01538033f89d30e919"
+    },
+    {
+      "path": "medical-valley-web/tests/api-contract.test.mjs",
+      "group": "frontend-tests",
+      "added": "63",
+      "deleted": "0",
+      "headSHA256": "ad97b68f5a41cca71e69f4b30281fcc0de7865f50edb40973c49c031360045b7"
+    },
+    {
+      "path": "medical-valley-web/tests/apply-task.test.mjs",
+      "group": "frontend-tests",
+      "added": "405",
+      "deleted": "0",
+      "headSHA256": "a0a0e90e7f582ab969a512064f326658fbdc41be45d8c9d233f8a6271ce9b334"
+    },
+    {
+      "path": "medical-valley-web/tests/browser/mock-api.mjs",
+      "group": "frontend-tests",
+      "added": "463",
+      "deleted": "0",
+      "headSHA256": "a977de390282cc7254f9208f58b1eff69a2627003ff9dbdce812273642d61d0e"
+    },
+    {
+      "path": "medical-valley-web/tests/browser/review-server.mjs",
+      "group": "frontend-tests",
+      "added": "70",
+      "deleted": "0",
+      "headSHA256": "6e2eae49f493d33180ce8ab1493ad942d854592b557298723bc9ecf5b5a4f10a"
+    },
+    {
+      "path": "medical-valley-web/tests/browser/review.html",
+      "group": "frontend-tests",
+      "added": "98",
+      "deleted": "0",
+      "headSHA256": "52ff0f761d1174aa6aaf04c873f3922b621d8c746e49daece1631c66c879519e"
+    },
+    {
+      "path": "medical-valley-web/tests/contract-workflow.test.mjs",
+      "group": "frontend-tests",
+      "added": "150",
+      "deleted": "0",
+      "headSHA256": "4cecbc90c9ccf01a29ae187e3d04530e65cb3cadd90cb4ff84b1e63e24f2c0f5"
+    },
+    {
+      "path": "medical-valley-web/tests/dict-contract.test.mjs",
+      "group": "frontend-tests",
+      "added": "60",
+      "deleted": "0",
+      "headSHA256": "72c8eb9f7f8537064b4df376bda305932b74fe11523fd17969d1991739b6a69a"
+    },
+    {
+      "path": "medical-valley-web/tests/dict-display.test.mjs",
+      "group": "frontend-tests",
+      "added": "134",
+      "deleted": "0",
+      "headSHA256": "08898540e4c1b71c4519f5949f5e216d5ca9322e57e408f56e518552e1cbc990"
+    },
+    {
+      "path": "medical-valley-web/tests/export-confirmation.test.mjs",
+      "group": "frontend-tests",
+      "added": "92",
+      "deleted": "0",
+      "headSHA256": "196e1b7f9239ad73af65d89321e84145974d0671f3a364707bffae8e0edfdd74"
+    },
+    {
+      "path": "medical-valley-web/tests/http-auth.test.mjs",
+      "group": "frontend-tests",
+      "added": "146",
+      "deleted": "0",
+      "headSHA256": "a67e16bc60ea28610745a95c605ea0330cad92ff1a37fd9c4f14523c993529ca"
+    },
+    {
+      "path": "medical-valley-web/tests/material-download.test.mjs",
+      "group": "frontend-tests",
+      "added": "83",
+      "deleted": "0",
+      "headSHA256": "ec4c0b4d29d8d7f57e5488c12c9b80be6fbf4166a7d09da0cad27b71fc020357"
+    },
+    {
+      "path": "medical-valley-web/tests/model-catalog.test.mjs",
+      "group": "frontend-tests",
+      "added": "74",
+      "deleted": "0",
+      "headSHA256": "51d78773c2f659ad3d71bed8b52be93253c3488410136e971257db7a14370b19"
+    },
+    {
+      "path": "medical-valley-web/tests/permission-config.test.mjs",
+      "group": "frontend-tests",
+      "added": "47",
+      "deleted": "0",
+      "headSHA256": "d693382bd6027882eddfe8187714cde76489ae322284a0803e4b442d1ac8d799"
+    },
+    {
+      "path": "medical-valley-web/tests/repair-submission.test.mjs",
+      "group": "frontend-tests",
+      "added": "32",
+      "deleted": "0",
+      "headSHA256": "e4abcad3c624cdaaaf01133ba55c743e120833349eaed6e1c9129c417e8c7f6a"
+    },
+    {
+      "path": "medical-valley-web/tests/review-regressions.test.mjs",
+      "group": "frontend-tests",
+      "added": "109",
+      "deleted": "0",
+      "headSHA256": "9c86bf1cc4d39fe98114e104ba9b1b2a7f3ffe92eab1e4093984834bdb53c860"
+    },
+    {
+      "path": "medical-valley-web/tests/server-list.test.mjs",
+      "group": "frontend-tests",
+      "added": "132",
+      "deleted": "0",
+      "headSHA256": "886a4ab475c6942d033ae7c3ceb0fdb62cede4d3a236b990824ef85d2013949e"
+    },
+    {
+      "path": "medical-valley-web/tests/settlement-auth.test.mjs",
+      "group": "frontend-tests",
+      "added": "235",
+      "deleted": "0",
+      "headSHA256": "8bd595f326cfe971a63c44e07bcd386ce2b539c1e2e686de9609a5fa737546e6"
+    },
+    {
+      "path": "medical-valley-web/tests/settlement-portal.test.mjs",
+      "group": "frontend-tests",
+      "added": "141",
+      "deleted": "0",
+      "headSHA256": "ff748292f2bfc4dcb98e7ed06174225f8618a08e29e59c52baabcc666dc4d2d6"
+    },
+    {
+      "path": "medical-valley-web/tests/view-load-errors.test.mjs",
+      "group": "frontend-tests",
+      "added": "184",
+      "deleted": "0",
+      "headSHA256": "86b196382a1948a9db1d3da58b295f36a5c520898fc7a576c56a39f3beec1fec"
+    },
+    {
+      "path": "medical-valley-web/vite.config.ts",
+      "group": "build-ci-development",
+      "added": "12",
+      "deleted": "1",
+      "headSHA256": "f106126734e44d728015e40de90d60118700495715aec511b8ad01ebd8c0a7e6"
+    }
+  ]
+}

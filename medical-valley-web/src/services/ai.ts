@@ -350,15 +350,20 @@ export const streamChat = async (
 
   if (!response.ok) {
     let errorMessage = `请求失败 (${response.status})`
+    let code: string | undefined
     try {
-      const result = await response.json() as { message?: string }
+      const result = await response.json() as { message?: string; code?: string }
       if (typeof result.message === 'string' && result.message) {
         errorMessage = result.message
       }
+      if (typeof result.code === 'string') code = result.code
     } catch {
       // 忽略无效的 JSON 响应体
     }
-    if (response.status === 401 && scope === 'settlement') handleSettlementUnauthorized(token)
+    if (scope === 'settlement' && (response.status === 401
+      || (response.status === 403 && code === 'SETTLEMENT_ACCOUNT_DISABLED'))) {
+      handleSettlementUnauthorized(token)
+    }
     throw new ApiError(errorMessage, response.status)
   }
 

@@ -11,7 +11,7 @@
 
 ## 当前状态（2026-10-20）
 
-主要业务模块及代表性双端浏览器链路已在独立 MySQL 9.6.0 临时环境验收；本轮补齐合成旧表升级与迁移重放83项断言，并在升级后的schema通过后端232项完整回归（0失败/0跳过）。前端99项通过，含vue-tsc的构建和只读lint通过；累计改动审查与修复见[收口记录](docs/20-release-review.md)，业务与材料HTTP结果见[验收记录](docs/16-business-acceptance.md)。本轮另完成24表合成数据跨实例备份恢复81项、恢复后API27项与工具16项回归，发布回滚和CI防跳过步骤见[清单](docs/21-release-and-rollback.md)。候选独立分支已推送，真实GitHub Actions在MySQL9.7.2上通过后端232项、前端99项、工具20项及备份恢复81项，见[候选与CI记录](docs/22-candidate-ci.md)。业务库、业务备份和真实模型未访问。
+主要业务模块及代表性双端浏览器链路已在独立 MySQL 9.6.0 临时环境验收；本轮补齐合成旧表升级与迁移重放83项断言，并在升级后的schema通过后端232项完整回归（0失败/0跳过）。前端99项通过，含vue-tsc的构建和只读lint通过；累计改动审查与修复见[收口记录](docs/20-release-review.md)，业务与材料HTTP结果见[验收记录](docs/16-business-acceptance.md)。本轮另完成24表合成数据跨实例备份恢复81项、恢复后API27项与工具16项回归，发布回滚和CI防跳过步骤见[清单](docs/21-release-and-rollback.md)。候选独立分支已推送，真实GitHub Actions在MySQL9.7.2上通过后端232项、前端99项、工具20项及备份恢复81项，见[候选与CI记录](docs/22-candidate-ci.md)。已创建草稿PR，新增CI恢复后HTTP32项验收，并在完整差异审查中复现修复两项前端异步/会话问题；详见[草稿PR审查记录](docs/23-draft-pr-review.md)。业务库、业务备份和真实模型未访问。
 
 正式部署数据库版本与目标库实际迁移状态仍未核实。CI已在MySQL9.7.2完成隔离回归，Compose仍需按实际本机环境核验；上述CI不覆盖目标环境的浏览器业务链路。真实模型/RAG质量也未验收。完整迁移依赖和生产前检查见[SQL说明](medical-valley-server/sql/README.md)与[已知边界](docs/08-known-issues.md)。
 

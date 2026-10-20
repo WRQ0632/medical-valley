@@ -53,3 +53,7 @@ CI日志中的`manifestSHA256`：
 它们是摘要内容的整体哈希，不是GitHub下载ZIP的digest，也不是JAR单文件哈希；单文件哈希见相应JSON。GitHub本次保存的artifact为[server摘要](https://github.com/WRQ0632/medical-valley/actions/runs/39428147741/artifacts/12267340627)和[web摘要](https://github.com/WRQ0632/medical-valley/actions/runs/39428147741/artifacts/12266099124)，保留14天。源码和运行链接长期记录在此，artifact可能过期。
 
 本次未发现CI失败。现有`ApplyTaskIntegrationTest`的`@SpyBean`产生3条弃用警告，另有两条ubuntu-latest迁移通知；均未阻断运行，后续升级依赖时处理。CI没有跑恢复后HTTP/浏览器流程或真实模型质量验收，也没有部署；正式数据库版本、正式API地址与发布批准仍待另行确认。本次结果补录仅改文档，不改变上述已验源码；后续提交的CI状态以该提交的Actions为准。
+
+## 草稿PR与恢复HTTP后续
+
+已创建[草稿PR #1](https://github.com/WRQ0632/medical-valley/pull/1)，不合并main、不部署。完整差异审查、复现修复与恢复后HTTP验收见[审查记录](23-draft-pr-review.md)。新增CI步骤在efd18a7的真实Actions #4通过32项恢复HTTP；此后前端修复的最终CI以其对应head运行核对。

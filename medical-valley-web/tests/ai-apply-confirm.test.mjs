@@ -114,3 +114,21 @@ test('企业端 SSE 收到 401 时调用统一会话失效处理', async () => {
   )
   assert.deepEqual(isolatedContext.unauthorizedTokens, ['settlement-session'])
 })
+
+for (const [scope, code, clearsSession] of [
+  ['settlement', 'SETTLEMENT_ACCOUNT_DISABLED', true],
+  ['settlement', 'PERMISSION_DENIED', false],
+  ['park', 'SETTLEMENT_ACCOUNT_DISABLED', false],
+]) {
+  test(`SSE 403 ${scope}/${code} 仅按企业停用码处理会话`, async () => {
+    const isolatedContext = {
+      exports: {},
+      fetch: async () => ({ ok: false, status: 403, json: async () => ({ message: '拒绝访问', code }) }),
+      localStorage: { getItem: () => 'request-session' },
+      unauthorizedTokens: [],
+    }
+    vm.runInNewContext(compiled, isolatedContext)
+    await assert.rejects(isolatedContext.exports.streamChat('问题', null, {}, scope), error => error.status === 403)
+    assert.deepEqual(isolatedContext.unauthorizedTokens, clearsSession ? ['request-session'] : [])
+  })
+}

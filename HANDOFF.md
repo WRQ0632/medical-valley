@@ -13,10 +13,10 @@
 本轮Python工具28项通过（新增8项），前端102项（新增3项）、build/vue-tsc/lint通过；无数据库/模型连接。已实现恢复容器loopback13391映射、私有cwd/classpath-only配置的受控后端启动与finally清理、禁止重定向、恢复后重新登录/退出检查（预期原27+5=32，待真实CI核实）。原始脚本/配置与差异已读取；没有访问敏感配置。
 
 ## 未完成与下一步
-先推送CI恢复HTTP实现并观察真实运行；继续完整差异审查，重点核实业务/认证/SQL/前端边界；发现问题复现后修复并补回归，补齐审查报告、最终文档及PR说明。
+完整范围清单及重点语义审查已完成，docs23与401文件JSON清单已整理；推送SSE修复/6项前端回归及文档，核实最新head的真实push+PR CI，然后补录结果并更新PR说明。
 
 ## 决策与待核实假设
-CI runner在启动前核实容器身份、仅127.0.0.1:13391端口映射与_restored schema存在；启动自有后端且显式绑定该JDBC，端口占用拒绝；不继承JAVA_TOOL_OPTIONS/Spring外部覆盖，AI和作业均关闭。efd18a7真实push CI #4（39444123541）已Success；HTTP步骤6秒通过，具体日志计数待核对。审查另复现历史卡片异步恢复迟到追加：新增3项回归修复前全失败，await后复核generation/identity修复后前端102项、build/vue-tsc/lint通过；相关两文件待提交。
+CI runner在启动前核实容器身份、仅127.0.0.1:13391端口映射与_restored schema存在；启动自有后端且显式绑定该JDBC，端口占用拒绝；不继承JAVA_TOOL_OPTIONS/Spring外部覆盖，AI和作业均关闭。efd18a7真实push CI #4（39444123541）已Success；HTTP步骤6秒通过，日志已核对32项且owned backend stopped。审查另复现历史卡片异步恢复迟到追加：新增3项回归修复前全失败，await后复核generation/identity修复后前端102项、build/vue-tsc/lint通过；已以baef336推送；随后另复现企业SSE专用停用403不清会话（修复前1失败、2保护用例通过），已补code判断及3项回归，前端最终105项/build/vue-tsc/lint通过，待推送最终CI。
 
 ## 运行资源与清理
-尚未启动本机服务/数据库。上一轮本机资源均已清理；后续临时资源见本节。浏览器复用用户既有GitHub登录，不导出凭据。
+本轮未启动本机服务/数据库，无本机临时库；真实CI使用两台workflow自有MySQL9.7容器并完成cleanup/stop。本机前端日志/private/tmp/mv-pr-review-web-{test,build,lint}.log。草稿PR截图在任务visualizations/draft-pr-review-20261020/draft-pr.png；浏览器复用用户既有GitHub登录，不导出凭据。
