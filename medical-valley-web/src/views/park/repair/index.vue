@@ -64,16 +64,16 @@ const repairForm = reactive<RepairPayload>({
   progress: 0,
 })
 
-const statusOptions = [
+const statusOptions = computed(() => [
   { label: '全部状态', value: 'all' },
   ...getDictOptions('repair_status').map(d => ({ label: d.label, value: d.code })),
-]
+])
 
-const typeOptions = [
+const typeOptions = computed(() => [
   { label: '全部类型', value: 'all' },
   ...getDictOptions('repair_type').map(d => ({ label: d.label, value: d.code })),
   ...(getDictOptions('repair_type').some(d => d.code === 'other') ? [] : [{ label: '其他', value: 'other' }]),
-]
+])
 
 const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('repair')
 const { records: repairs, total, currentPage, pageSize, loading, error: listError, reload } =
@@ -219,12 +219,12 @@ const openRepairDialog = (mode: 'create' | 'edit', row?: RepairItem) => {
 }
 
 const editableStatusOptions = computed(() => {
-  if (dialogMode.value === 'create') return statusOptions.filter(option => option.value === 'pending')
+  if (dialogMode.value === 'create') return statusOptions.value.filter(option => option.value === 'pending')
   const allowed: Record<string, string[]> = {
     pending: ['pending', 'processing', 'completed'], processing: ['processing', 'completed'],
     timeout: ['timeout', 'processing', 'completed'], completed: ['completed'],
   }
-  return statusOptions.filter(option => (allowed[currentRepair.value?.status ?? 'pending'] ?? []).includes(option.value))
+  return statusOptions.value.filter(option => (allowed[currentRepair.value?.status ?? 'pending'] ?? []).includes(option.value))
 })
 watch(() => repairForm.status, status => {
   if (status === 'completed') repairForm.progress = 100

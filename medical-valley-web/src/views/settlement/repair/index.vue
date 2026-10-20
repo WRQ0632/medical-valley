@@ -53,7 +53,7 @@ const statusColor = (status: string) => statusMeta[status]?.color
 const statusIcon = (status: string) => statusMeta[status]?.icon
 const statusLabel = (status: string) => getDictLabel('repair_status', status)
 
-const typeOptions = getDictOptions('repair_type').map(d => ({ label: d.label, value: d.code }))
+const typeOptions = computed(() => getDictOptions('repair_type').map(d => ({ label: d.label, value: d.code })))
 
 const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('repair', 'settlement')
 

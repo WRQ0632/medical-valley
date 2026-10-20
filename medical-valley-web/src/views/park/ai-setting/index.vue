@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import '@/styles/park-management.css'
 import {
+  ElAlert,
   ElButton,
   ElDialog,
   ElMessage,
@@ -14,6 +16,7 @@ import {
 } from 'element-plus'
 
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useServerList } from '@/composables/useServerList'
 import { useModelCatalog } from '@/composables/useModelCatalog'
 import { Plus, Edit, Delete, Connection, MagicStick } from '@element-plus/icons-vue'
 import {
@@ -28,8 +31,10 @@ import {
   type ModelConfigItem,
 } from '@/services/ai'
 
-const configs = ref<ModelConfigItem[]>([])
-const loading = ref(false)
+const { records: configs, loading, error: listError, reload: loadConfigs } = useServerList<ModelConfigItem>(async () => {
+  const records = await getAiConfigList()
+  return { records, total: records.length }
+})
 const dialogVisible = ref(false)
 const submitting = ref(false)
 const testing = ref(false)
@@ -97,18 +102,6 @@ const selectProvider = (value: Provider) => {
 watch(() => [configForm.value.baseUrl, configForm.value.apiKey], () => catalog.invalidate(), { flush: 'sync' })
 watch(dialogVisible, value => { if (!value) catalog.invalidate() }, { flush: 'sync' })
 onUnmounted(catalog.invalidate)
-
-const loadConfigs = async () => {
-  loading.value = true
-  try {
-    configs.value = await getAiConfigList()
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载模型配置失败', type: 'error', plain: true })
-  } finally {
-    loading.value = false
-  }
-}
 
 const resetForm = () => {
   configForm.value = {
@@ -268,11 +261,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="ai-setting">
+  <div class="ai-setting park-management-page">
     <!-- 页面头部 -->
-    <header class="ai-setting-header">
+    <header class="management-header">
       <div class="ai-setting-header__left">
-        <h1>助手设置</h1>
+        <div class="management-title"><h1>助手设置</h1><span v-if="!listError" class="management-count">{{ configs.length }} 组配置</span></div>
         <p>设置助手使用的模型服务</p>
       </div>
       <div class="ai-setting-header__actions">
@@ -284,13 +277,17 @@ onMounted(() => {
     </header>
 
     <!-- 配置列表 -->
-    <section class="config-panel" v-loading="loading">
-      <div class="panel-header">
-        <h3>模型配置</h3>
-        <span class="count-badge">{{ configs.length }} 个</span>
+    <section class="config-panel management-panel" v-loading="loading">
+      <el-alert v-if="listError" class="management-error" :title="listError" type="error" :closable="false" show-icon>
+        <el-button :loading="loading" @click="loadConfigs">重新加载</el-button>
+      </el-alert>
+      <div v-if="configs.length === 0 && !loading && !listError" class="management-empty">
+        <span class="management-empty__icon"><el-icon :size="22"><MagicStick /></el-icon></span>
+        <h3>暂无模型配置</h3>
+        <p>添加模型服务后，可在这里管理对话模型和资料检索模型。</p>
+        <button class="btn park-button--primary" @click="openCreateDialog"><el-icon :size="14"><Plus /></el-icon>添加配置</button>
       </div>
-
-      <div class="table-container">
+      <div v-else-if="configs.length || loading" class="table-container">
         <table class="data-table">
           <thead>
             <tr>
@@ -332,9 +329,6 @@ onMounted(() => {
                   </button>
                 </div>
               </td>
-            </tr>
-            <tr v-if="configs.length === 0 && !loading">
-              <td colspan="6" class="empty-cell">暂无配置，请选择“添加配置”</td>
             </tr>
           </tbody>
         </table>
@@ -419,41 +413,6 @@ onMounted(() => {
 :deep(.el-select) { width: 100%; }
 @media (max-width: 480px) { .config-identity-row { grid-template-columns: 1fr; gap: 0; } .config-footer { flex-wrap: wrap; } }
 
-.ai-setting {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  gap: 8px;
-  min-height: 0;
-  box-sizing: border-box;
-}
-
-/* 页面头部 */
-.ai-setting-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  flex-shrink: 0;
-}
-
-.ai-setting-header__left h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.ai-setting-header__left p {
-  margin: 2px 0 0;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-
 .ai-setting-header__actions {
   display: flex;
   gap: 10px;
@@ -474,50 +433,11 @@ onMounted(() => {
   transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
-/* 配置列表面板 */
-.config-panel {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  padding: 14px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-
-.panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-  flex-shrink: 0;
-}
-
-.panel-header h3 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.count-badge {
-  padding: 4px 10px;
-  border-radius: 20px;
-  font-size: 11px;
-  font-weight: 600;
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
 /* 表格 */
 .table-container {
-  flex: 1;
-  min-height: 0;
+  max-height: 65vh;
   overflow: auto;
   border-radius: 8px;
-  background: var(--bg-secondary);
   scrollbar-width: thin;
   scrollbar-color: var(--border-hover) transparent;
 }
@@ -573,12 +493,6 @@ onMounted(() => {
   max-width: 320px;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.empty-cell {
-  text-align: center !important;
-  color: var(--text-muted) !important;
-  padding: 32px 12px !important;
 }
 
 .config-name {

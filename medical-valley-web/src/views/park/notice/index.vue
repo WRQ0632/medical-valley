@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '@/styles/park-management.css'
 import {
   ElAlert,
   ElButton,
@@ -258,9 +259,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="notice">
+  <div class="notice park-management-page">
     <!-- 页面头部 -->
-    <header class="notice-header">
+    <header class="notice-header management-header">
       <div class="notice-header__left">
         <h1>园区公告</h1>
         <p>编写公告，设置发布状态</p>
@@ -272,6 +273,25 @@ onMounted(() => {
         </button>
       </div>
     </header>
+
+    <!-- 全量统计摘要 -->
+    <p class="summary-note">统计包含全部记录，不受筛选影响</p>
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
+      <div
+        v-for="stat in stats"
+        :key="stat.label"
+        class="stat-card"
+        :style="{ '--stat-color': BRAND_COLORS[stat.gradient as keyof typeof BRAND_COLORS] }"
+      >
+        <div class="stat-card__icon">
+          <el-icon :size="20"><component :is="stat.icon" /></el-icon>
+        </div>
+        <div class="stat-card__content">
+          <div class="stat-card__value">{{ stat.value }}</div>
+          <div class="stat-card__label">{{ stat.label }}</div>
+        </div>
+      </div>
+    </section>
 
     <!-- 快捷筛选栏 -->
     <div class="filter-bar">
@@ -295,25 +315,6 @@ onMounted(() => {
         <span class="filter-date">{{ new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long' }) }}</span>
       </div>
     </div>
-
-    <!-- 统计卡片 -->
-    <p style="color: var(--text-secondary); font-size: 12px">统计包含全部记录，不受筛选影响</p>
-    <section v-if="!summaryLoading && !summaryError" class="stats-row">
-      <div
-        v-for="stat in stats"
-        :key="stat.label"
-        class="stat-card"
-        :style="{ '--stat-color': BRAND_COLORS[stat.gradient as keyof typeof BRAND_COLORS] }"
-      >
-        <div class="stat-card__icon">
-          <el-icon :size="20"><component :is="stat.icon" /></el-icon>
-        </div>
-        <div class="stat-card__content">
-          <div class="stat-card__value">{{ stat.value }}</div>
-          <div class="stat-card__label">{{ stat.label }}</div>
-        </div>
-      </div>
-    </section>
 
     <!-- 公告列表 -->
     <section class="notice-list-section">
@@ -423,23 +424,14 @@ onMounted(() => {
 
 <style scoped>
 .notice {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex-shrink: 0;
+  gap: 0;
   min-height: 0;
   box-sizing: border-box;
 }
 
 /* 页面头部 */
 .notice-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
   flex-shrink: 0;
 }
 
@@ -481,15 +473,17 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
 
 .filter-bar__left {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -541,39 +535,23 @@ onMounted(() => {
 
 /* 统计卡片 */
 .stats-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 8px 0 12px;
   flex-shrink: 0;
 }
 
 .stat-card {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  position: relative;
-  overflow: hidden;
+  gap: 8px;
 }
 
-.stat-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 4px;
-  height: 100%;
-  background: var(--stat-color);
-}
 
 .stat-card__icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--stat-color) 15%, transparent);
+  width: 24px;
+  height: 24px;
   color: var(--stat-color);
   display: flex;
   align-items: center;
@@ -582,37 +560,34 @@ onMounted(() => {
 }
 
 .stat-card__value {
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 600;
   color: var(--text-primary);
-  line-height: 1.2;
+  line-height: 1.5;
 }
 
 .stat-card__label {
-  font-size: 11px;
+  order: -1;
+  font-size: 12px;
   color: var(--text-secondary);
-  margin-top: 2px;
 }
+
+.stat-card__content { display: flex; align-items: baseline; gap: 6px; }
+.summary-note { margin: 0; font-size: 11px; color: var(--text-muted); }
 
 /* 公告列表区域 */
 .notice-list-section {
-  flex: 1;
-  min-height: 0;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 
 .notice-list-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
+  gap: 12px;
+  padding: 12px 0 4px;
 }
 
 .notice-list-header h2 {
@@ -628,31 +603,23 @@ onMounted(() => {
 }
 
 .notice-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
 .notice-card {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  padding: 14px;
-  border-radius: 10px;
-  background: var(--bg-secondary);
+  gap: 12px;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--border);
   cursor: pointer;
-  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
-  border: 1px solid transparent;
+  transition: background-color var(--motion-fast) var(--ease-out);
 }
 
 .notice-card:hover {
-  background: var(--bg-card);
-  border-color: var(--accent);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  background: var(--accent-soft);
 }
 
 .notice-card__left {
@@ -668,7 +635,6 @@ onMounted(() => {
   font-weight: 600;
   background: color-mix(in srgb, var(--type-color) 15%, transparent);
   color: var(--type-color);
-  margin-bottom: 8px;
 }
 
 .notice-card__tags {
@@ -761,28 +727,26 @@ onMounted(() => {
 
 .notice-card__date {
   flex-shrink: 0;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: var(--bg-primary);
   font-size: 11px;
   color: var(--text-muted);
-  margin-left: 12px;
+  white-space: nowrap;
 }
 
 /* 空状态 */
 .empty-state {
-  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
   color: var(--text-muted);
-  padding: 40px;
+  min-height: 180px;
+  padding: 24px;
 }
 
 .empty-state p {
   margin: 0;
   font-size: 14px;
 }
+@media (max-width: 760px) { .notice-header__actions { flex-wrap: wrap; } .notice-card { flex-wrap: wrap; } .notice-card__left { flex-basis: 100%; } }
 </style>

@@ -65,10 +65,10 @@ const dialogMode = ref<'create' | 'edit' | 'view'>('create')
 const currentEnterpriseId = ref<number | null>(null)
 const submitting = ref(false)
 
-const statusOptions = [
+const statusOptions = computed(() => [
   { label: '全部状态', value: 'all' },
   ...getDictOptions('enterprise_status').map(d => ({ label: d.label, value: d.code })),
-]
+])
 
 // 服务端分页列表（useServerList 内置请求序号保护，旧响应不会覆盖新筛选结果）
 const { records: enterprises, total, currentPage, totalPages, loading, error: listError, reload: reloadEnterprises } =
@@ -566,6 +566,9 @@ onMounted(() => {
                     </button>
                   </div>
                 </td>
+              </tr>
+              <tr v-if="!loading && !listError && enterprises.length === 0" class="table-empty-row">
+                <td colspan="8">暂无匹配的企业记录，可调整筛选条件后重试</td>
               </tr>
             </tbody>
           </table>

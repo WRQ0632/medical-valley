@@ -1,4 +1,4 @@
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useServerList } from '@/composables/useServerList'
 import { useListSummary } from '@/composables/useListSummary'
@@ -43,14 +43,14 @@ export function useContractManagement() {
     amount: 0,
   })
 
-  const statusOptions = [
+  const statusOptions = computed(() => [
     { label: '全部状态', value: 'all' },
     ...getDictOptions('contract_status').map(item => ({ label: item.label, value: item.code })),
-  ]
-  const typeOptions = [
+  ])
+  const typeOptions = computed(() => [
     { label: '全部类型', value: 'all' },
     ...getDictOptions('contract_type').map(item => ({ label: item.label, value: item.code })),
-  ]
+  ])
 
   const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('contract')
   const {

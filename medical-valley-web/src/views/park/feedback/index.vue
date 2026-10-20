@@ -75,15 +75,15 @@ const feedbackForm = ref({
   replyContent: '',
 })
 
-const statusOptions = [
+const statusOptions = computed(() => [
   { label: '全部状态', value: 'all' },
   ...getDictOptions('feedback_status').map(d => ({ label: d.label, value: d.code })),
-]
+])
 
-const typeOptions = [
+const typeOptions = computed(() => [
   { label: '全部类型', value: 'all' },
   ...getDictOptions('feedback_type').map(d => ({ label: d.label, value: d.code })),
-]
+])
 
 // 统计数据
 const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('feedback')

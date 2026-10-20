@@ -23,6 +23,6 @@ installElementPlus(app)
 app.use(router)
 
 // 预加载字典数据
-void loadAllDicts()
+void loadAllDicts().catch(() => { /* App 显示失败状态并提供重试入口。 */ })
 
 app.mount('#app')

@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import '@/styles/park-management.css'
 import {
+  ElAlert,
   ElButton,
   ElDialog,
   ElMessage,
@@ -18,6 +20,7 @@ import {
 } from 'element-plus'
 
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { useServerList } from '@/composables/useServerList'
 import { QuestionFilled } from '@element-plus/icons-vue'
 import {
   deleteKnowledge, disableKnowledge, downloadKnowledge, getIndexStatus, listKnowledge,
@@ -25,10 +28,8 @@ import {
   type IndexStatus, type KnowledgeDocument, type KnowledgeMetadata, type KnowledgePreview,
 } from '@/services/knowledge'
 
-const documents = ref<KnowledgeDocument[]>([])
-const total = ref(0)
-const page = ref(1)
-const loading = ref(false)
+const { records: documents, total, currentPage: page, loading, error: listError, reload: load } =
+  useServerList<KnowledgeDocument>(({ page = 1, pageSize = 20 }) => listKnowledge(page, pageSize))
 const saving = ref(false)
 const busyId = ref<number | null>(null)
 const dialog = ref(false)
@@ -59,15 +60,6 @@ let statusPending = false
 
 const notifyError = (error: unknown) => {
   ElMessage.error(error instanceof Error ? error.message : '操作失败，请稍后重试')
-}
-const load = async () => {
-  loading.value = true
-  try {
-    const result = await listKnowledge(page.value)
-    documents.value = result.records
-    total.value = result.total
-  } catch (error) { notifyError(error) }
-  finally { loading.value = false }
 }
 const refreshStatus = async () => {
   if (statusPending) return
@@ -151,7 +143,7 @@ const remove = async (row: KnowledgeDocument) => {
     busyId.value = row.id
     await deleteKnowledge(row.id)
     if (documents.value.length === 1 && page.value > 1) page.value--
-    await load()
+    else await load()
     await refreshStatus()
   } catch (error) { if (error !== 'cancel' && error !== 'close') notifyError(error) }
   finally { busyId.value = null }
@@ -173,23 +165,28 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
 </script>
 
 <template>
-  <div class="knowledge-page">
-    <header class="page-header">
-      <div><h1>助手资料</h1><p>上传资料，供助手查找参考</p></div>
-      <el-button type="primary" @click="openUpload">上传资料</el-button>
-    </header>
-    <section class="index-status">
-      <div>
-        <strong>{{ indexMessage }}</strong>
-        <span v-if="indexStatus?.state === 'ready'"> · {{ indexStatus.chunkCount }} 个资料段落</span>
-        <p>仅已发布资料用于问答。管理员发布前请确认查看范围：企业可见资料供两端使用，内部资料仅供管理端使用。</p>
-        <p v-if="indexStatus?.state === 'unconfigured'">请先在 <router-link to="/park/ai-setting">助手设置</router-link> 配置并启用向量模型。</p>
-        <p v-if="indexStatus?.state === 'disabled' && indexStatus.message.includes('mock')">演示模式下无法检索资料。管理员请关闭演示模式并配置、启用真实模型后再正式使用。</p>
+  <div class="knowledge-page park-management-page">
+    <header class="management-header">
+      <div><div class="management-title"><h1>助手资料</h1><span v-if="!listError" class="management-count">{{ total }} 份资料</span></div><p>上传资料，供助手查找参考</p></div>
+      <div class="header-actions">
+        <el-button class="management-action" :disabled="indexStatus?.state === 'building'" @click="rebuild">更新检索</el-button>
+        <el-button class="management-action" type="primary" @click="openUpload">上传资料</el-button>
       </div>
-      <el-button :disabled="indexStatus?.state === 'building'" @click="rebuild">更新检索</el-button>
-    </section>
-    <section class="document-panel">
-      <el-table v-loading="loading" :data="documents" empty-text="暂无资料，请上传园区制度">
+    </header>
+    <section class="document-panel management-panel">
+      <div class="index-status">
+        <div>
+          <strong>{{ indexMessage }}</strong>
+          <span v-if="indexStatus?.state === 'ready'"> · {{ indexStatus.chunkCount }} 个资料段落</span>
+          <p>仅已发布资料用于问答。发布前请核对范围：企业可见资料供两端使用，内部资料仅供管理端使用。</p>
+          <p v-if="indexStatus?.state === 'unconfigured'">请先在 <router-link to="/park/ai-setting">助手设置</router-link> 配置并启用向量模型。</p>
+          <p v-if="indexStatus?.state === 'disabled' && indexStatus.message.includes('mock')">演示模式下无法检索资料。管理员请关闭演示模式并配置、启用真实模型后再正式使用。</p>
+        </div>
+      </div>
+      <el-alert v-if="listError" class="management-error" :title="listError" type="error" :closable="false" show-icon>
+        <el-button :loading="loading" @click="load">重新加载</el-button>
+      </el-alert>
+      <el-table v-if="!listError || documents.length" class="management-table" v-loading="loading" :data="documents" empty-text="暂无资料，请上传园区制度">
         <el-table-column prop="title" label="标题" min-width="180" />
         <el-table-column prop="category" label="分类" width="110" />
         <el-table-column prop="version" label="版本" width="90" />
@@ -206,7 +203,7 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
           <el-button link type="danger" :disabled="busyId !== null" @click="remove(row)">删除</el-button>
         </template></el-table-column>
       </el-table>
-      <el-pagination v-model:current-page="page" :total="total" :page-size="20" layout="total, prev, pager, next" @current-change="load" />
+      <el-pagination class="management-pagination" v-model:current-page="page" :total="total" :page-size="20" :disabled="loading || !!listError" layout="total, prev, pager, next" />
     </section>
     <el-dialog v-model="dialog" :title="editingId === null ? '上传资料' : '编辑资料'" width="560px" destroy-on-close :close-on-click-modal="!saving" align-center append-to-body>
       <el-form label-position="top" @submit.prevent="save">
@@ -237,18 +234,18 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
 </template>
 
 <style scoped>
-.knowledge-page { padding: 28px; color: var(--text-primary, #243047); }
-.page-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
-h1 { font-size: 24px; margin: 0 0 8px; }
-.page-header p, .index-status p, .form-hint { color: var(--text-secondary, #718096); font-size: 13px; line-height: 1.7; }
-.index-status { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px; border: 1px solid var(--border, rgba(226, 232, 240, 0.7)); border-radius: 12px; background: var(--bg-card, #fff); margin-bottom: 20px; }
-.index-status p { margin: 6px 0 0; }
-.document-panel { padding: 16px; border-radius: 12px; background: var(--bg-card, #fff); border: 1px solid var(--border, rgba(226, 232, 240, 0.7)); }
-.el-pagination { margin-top: 20px; justify-content: flex-end; }
+.header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.header-actions .el-button + .el-button { margin-left: 0; }
+.index-status { margin-bottom: 12px; }
+.index-status strong { font-size: 13px; font-weight: 600; }
+.index-status span { color: var(--text-secondary); font-size: 12px; }
+.index-status p, .form-hint { color: var(--text-secondary); font-size: 12px; line-height: 1.7; }
+.index-status p { margin: 4px 0 0; }
+.index-status a { color: var(--accent); }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .preview-content { min-height: 120px; }
 .preview-section { border-top: 1px solid var(--border, rgba(226, 232, 240, 0.7)); padding: 12px 0; }
 .preview-section h3 { font-size: 14px; }
 .preview-section pre { font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.8; }
-@media (max-width: 650px) { .knowledge-page { padding: 16px; } .page-header, .index-status { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 760px) { .form-row { grid-template-columns: 1fr; gap: 0; } }
 </style>

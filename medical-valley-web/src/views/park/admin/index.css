@@ -97,7 +97,7 @@
 /* 主体区域 */
 .main-content {
   display: grid;
-  grid-template-columns: 1fr 1.2fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   gap: 8px;
   flex: 1;
   min-height: 0;
@@ -153,6 +153,7 @@
 /* 筛选栏 */
 .filter-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -162,6 +163,7 @@
 
 .search-box {
   flex: 1;
+  min-width: 160px;
   max-width: 200px;
   --park-search-height: 34px;
   --park-search-font-size: 12px;
@@ -169,6 +171,7 @@
 
 .filter-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -183,7 +186,6 @@
   min-height: 0;
   overflow: auto;
   border-radius: 8px;
-  background: var(--bg-secondary);
   scrollbar-width: thin;
   scrollbar-color: var(--border-hover) transparent;
 }
@@ -332,3 +334,7 @@
   background: var(--danger-bg);
   color: var(--danger);
 }
+
+/* 保留列表面板高度，空数据只显示轻量说明，不填满灰色背景。 */
+.data-table .table-empty-row td { height: 160px; text-align: center; color: var(--text-muted); font-size: 12px; white-space: normal; }
+.data-table .table-empty-row:hover td { background: transparent; }

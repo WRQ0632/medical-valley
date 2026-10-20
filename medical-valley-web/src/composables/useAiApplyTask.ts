@@ -71,6 +71,7 @@ export function useAiApplyTask({ scope, state, currentIdentity, touch }: AiApply
     card.materials = task.materials.map(stored => ({ file: { name: stored.fileName, size: stored.sizeBytes }, stored, status: 'done' }))
     card.confirmed = false
     card.error = undefined
+    card.materialError = undefined
   }
   const createApplyTaskCard = (task: ApplyTask) => {
     const card = createApplyCard(task.payload)

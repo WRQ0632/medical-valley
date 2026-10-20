@@ -172,3 +172,22 @@ export async function requestData<T>(path: string, options: RequestOptions = {})
 
   return result.data
 }
+
+/** 下载受保护的二进制文件；令牌只放请求头，401沿用请求会话的失效保护。 */
+export async function downloadParkFile(path: string, fileName: string): Promise<void> {
+  const token = localStorage.getItem('park-token')
+  const response = await fetch(`${resolveBaseUrl()}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+  if (response.status === 401) handleUnauthorized('park-token', token)
+  if (!response.ok) throw new ApiError('文件下载失败，请刷新页面或重新登录后重试', response.status)
+  const url = URL.createObjectURL(await response.blob())
+  try {
+    const link = document.createElement('a')
+    link.href = url
+    link.download = fileName
+    link.click()
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+}

@@ -64,7 +64,7 @@
 /* 主体内容区域 */
 .main-content {
   display: grid;
-  grid-template-columns: 40% 60%;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 8px;
   flex: 1;
   min-height: 0;
@@ -76,6 +76,7 @@
   flex-direction: column;
   gap: 8px;
   min-height: 0;
+  min-width: 0;
 }
 
 .charts-panel > :deep(.chart-card) {
@@ -89,6 +90,7 @@
   flex-direction: column;
   gap: 8px;
   min-height: 0;
+  min-width: 0;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -98,6 +100,7 @@
 /* 筛选栏 */
 .filter-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -125,7 +128,6 @@
   min-height: 0;
   overflow: auto;
   border-radius: 8px;
-  background: var(--bg-secondary);
   scrollbar-width: thin;
   scrollbar-color: var(--border-hover) transparent;
 }
@@ -317,3 +319,7 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* 保留列表面板高度，空数据只显示轻量说明，不填满灰色背景。 */
+.data-table .table-empty-row td { height: 160px; text-align: center; color: var(--text-muted); font-size: 12px; white-space: normal; }
+.data-table .table-empty-row:hover td { background: transparent; }

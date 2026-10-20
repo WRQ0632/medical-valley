@@ -3,7 +3,7 @@ import { listQueryString, type ListQuery } from '@/composables/useServerList'
  * 入驻申请服务模块
  * 提供入驻申请单的增删改查操作
  */
-import { requestData } from '@/api/http'
+import { downloadParkFile, requestData } from '@/api/http'
 
 /**
  * 入驻申请记录结构
@@ -97,14 +97,6 @@ export interface ApplyMaterialItem {
 export const listApplyMaterialsAdmin = (id: number) =>
   requestData<ApplyMaterialItem[]>(`/api/applies/${id}/materials`)
 
-/**
- * 拼接申请材料下载地址（管理端）
- * 浏览器直接打开即可；带 token 请求头方式不可行，用 <a :href> 直接访问
- * @param id - 申请ID
- * @param materialId - 材料ID
- * @returns 完整下载 URL
- */
-export const buildApplyMaterialDownloadUrl = (id: number, materialId: number) => {
-  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
-  return `${baseUrl}/api/applies/${id}/materials/${materialId}/download`
-}
+/** 下载申请材料原件，始终携带管理端认证头。 */
+export const downloadApplyMaterialAdmin = (id: number, material: ApplyMaterialItem) =>
+  downloadParkFile(`/api/applies/${id}/materials/${material.id}/download`, material.fileName)

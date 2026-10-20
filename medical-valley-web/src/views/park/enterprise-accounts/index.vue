@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '@/styles/park-management.css'
 import {
   ElAlert,
   ElButton,
@@ -28,6 +29,7 @@ import {
 const router = useRouter()
 const canManage = computed(() => ['super', 'park'].includes(localStorage.getItem('park-user-role') ?? ''))
 const rows = ref<EnterpriseAccount[]>([]), total = ref(0), page = ref(1), keyword = ref(''), verified = ref(''), loading = ref(false)
+const listError = ref('')
 const current = ref<EnterpriseAccount | null>(null), mode = ref<'verify' | 'revoke'>('verify'), dialog = ref(false), saving = ref(false)
 const targetId = ref<number>(), evidence = ref(''), targets = ref<VerificationTarget[]>([]), searching = ref(false)
 const auditVisible = ref(false), auditAccount = ref<EnterpriseAccount | null>(null), audits = ref<VerificationAudit[]>([]), auditPage = ref(1), auditTotal = ref(0), auditLoading = ref(false)
@@ -36,8 +38,8 @@ let listSequence = 0, targetSequence = 0, auditSequence = 0
 const error = (e: unknown) => ElMessage.error(e instanceof Error ? e.message : '操作失败')
 const load = async () => {
   const sequence = ++listSequence; loading.value = true
-  try { const result = await listEnterpriseAccounts(keyword.value.trim(), verified.value, page.value); if (sequence === listSequence) { rows.value = result.records; total.value = result.total } }
-  catch (e) { if (sequence === listSequence) error(e) }
+  try { const result = await listEnterpriseAccounts(keyword.value.trim(), verified.value, page.value); if (sequence === listSequence) { rows.value = result.records; total.value = result.total; listError.value = '' } }
+  catch (e) { if (sequence === listSequence) listError.value = e instanceof Error ? e.message : '加载企业账号失败' }
   finally { if (sequence === listSequence) loading.value = false }
 }
 const search = () => { page.value = 1; void load() }
@@ -100,36 +102,41 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="accounts-page">
-    <header><h1>企业账号</h1><p>核验企业身份，管理账号密码</p></header>
-    <el-alert type="info" :closable="false">
-      <template #title>
-        历史账号默认待核验。管理员请核实企业身份与联系人授权后确认归属。
-        <el-tooltip content="企业名称不能作为身份凭证。更换企业前请先撤销原核验；有待审申请时请通过申请审核核验。" placement="top">
-          <el-icon tabindex="0" aria-label="核验说明"><QuestionFilled /></el-icon>
-        </el-tooltip>
-      </template>
-    </el-alert>
-    <div class="filters">
-      <el-input v-model="keyword" placeholder="搜索账号、申报或所属企业" clearable maxlength="100" @keyup.enter="search" />
-      <el-select v-model="verified" placeholder="全部核验状态" @change="search"><el-option label="全部" value="" /><el-option label="待核验" value="false" /><el-option label="已核验" value="true" /></el-select>
-      <el-button @click="search">查询</el-button>
-    </div>
-    <el-table v-loading="loading" :data="rows" border>
-      <el-table-column label="账号" min-width="130"><template #default="{ row }">{{ row.account }}<small>账号编号：{{ row.id }}</small></template></el-table-column>
-      <el-table-column prop="enterpriseName" label="申报企业" min-width="160" />
-      <el-table-column label="所属企业" min-width="160"><template #default="{ row }">{{ row.boundEnterpriseName || '未绑定' }}<small v-if="row.enterpriseId">企业编号：{{ row.enterpriseId }}</small></template></el-table-column>
-      <el-table-column label="核验状态" width="110"><template #default="{ row }"><el-tag :type="row.enterpriseVerified ? 'success' : 'warning'">{{ row.enterpriseVerified ? '已核验' : '待核验' }}</el-tag></template></el-table-column>
-      <el-table-column label="账号状态" width="100"><template #default="{ row }">{{ row.status === 'active' ? '正常' : row.status === 'pending' ? '待审核' : '已停用' }}</template></el-table-column>
-      <el-table-column label="当前申请" min-width="150"><template #default="{ row }"><span v-if="row.applyId">申请编号：{{ row.applyId }}</span><span v-else>无</span><el-button v-if="pending(row)" link @click="router.push('/park/apply')">审核申请</el-button></template></el-table-column>
-      <el-table-column label="操作" min-width="260"><template #default="{ row }">
-        <el-button v-if="canManage && !row.enterpriseVerified" link type="primary" :disabled="pending(row) || !['active', 'pending'].includes(row.status)" @click="open(row, 'verify')">核验授权</el-button>
-        <el-button v-if="canManage && row.enterpriseVerified" link type="danger" @click="open(row, 'revoke')">撤销核验</el-button>
-        <el-button v-if="canManage && ['active', 'pending'].includes(row.status)" link type="warning" @click="openPasswordReset(row)">重置密码</el-button>
-        <el-button link @click="history(row)">核验记录</el-button>
-      </template></el-table-column>
-    </el-table>
-    <el-pagination v-model:current-page="page" :total="total" :page-size="20" layout="total, prev, pager, next" @current-change="load" />
+  <section class="accounts-page park-management-page">
+    <header class="management-header"><div><div class="management-title"><h1>企业账号</h1><span v-if="!listError" class="management-count">{{ total }} 个账号</span></div><p>核验企业身份，管理账号密码</p></div></header>
+    <section class="management-panel">
+      <el-alert class="verification-notice" type="info" :closable="false">
+        <template #title>
+          历史账号默认待核验。管理员请核实企业身份与联系人授权后确认归属。
+          <el-tooltip content="企业名称不能作为身份凭证。更换企业前请先撤销原核验；有待审申请时请通过申请审核核验。" placement="top">
+            <el-icon tabindex="0" aria-label="核验说明"><QuestionFilled /></el-icon>
+          </el-tooltip>
+        </template>
+      </el-alert>
+      <div class="filters">
+        <el-input v-model="keyword" placeholder="搜索账号、申报或所属企业" clearable maxlength="100" @keyup.enter="search" />
+        <el-select v-model="verified" placeholder="全部核验状态" @change="search"><el-option label="全部" value="" /><el-option label="待核验" value="false" /><el-option label="已核验" value="true" /></el-select>
+        <el-button class="management-action" @click="search">查询</el-button>
+      </div>
+      <el-alert v-if="listError" class="management-error" :title="listError" type="error" :closable="false" show-icon>
+        <el-button :loading="loading" @click="load">重新加载</el-button>
+      </el-alert>
+      <el-table v-if="!listError || rows.length" class="management-table" v-loading="loading" :data="rows" empty-text="暂无匹配的企业账号">
+        <el-table-column label="账号" min-width="130"><template #default="{ row }">{{ row.account }}<small>账号编号：{{ row.id }}</small></template></el-table-column>
+        <el-table-column prop="enterpriseName" label="申报企业" min-width="160" />
+        <el-table-column label="所属企业" min-width="160"><template #default="{ row }">{{ row.boundEnterpriseName || '未绑定' }}<small v-if="row.enterpriseId">企业编号：{{ row.enterpriseId }}</small></template></el-table-column>
+        <el-table-column label="核验状态" width="110"><template #default="{ row }"><el-tag :type="row.enterpriseVerified ? 'success' : 'warning'">{{ row.enterpriseVerified ? '已核验' : '待核验' }}</el-tag></template></el-table-column>
+        <el-table-column label="账号状态" width="100"><template #default="{ row }">{{ row.status === 'active' ? '正常' : row.status === 'pending' ? '待审核' : '已停用' }}</template></el-table-column>
+        <el-table-column label="当前申请" min-width="150"><template #default="{ row }"><span v-if="row.applyId">申请编号：{{ row.applyId }}</span><span v-else>无</span><el-button v-if="pending(row)" link @click="router.push('/park/apply')">审核申请</el-button></template></el-table-column>
+        <el-table-column label="操作" min-width="260"><template #default="{ row }">
+          <el-button v-if="canManage && !row.enterpriseVerified" link type="primary" :disabled="pending(row) || !['active', 'pending'].includes(row.status)" @click="open(row, 'verify')">核验授权</el-button>
+          <el-button v-if="canManage && row.enterpriseVerified" link type="danger" @click="open(row, 'revoke')">撤销核验</el-button>
+          <el-button v-if="canManage && ['active', 'pending'].includes(row.status)" link type="warning" @click="openPasswordReset(row)">重置密码</el-button>
+          <el-button link @click="history(row)">核验记录</el-button>
+        </template></el-table-column>
+      </el-table>
+      <el-pagination class="management-pagination" v-model:current-page="page" :total="total" :page-size="20" :disabled="loading || !!listError" layout="total, prev, pager, next" @current-change="load" />
+    </section>
     <el-dialog v-model="dialog" :title="mode === 'verify' ? '核验授权' : '撤销核验'" width="min(560px, 94vw)" :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving" align-center append-to-body>
       <p>账号：{{ current?.account }}（编号：{{ current?.id }}）</p>
       <p v-if="mode === 'verify'">授权后，账号可查看所选企业数据。</p>
@@ -160,8 +167,15 @@ onMounted(load)
   </section>
 </template>
 <style scoped>
-.accounts-page { padding: 28px; display: grid; gap: 20px; }
-h1 { margin: 0 0 8px; } header p, small { color: var(--text-muted); } small { display: block; margin-top: 5px; }
-.filters { display: flex; gap: 12px; flex-wrap: wrap; } .filters .el-input { max-width: 360px; } .filters .el-select { width: 180px; }
+.accounts-page small { display: block; margin-top: 4px; color: var(--text-muted); font-size: 11px; }
+.verification-notice { margin-bottom: 12px; }
+.verification-notice :deep(.el-alert__title) { font-size: 12px; line-height: 1.6; }
+.filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.filters .el-input { width: 280px; max-width: 100%; }
+.filters .el-select { width: 160px; }
 .el-pagination { justify-content: flex-end; }
+@media (max-width: 760px) {
+  .filters .el-input { width: 100%; }
+  .filters .el-select { flex: 1; min-width: 140px; }
+}
 </style>

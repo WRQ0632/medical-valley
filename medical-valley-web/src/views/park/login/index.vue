@@ -328,7 +328,7 @@ const handleLogin = async () => {
   position: absolute;
   inset: 0;
   border-radius: 20px;
-  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
   box-shadow: 0 16px 40px rgba(59, 130, 246, 0.35);
 }
 
@@ -436,13 +436,11 @@ const handleLogin = async () => {
   position: relative;
   width: 100%;
   max-width: 420px;
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.9);
+  border-radius: 16px;
+  background: #fff;
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  box-shadow:
-    0 25px 50px rgba(0, 0, 0, 0.1),
-    0 0 0 1px rgba(0, 0, 0, 0.02);
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 12px 32px -16px rgba(15, 23, 42, 0.2);
   overflow: hidden;
 }
 
@@ -458,7 +456,7 @@ const handleLogin = async () => {
 
 .login-card__content {
   position: relative;
-  padding: 36px;
+  padding: 32px;
 }
 
 .login-card__header {
@@ -480,7 +478,7 @@ const handleLogin = async () => {
 
 .login-card__header h2 {
   margin: 16px 0 8px;
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 700;
   color: #1e293b;
 }
@@ -514,11 +512,11 @@ const handleLogin = async () => {
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 50px;
+  height: 44px;
   padding: 0 16px;
-  border-radius: 14px;
+  border-radius: 10px;
   background: #f8fafc;
-  border: 1.5px solid #e2e8f0;
+  border: 1px solid #e2e8f0;
   transition:
     background-color var(--motion-fast) var(--ease-out),
     border-color var(--motion-fast) var(--ease-out),
@@ -609,21 +607,21 @@ const handleLogin = async () => {
 }
 
 .submit-btn {
-  height: 52px;
+  height: 44px;
   border: none;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  border-radius: 10px;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
   color: #fff;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(59, 130, 246, 0.35);
+  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.25);
   transition: transform var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
 }
 
 .submit-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 12px 32px rgba(59, 130, 246, 0.45);
+  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.3);
 }
 
 .submit-btn:active {

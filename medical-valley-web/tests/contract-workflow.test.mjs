@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
 import ts from 'typescript'
+import { computed } from 'vue'
 
 const source = await readFile(new URL('../src/composables/useContractManagement.ts', import.meta.url), 'utf8')
 const compiled = ts.transpileModule(source, {
@@ -52,7 +53,7 @@ function fixture() {
   const context = {
     exports: {},
     require: name => {
-      if (name === 'vue') return { ref, reactive }
+      if (name === 'vue') return { ref, reactive, computed }
       if (name === 'element-plus') return { ElMessage, ElMessageBox }
       if (name === '@/composables/useServerList') return { useServerList: () => list }
       if (name === '@/composables/useListSummary') return { useListSummary: () => summary }

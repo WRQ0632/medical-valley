@@ -89,6 +89,7 @@ const pageTitle = computed(() => String(route.meta.title ?? '园区管理'))
   min-width: 0;
   height: 100vh;
   overflow: hidden;
+  container: park-main / inline-size;
 }
 
 .app-layout__content {

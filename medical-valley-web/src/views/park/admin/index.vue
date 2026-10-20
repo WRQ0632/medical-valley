@@ -523,6 +523,9 @@ onMounted(() => {
                   </div>
                 </td>
               </tr>
+              <tr v-if="!loading && !listError && filteredAdmins.length === 0" class="table-empty-row">
+                <td colspan="6">暂无匹配的管理员记录，可调整筛选条件后重试</td>
+              </tr>
             </tbody>
           </table>
         </div>

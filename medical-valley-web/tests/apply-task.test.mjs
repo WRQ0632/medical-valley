@@ -348,3 +348,32 @@ test('历史恢复失败显示错误且结束加载状态', async () => {
   ]))
   assert.equal(chat.historyLoading.value, false)
 })
+
+test('申请及已保存材料提交成功后，不保留早先选错文件的错误提示', async () => {
+  const stored = { id: 19, fileName: 'review.pdf', sizeBytes: 600, category: 'business_license', recognitionStatus: 'text_extracted' }
+  const { chat } = fixture({
+    getLatestApplyTask: async () => ({ ...base(), materials: [stored] }),
+    submitApplyTask: async () => ({ ...base(), revision: 1, status: 'submitted', applyId: 100, applyNo: 'SQ-TEST', materials: [stored] }),
+  })
+  await chat.restoreApply()
+  const card = chat.activeApply.value
+  card.materialError = '「wrong.docx」格式不支持，仅支持 PDF/JPG/PNG'
+  card.confirmed = true
+  await chat.confirmApply(card)
+  assert.equal(card.status, 'submitted')
+  assert.equal(card.materials[0].stored.fileName, 'review.pdf')
+  assert.equal(card.materialError, undefined, 'successful server state must replace transient upload validation errors')
+})
+
+test('提交失败仍保留材料错误与草稿内容，供用户纠正或重试', async () => {
+  const { chat } = fixture({ submitApplyTask: async () => { throw new Error('提交暂时不可用') } })
+  await chat.restoreApply()
+  const card = chat.activeApply.value
+  card.materialError = '文件格式不支持'
+  card.confirmed = true
+  await chat.confirmApply(card)
+  assert.equal(card.status, 'editing')
+  assert.equal(card.materialError, '文件格式不支持')
+  assert.equal(card.payload.enterpriseName, payload.enterpriseName)
+  assert.equal(chat.taskError.value, '提交暂时不可用')
+})

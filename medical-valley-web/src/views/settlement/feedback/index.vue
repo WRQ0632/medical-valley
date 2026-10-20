@@ -48,7 +48,7 @@ const statusColor = (status: string) => statusMeta[status]?.color
 const statusIcon = (status: string) => statusMeta[status]?.icon
 const statusLabel = (status: string) => getDictLabel('feedback_status', status)
 
-const typeOptions = getDictOptions('feedback_type').map(d => ({ label: d.label, value: d.code }))
+const typeOptions = computed(() => getDictOptions('feedback_type').map(d => ({ label: d.label, value: d.code })))
 
 const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('feedback', 'settlement')
 

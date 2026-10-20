@@ -33,7 +33,7 @@ import {
   deleteApply,
   getApplyList,
   updateApply,
-  buildApplyMaterialDownloadUrl,
+  downloadApplyMaterialAdmin,
   listApplyMaterialsAdmin,
   type ApplyItem,
   type ApplyMaterialItem,
@@ -139,19 +139,34 @@ const handleViewDetail = (record: ApplyItem) => {
 const materials = ref<ApplyMaterialItem[]>([])
 const materialsLoading = ref(false)
 const materialsError = ref('')
+const downloadingMaterialId = ref<number | null>(null)
+let materialsSequence = 0
 
 /** 进入详情时加载申请材料；失败行内提示，不阻塞详情展示 */
 const loadMaterials = async (id: number) => {
+  const sequence = ++materialsSequence
   materials.value = []
   materialsError.value = ''
   materialsLoading.value = true
   try {
-    materials.value = await listApplyMaterialsAdmin(id)
+    const result = await listApplyMaterialsAdmin(id)
+    if (sequence === materialsSequence) materials.value = result
   } catch (error) {
-    materialsError.value = error instanceof Error ? error.message : '材料加载失败'
+    if (sequence === materialsSequence) materialsError.value = error instanceof Error ? error.message : '材料加载失败'
   } finally {
-    materialsLoading.value = false
+    if (sequence === materialsSequence) materialsLoading.value = false
   }
+}
+
+const downloadMaterial = async (material: ApplyMaterialItem) => {
+  if (!currentRecord.value || downloadingMaterialId.value !== null) return
+  const applyId = currentRecord.value.id
+  downloadingMaterialId.value = material.id
+  materialsError.value = ''
+  try { await downloadApplyMaterialAdmin(applyId, material) }
+  catch (error) {
+    if (currentRecord.value?.id === applyId) materialsError.value = error instanceof Error ? error.message : '材料下载失败'
+  } finally { downloadingMaterialId.value = null }
 }
 
 /** 格式化文件大小展示 */
@@ -486,14 +501,14 @@ onMounted(() => {
           <p v-if="materialsError" class="material-hint material-hint--error">{{ materialsError }}</p>
           <div v-for="material in materials" :key="material.id" class="detail-row">
             <span class="detail-label material-name" :title="material.fileName">{{ material.fileName }}</span>
-            <a
+            <button
+              type="button"
               class="detail-value material-download"
-              :href="buildApplyMaterialDownloadUrl(currentRecord.id, material.id)"
-              target="_blank"
-              rel="noopener"
+              :disabled="downloadingMaterialId !== null"
+              @click="downloadMaterial(material)"
             >
-              下载（{{ formatMaterialSize(material.sizeBytes) }}）
-            </a>
+              {{ downloadingMaterialId === material.id ? '下载中…' : `下载（${formatMaterialSize(material.sizeBytes)}）` }}
+            </button>
           </div>
         </div>
         <div class="detail-actions">

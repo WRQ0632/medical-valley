@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '@/styles/park-management.css'
 import {
   ElIcon,
 } from 'element-plus'
@@ -143,8 +144,8 @@ watch(() => route.query.q, (value) => {
 </script>
 
 <template>
-  <div class="search-page">
-    <header class="search-page__header">
+  <div class="search-page park-management-page">
+    <header class="search-page__header management-header">
       <h1>园区搜索</h1>
       <div class="search-page__box">
         <el-icon :size="16"><Search /></el-icon>
@@ -207,22 +208,19 @@ watch(() => route.query.q, (value) => {
 
 <style scoped>
 .search-page {
-  display: flex;
-  flex-direction: column;
+  flex-shrink: 0;
   gap: 12px;
-  padding: 16px 20px;
   min-height: 0;
 }
 
 .search-page__header {
-  display: flex;
-  align-items: center;
-  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 0;
 }
 
 .search-page__header h1 {
   margin: 0;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--text-primary);
   flex-shrink: 0;
@@ -230,14 +228,15 @@ watch(() => route.query.q, (value) => {
 
 .search-page__box {
   flex: 1;
+  min-width: 220px;
   max-width: 480px;
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 38px;
-  padding: 0 6px 0 12px;
+  height: 34px;
+  padding: 0 4px 0 10px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--bg-secondary);
   color: var(--text-muted);
 }
@@ -249,6 +248,7 @@ watch(() => route.query.q, (value) => {
 
 .search-page__box input {
   flex: 1;
+  min-width: 0;
   border: none;
   outline: none;
   background: transparent;
@@ -276,18 +276,17 @@ watch(() => route.query.q, (value) => {
 
 .search-page__groups {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
 }
 
 .result-group {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  min-width: 0;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--border);
 }
 
 .result-group__header {
@@ -368,12 +367,12 @@ watch(() => route.query.q, (value) => {
 }
 
 .search-page__empty {
-  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
+  min-height: 220px;
   color: var(--text-muted);
 }
 

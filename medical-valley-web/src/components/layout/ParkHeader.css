@@ -14,6 +14,7 @@
 /* 左侧 */
 .header__left {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 12px;
 }
@@ -42,11 +43,13 @@
   font-size: 16px;
   font-weight: 600;
   color: var(--text-primary);
+  white-space: nowrap;
 }
 
 /* 搜索 */
 .header__search {
   flex: 1;
+  min-width: 0;
   max-width: 380px;
   display: flex;
   align-items: center;
@@ -83,6 +86,7 @@
 
 .header__search input {
   flex: 1;
+  min-width: 0;
   border: none;
   outline: none;
   background: transparent;
@@ -106,8 +110,10 @@
 /* 右侧 */
 .header__right {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
 .header__date {
@@ -520,4 +526,10 @@
 .dropdown-leave-to {
   opacity: 0;
   transform: translateY(-4px);
+}
+
+/* 根据主列实际宽度收起次要信息，覆盖侧栏和助手推挤后的空间变化。 */
+@container park-main (max-width: 960px) {
+  .header { gap: 10px; padding: 0 12px; }
+  .header__date, .header__search-kbd { display: none; }
 }

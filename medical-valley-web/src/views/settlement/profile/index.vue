@@ -152,18 +152,22 @@ onMounted(() => {
 
       <!-- 设置区：左导航 + 右内容 -->
       <div class="settings-body">
-        <nav class="settings-nav">
+        <nav class="settings-nav" aria-label="资料设置">
           <button
+            type="button"
             class="settings-nav__item"
             :class="{ 'is-active': activeSection === 'profile' }"
+            :aria-pressed="activeSection === 'profile'"
             @click="activeSection = 'profile'"
           >
             <el-icon :size="15"><Edit /></el-icon>
             联系信息
           </button>
           <button
+            type="button"
             class="settings-nav__item"
             :class="{ 'is-active': activeSection === 'security' }"
+            :aria-pressed="activeSection === 'security'"
             @click="activeSection = 'security'"
           >
             <el-icon :size="15"><Lock /></el-icon>
@@ -219,10 +223,12 @@ onMounted(() => {
 .profile {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  gap: 10px;
-  min-height: 0;
-  overflow: auto;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
   box-sizing: border-box;
 }
 
@@ -239,28 +245,23 @@ onMounted(() => {
 .hero {
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 20px 22px;
-  border-radius: 12px;
-  background:
-    radial-gradient(600px 140px at 100% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent),
-    var(--bg-card);
-  border: 1px solid var(--border);
+  gap: 14px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--border);
 }
 
 .hero__avatar {
-  width: 60px;
-  height: 60px;
-  border-radius: 16px;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
   color: #fff;
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
 }
 
 .hero__main {
@@ -302,7 +303,7 @@ onMounted(() => {
   margin: 0;
   padding: 0;
   display: flex;
-  gap: 28px;
+  gap: 8px 20px;
   flex-wrap: wrap;
 }
 
@@ -332,64 +333,53 @@ onMounted(() => {
 /* 设置区 */
 .settings-body {
   display: flex;
+  flex-direction: column;
   gap: 14px;
-  align-items: flex-start;
+  min-width: 0;
 }
 
 .settings-nav {
-  width: 200px;
-  flex-shrink: 0;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  padding: 8px;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-wrap: wrap;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
 }
 
 .settings-nav__item {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  padding: 10px 12px;
+  padding: 8px 2px;
   border: none;
-  border-radius: 8px;
+  border-bottom: 2px solid transparent;
   background: transparent;
   font-size: 13px;
   color: var(--text-secondary);
   cursor: pointer;
   text-align: left;
-  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+  transition: color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
 }
 
 .settings-nav__item:hover {
-  background: var(--bg-secondary);
-  color: var(--text-primary);
+  color: var(--accent);
 }
 
 .settings-nav__item.is-active {
-  background: var(--accent-soft);
+  border-bottom-color: var(--accent);
   color: var(--accent);
   font-weight: 600;
 }
 
 .settings-content {
-  flex: 1;
+  width: 100%;
   min-width: 0;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  padding: 18px 22px 14px;
 }
 
 .settings-content__header {
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border);
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .settings-content__header h3 {
@@ -411,7 +401,7 @@ onMounted(() => {
   column-gap: 18px;
   align-items: start;
   padding-top: 16px;
-  max-width: 1080px;
+  max-width: 880px;
 }
 
 .settings-form :deep(.el-form-item:last-child) {

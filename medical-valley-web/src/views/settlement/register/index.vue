@@ -53,6 +53,7 @@ const goLogin = () => {
       <div class="settlement-login__icon">
         <el-icon :size="28"><OfficeBuilding /></el-icon>
       </div>
+      <p class="auth-brand">医疗智谷产业园</p>
       <h1>企业注册</h1>
       <p>填写企业信息，注册登录账号</p>
       <form class="settlement-login__form" @submit="handleRegister">
@@ -85,29 +86,29 @@ const goLogin = () => {
 
 .settlement-login__card {
   width: min(420px, 100%);
-  padding: 36px;
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  box-shadow: 0 24px 48px -24px rgba(15, 23, 42, 0.25);
+  padding: 32px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 12px 32px -16px rgba(15, 23, 42, 0.2);
   text-align: center;
 }
 
 .settlement-login__icon {
-  width: 64px;
-  height: 64px;
+  width: 48px;
+  height: 48px;
   margin: 0 auto 16px;
-  border-radius: 18px;
+  border-radius: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: #fff;
-  background: linear-gradient(135deg, #2563eb 0%, #0891b2 100%);
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
 }
 
 h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: 24px;
   color: #0f172a;
 }
 
@@ -132,12 +133,15 @@ p {
   border: 1px solid #e2e8f0;
   font-size: 14px;
   outline: none;
-  transition: border-color 0.2s;
+  background: #f8fafc;
+  color: #1e293b;
+  transition: border-color 0.2s, box-shadow 0.2s;
   box-sizing: border-box;
 }
 
 .settlement-login__form input:focus {
-  border-color: #2563eb;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
 .settlement-login__actions {
@@ -150,7 +154,7 @@ p {
 .btn {
   height: 44px;
   padding: 0 18px;
-  border-radius: 12px;
+  border-radius: 10px;
   border: none;
   display: inline-flex;
   align-items: center;
@@ -164,8 +168,9 @@ p {
 
 .btn--primary {
   color: #fff;
-  background: linear-gradient(135deg, #2563eb 0%, #0891b2 100%);
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
   width: 100%;
+  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.25);
 }
 
 .btn--primary:hover {
@@ -184,4 +189,5 @@ p {
 .btn--text:hover {
   color: #2563eb;
 }
+.auth-brand { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: #64748b; letter-spacing: 1px; }
 </style>
