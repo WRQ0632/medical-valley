@@ -48,3 +48,18 @@ PR事件的GITHUB_SHA可能是合并测试提交；最终候选应选push事件�
 - CI YAML用Ruby标准库解析，14个run块`bash -n`与Python AST、diff检查通过。
 
 这些本地测试未连接任何数据库、业务备份或真实模型。完整后端数据库门禁、恢复HTTP及最终归档以本轮对应SHA的真实Actions结果补录，不沿用前轮run。候选包不包含SQL迁移；累计迁移依赖与上线/回滚前置仍见[SQL说明](../medical-valley-server/sql/README.md)、[发布回滚清单](21-release-and-rollback.md)与[合并结论](24-merge-readiness.md)。保持Draft，不合并main、不部署生产。
+
+## 已固定的候选与真实CI
+
+候选源码固定为 **`839de80d69337a20c4e5f2dc21e2e97d7311c7e2`**（48提交/411文件）。[push CI #16](https://github.com/WRQ0632/medical-valley/actions/runs/39452091626)为Success，2分14秒；前端45秒、后端2分9秒。工具、完整后端回归/Surefire门禁、跨实例恢复、恢复HTTP、实际归档及上传全部通过；HTTP11秒，日志明确32项和owned backend stopped，私密文件删除/停容器成功。4份artifact实际可见；3条SpyBean弃用警告及2条runner迁移通知未阻断。
+
+| CI原件（固定run） | tar.gz大小（字节） | tar.gz SHA256 |
+|---|---:|---|
+| [后端交付件](https://github.com/WRQ0632/medical-valley/actions/runs/39452091626/artifacts/12279601939) | 36195958 | `8077d5e90e0bba55fa472fb679e031d08a1583858a26026f1abefad93f27dbde` |
+| [前端交付件](https://github.com/WRQ0632/medical-valley/actions/runs/39452091626/artifacts/12279496993) | 618607 | `42dd41a15d6ff4914d613cf7df2b13c28d898753e59bae0aa07f61373ac5601f` |
+
+GitHub下载的是外层ZIP，表中SHA是其中的tar.gz，不能拿ZIP摘要直接对照。接收后先运行`shasum -a 256 -c SHA256SUMS`，再解到新的空目录，核对内部manifest的源码SHA与逐文件SHA；实际JAR哈希在server清单内，不能把归档哈希当JAR哈希。
+
+仓库外另保留`candidate-delivery-20261020/local-839de80/{server,web}`的本机复建件，各自带receipt/清单。后端本机归档SHA为`b7766e6586a8987e5ef71d66659da60ab671a4027e0688cc22887141d8251ab3`，与CI原件不同，不替换CI校验值；本机前端归档与CI的tar.gz SHA一致。本机JAR入口、8份资源逐字节匹配固定候选源码，复建后端只运行63项无数据库测试，完整数据库/恢复HTTP证据属于CI原件。本轮应用源码/依赖配置相对任务起点无变化，新增工具在提交前已按相同字节通过测试。
+
+后续收尾提交只补录文档/交接，原交付件继续指向上述SHA和run，不改写receipt为新head，不用后续同名artifact冒充本次原件。正式配置与迁移未验收，PR继续Draft，不合并、不部署；本轮未连接业务库、读取业务备份或调用真实模型。
