@@ -14,7 +14,12 @@ from release_manifest import manifest
 
 def require_source(root, commit):
     actual = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
-    if actual != commit or subprocess.run(['git', 'diff-index', '--quiet', 'HEAD', '--'], cwd=root).returncode:
+    # Untracked production files can participate in Maven/Vite builds too.
+    # Ignored build outputs remain allowed; no filenames or contents are logged.
+    changes = subprocess.check_output(
+        ['git', 'status', '--porcelain=v1', '--untracked-files=all'], cwd=root,
+    )
+    if actual != commit or changes:
         raise ValueError('Candidate source must match a clean full commit SHA')
 
 

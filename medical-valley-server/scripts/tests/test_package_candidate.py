@@ -69,7 +69,7 @@ class CandidatePackageTests(unittest.TestCase):
                 candidate.package('web', self.web, self.commit, self.root / 'rejected', api_base='')
         self.assertFalse((self.root / 'rejected').exists())
 
-    def test_source_identity_checks_real_git_and_dirty_source(self):
+    def source_repo(self):
         repo = self.root / 'source'
         repo.mkdir()
         def git(*args):
@@ -80,6 +80,10 @@ class CandidatePackageTests(unittest.TestCase):
         git('add', 'tracked.txt')
         git('-c', 'user.name=Candidate test', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'fixture')
         sha = git('rev-parse', 'HEAD')
+        return repo, source, git, sha
+
+    def test_source_identity_checks_real_git_and_dirty_source(self):
+        repo, source, git, sha = self.source_repo()
         candidate.require_source(repo, sha)
         with self.assertRaises(ValueError):
             candidate.require_source(repo, self.commit)
@@ -89,3 +93,32 @@ class CandidatePackageTests(unittest.TestCase):
         git('add', 'tracked.txt')
         with self.assertRaises(ValueError):
             candidate.require_source(repo, sha)
+
+    def test_untracked_production_sources_are_rejected(self):
+        repo, _, _, sha = self.source_repo()
+        for name in ['src/main/java/UncommittedFeature.java', 'src/views/New Page.vue']:
+            with self.subTest(name=name):
+                source = repo / name
+                source.parent.mkdir(parents=True, exist_ok=True)
+                source.write_text('synthetic production input')
+                with self.assertRaises(ValueError):
+                    candidate.require_source(repo, sha)
+                source.unlink()
+
+    def test_staged_new_source_is_rejected(self):
+        repo, _, git, sha = self.source_repo()
+        (repo / 'new.java').write_text('synthetic production input')
+        git('add', 'new.java')
+        with self.assertRaises(ValueError):
+            candidate.require_source(repo, sha)
+
+    def test_ignored_build_outputs_are_allowed(self):
+        repo, _, git, _ = self.source_repo()
+        (repo / '.gitignore').write_text('target/\ndist/\n')
+        git('add', '.gitignore')
+        git('-c', 'user.name=Candidate test', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'ignore outputs')
+        for name in ['target/synthetic.jar', 'dist/index.html']:
+            output = repo / name
+            output.parent.mkdir()
+            output.write_text('synthetic build output')
+        candidate.require_source(repo, git('rev-parse', 'HEAD'))

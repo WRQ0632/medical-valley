@@ -1,25 +1,22 @@
 # 当前任务交接
-- 任务标识 / 更新时间 / 记录者：independent-review-deliverables / 2026-10-20 / Codex
-- 状态：已完成
-- 工作目录 / 分支 / 基准提交：`/Users/wangruiqing/Project/Project_Java/medical-valley` / `codex/release-candidate-20261020` / 起点`09a97ea`；base`24786f7`
+- 任务标识 / 更新时间 / 记录者：fresh-agent-pr-review / 2026-10-21 / Codex
+- 状态：进行中
+- 工作目录 / 分支 / 基准提交：`/Users/wangruiqing/Project/Project_Java/medical-valley` / `codex/release-candidate-20261020` / 起点`7ea9a115ba46efb0d9e992d4d540cf6918238d37`；base`24786f7`
 
 ## 目标与完成标准
-单独一轮重核完整PR，优先权限/归属/材料/事务/迁移；发现问题直接修复补回归。固定候选源码SHA、JAR、前端静态包、SHA256与安全内容清单，更新文档和交接。PR #1保持Draft，不合并main、不部署生产，不访问业务库/备份或真实模型。
+按用户明确授权，用fork_turns=none的全新上下文审查agent只读独立复核完整PR，重点权限/归属/并发/迁移/交付身份。主agent验证发现、直接修复并补回归，更新最终合并结论/文档/交接。PR #1继续Draft，不合并main、不部署生产；不访问业务库/备份、不调用真实模型。
 
 ## 已完成与当前变更
-已读前轮交接并单独重核高风险链路。发现交付内容路径/符号链接漏检，新增4方法修复前7子断言失败、修复后通过；新增package_candidate与6项回归。CI将上传实际JAR/静态归档、receipt/SHA256SUMS，不只摘要。docs25记录审查范围、门禁、固定CI artifact地址和两份tar.gz校验值；docs21/22同步现行38工具用例及4份artifact契约，旧只上传JSON记录保留为历史；PR描述已同步交付与审查边界。应用运行代码无新增修改。
+独立agent已完成base24786f7…7ea9a115的411文件差异复核，确认P2：冻结守卫忽略未跟踪源码。主agent已最小修复、补3项回归，独立agent增量复核通过。只变交付脚本/测试和docs21/24/25/26/README/HANDOFF；应用/SQL无变更。任务时间排序猜测经核对DATETIME(6)已撤回。旧839de80及CI #16归档保持历史身份。
 
 ## 验证证据
-本轮Python38通过；12类无数据库后端单元/最小上下文63项通过，离线clean verify成功；前端112项、lint与显式空API构建通过。YAML/Ruby、14条bash -n、Python AST与diff检查通过。日志/private/tmp/mv-delivery-{tools,unit,web-test,web-lint,web-build}.log。
+主agent红阶段2个子断言失败，修复后Python41项通过；独立agent也重跑41项通过。agent另运行前端112项和后端11类无数据库64项通过，0失败/错误/跳过；精确命令见docs26，Surefire报告可覆盖。工具日志/private/tmp/mv-fresh-review-{red,tools}.log。git diff --check通过；已fetch确认base未变化。
 
 ## 未完成与下一步
-本轮复审与固定交付物目标无待办。收尾文档提交的检查按PR最终head核对；候选交付物仍固定839de80/run39452091626。后续合并/部署须用户另行指令，继续Draft。
+核对最终diff，推送修复与文档到独立候选分支，核实新SHA真实CI、Draft及收据身份，补录最终合并结论。
 
 ## 决策与待核实假设
-正式API/数据库与迁移状态尚未确认；静态包显式同源/api并注明代理/SPA/SSE要求，不能称正式可部署。复审为同一Codex单独轮次，不等于第二人独立批准；没有子agent或他人审查。技术通过不是上线批准。
+独立agent审查不等于独立人工批准或全面安全担保。正式环境/API/迁移/真实模型仍未验收。只对真实证据支持的问题修复，静态假设标为未实测。
 
 ## 运行资源与清理
-本轮无服务/数据库启动。交付原件在CI #16的candidate-server-delivery/candidate-web-delivery，30天保留；本机复建件与CI安全截图/receipt位于任务visualizations/candidate-delivery-20261020。Maven/npm/Python命令已结束。未读取backups或本地私密配置。
-
-## 候选固定与本轮CI证据
-源码839de80d69337a20c4e5f2dc21e2e97d7311c7e2（48提交/411文件），base未变24786f7。真实push CI #16 https://github.com/WRQ0632/medical-valley/actions/runs/39452091626 Success 2m14s，前端45s/后端2m9s；恢复HTTP11s日志32项/owned backend stopped；归档与上传、删除私密文件/停容器成功。server artifact12279601939，tar.gz SHA8077d5e90e0bba55fa472fb679e031d08a1583858a26026f1abefad93f27dbde；web artifact12279496993，SHA42dd41a15d6ff4914d613cf7df2b13c28d898753e59bae0aa07f61373ac5601f。同名后续artifact不可替代此run。本机JAR归档哈希不同，分别记录，不冒充CI原件。细节见docs25。
+独立agent已停止写入且只读审查完成；本轮未启动服务/数据库。合成Git目录自动清理，无业务连接授权。候选原件及本机复建件的历史记录见docs25；不覆盖原归档或改写receipt。

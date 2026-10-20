@@ -19,7 +19,7 @@
 
 ## 构建与候选件核对
 
-1. 在已审核的源码版本执行前端`npm ci`、`npm test`、`npm run lint`。明确设置构建API地址；同源`/api`代理时可显式设空，代码自行追加`/api`，不要重复加路径，也不要将密钥写入VITE变量。
+1. 从已审核完整提交的受控干净checkout构建；构建前后核对HEAD、已跟踪变更和非忽略的未跟踪文件。已忽略输出不代表可复用旧产物，应重新生成；冻结守卫不能单独证明旧JAR/dist的构建来源，见[独立复核](26-independent-pr-review.md)。在该源码版本执行前端`npm ci`、`npm test`、`npm run lint`。明确设置构建API地址；同源`/api`代理时可显式设空，代码自行追加`/api`，不要重复加路径，也不要将密钥写入VITE变量。
 
    ```sh
    cd medical-valley-web
