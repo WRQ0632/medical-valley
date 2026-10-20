@@ -56,4 +56,4 @@ CI日志中的`manifestSHA256`：
 
 ## 草稿PR与恢复HTTP后续
 
-已创建[草稿PR #1](https://github.com/WRQ0632/medical-valley/pull/1)，不合并main、不部署。完整差异审查、复现修复与恢复后HTTP验收见[审查记录](23-draft-pr-review.md)。新增CI步骤在efd18a7的真实Actions #4通过32项恢复HTTP；此后前端修复的最终CI以其对应head运行核对。
+已创建[草稿PR #1](https://github.com/WRQ0632/medical-valley/pull/1)，不合并main、不部署。完整差异审查、复现修复与恢复后HTTP验收见[审查记录](23-draft-pr-review.md)。新增CI步骤在efd18a7的真实Actions #4通过32项恢复HTTP；包含两项前端修复的335159e已通过[真实push CI #8](https://github.com/WRQ0632/medical-valley/actions/runs/39445154383)，恢复HTTP再次32项通过；本地最终前端105项、工具28项及构建/lint通过。后续文档补录不改变运行代码。

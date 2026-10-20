@@ -46,6 +46,6 @@ HTTP脚本不跟随重定向，actor文件600，覆盖恢复会话/核验归属�
 - Python工具`python3 -m unittest discover -s scripts/tests -v`：28项通过，新增8项覆盖错误映射/目标、外部配置污染、端口占用、异常清理/超时kill、readiness和重定向；没有本机数据库连接。
 - CI YAML解析及12条run的`bash -n`通过；`git diff --check`通过。
 - [真实push CI #4](https://github.com/WRQ0632/medical-valley/actions/runs/39444123541)：`efd18a7`，Success，2分3秒；后端2分0秒，新增恢复HTTP步骤6秒，日志明确`{"passed":32}`和`owned backend stopped`。该提交尚不包含后续两项前端修复。
-- 本地两项前端修复后：105项测试通过（0失败/跳过）、含vue-tsc的Vite构建、只读lint均通过。运行日志在仓库外临时目录；最终head的真实CI结果待补录。
+- 本地两项前端修复后：105项测试通过（0失败/跳过）、含vue-tsc的Vite构建、只读lint均通过。运行日志在仓库外临时目录。包含全部运行代码修复的`335159e`已通过[真实push CI #8](https://github.com/WRQ0632/medical-valley/actions/runs/39445154383)，2分15秒，前端57秒、后端2分11秒；恢复HTTP8秒，日志再次明确32项和owned backend stopped。后端日志232项、0失败/错误/跳过，BUILD SUCCESS；摘要上传、私密文件清理及停容器成功。后续只补录文档，具体head的Actions仍按该提交核对。
 
 真实CI的32项HTTP补齐了MySQL9.7恢复后的应用验收；它不是浏览器全流程、正式业务备份恢复、生产迁移或真实模型质量验收。正式环境/数据库版本、API地址与发布批准仍需另行确认。`@SpyBean`弃用警告和ubuntu-latest升级通知保留为后续维护项。
