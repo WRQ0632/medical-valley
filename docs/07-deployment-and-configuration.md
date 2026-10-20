@@ -4,7 +4,7 @@
 
 - JDK 21+
 - Node.js `^20.19.0 || >=22.12.0`
-- MySQL 9.7 LTS（Compose / CI 计划验证目标，尚未完成回归；部署目标待确认）
+- MySQL 9.7 LTS（CI实际9.7.2隔离回归通过；部署目标待确认）
 
 ## 后端启动（medical-valley-server）
 
@@ -32,7 +32,7 @@ SPRING_PROFILES_ACTIVE=dev APP_AI_ENABLED=false APP_JOBS_ENABLED=false APP_JOBS_
 
 已有本机 MySQL 时无需 Docker；Compose 是可选方案。仓库根目录提供 `docker-compose.yml`，仅用于本地开发：绑定 `127.0.0.1:13397`，初始化 `medical_valley_dev` schema，并使用独立数据卷，不占用本机常见的 `3306` 端口或 `medical_valley` schema。首次使用时复制 `.env.example` 为 `.env`，在启动前填入自己的本地密码；密码未设置时 Compose 会拒绝启动。`.env` 已被 Git 忽略。后端必须显式配置 JDBC 地址 `jdbc:mysql://127.0.0.1:13397/medical_valley_dev`、用户名 `root` 和 `.env` 中的同一密码。首次启动仅在空数据卷执行 `mysql_bootstrap.sql`，其中会 DROP 重建业务表。停止服务使用 `docker compose down` 并保留数据；`docker compose down -v` 会删除该 Compose 专用数据卷中的全部本地开发数据。该文件不用于部署或数据库回归。
 
-项目 CI 与本地 Compose 暂以 MySQL 9.7 LTS 作为计划验证目标，正式部署版本尚未核实，9.7 回归也尚未完成。该 Compose 只供本地开发使用。
+项目 CI 与本地 Compose 使用 MySQL 9.7 LTS；候选已在Actions的9.7.2隔离实例通过完整后端回归和备份恢复，见[候选记录](22-candidate-ci.md)。正式部署版本尚未核实，该 Compose 只供本地开发使用。
 
 前端生产构建 `npm run build` 产出 `dist/` 静态文件，由静态服务器托管。若将 `/api` 反向代理到后端，需要在构建时设置 `VITE_API_BASE_URL` 为对应站点根地址（代码自行追加 `/api` 路径），并为 SSE 关闭代理缓冲、配置足够的读取超时。默认构建仍直连 localhost:8080，部署时需替换。
 
@@ -213,7 +213,7 @@ APP_AI_ENABLED=false ./medical-valley-server/mvnw -f medical-valley-server/pom.x
 
 前端 `npm run build` 含类型检查；只读代码检查使用 `npm run lint`，也可分别运行 `npx --no-install oxlint .` 与 `npx --no-install eslint .`。`npm run lint:fix` 与 `npm run format` 会写文件。
 
-正式交付还需在目标环境完成迁移状态确认、当前 schema 的备份恢复复核、实际数据核验、权限验收与真实模型质量评测；2026-10-20已补齐24表合成样本跨实例恢复，但未使用真实业务备份。2026-10-15 本机 MySQL 9.6 隔离实例初始化崩溃，未运行数据库集成回归或启动后端；仓库的计划验证目标 MySQL 9.7 尚未回归，正式部署版本与目标浏览器业务链路仍待核实。当前状态见 [双端业务验收](16-business-acceptance.md)。
+正式交付还需在目标环境完成迁移状态确认、当前 schema 的备份恢复复核、实际数据核验、权限验收与真实模型质量评测；2026-10-20已补齐24表合成样本跨实例恢复，但未使用真实业务备份。2026-10-15 本机 MySQL 9.6 隔离实例初始化崩溃，未运行数据库集成回归或启动后端；后续候选已在MySQL9.7.2完成真实Actions隔离回归，见[候选记录](22-candidate-ci.md)；正式部署版本与目标浏览器业务链路仍待核实。当前状态见 [双端业务验收](16-business-acceptance.md)。
 
 ### 后台工作超时排障（2026-10-13）
 

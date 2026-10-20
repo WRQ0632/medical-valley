@@ -10,7 +10,7 @@
 |---|---|
 | `6f835e9` | 后端启动/AI/作业开关、异步身份清理、禁用错误码、正式申请共享校验、迁移目标/幂等/索引/时间保留与回归 |
 | `c32802b` | 页面风格与响应式布局、字典及列表竞态、错误重试、草稿提示和认证下载及回归 |
-| 后续发布工具/文档提交 | 合成HTTP/迁移/24表备份恢复工具、CI门禁、候选构建摘要和交付文档 |
+| `e4b4765` | 合成HTTP/迁移/24表备份恢复工具、CI门禁、候选构建摘要和交付文档 |
 
 完整候选提交以远端分支及对应Actions run的`head_sha`为准，不将本文档所在提交自引用为已验证版本。未经确认不合并main或创建正式部署。
 
@@ -29,8 +29,27 @@ CI构建成功后，由`medical-valley-server/scripts/release_manifest.py`生成
 
 通过官方[upload-artifact](https://github.com/actions/upload-artifact)保存两份摘要14天，缺文件时失败。只上传明确命名的JSON，不上传JAR、dist、SQL备份、会话/配置或Surefire原始XML。摘要用于将CI产物与源码对应，不等于已有正式部署包或部署配置已验收；前端正式API地址仍需按[发布清单](21-release-and-rollback.md)显式构建。
 
-## 真实CI待核对项
+## 真实CI结果（2026-10-20）
 
 远端push会触发Quality checks。前端运行npm ci/test/lint/build和摘要；后端使用两个MySQL9.7一次性容器，AI/mock/jobs关闭、test profile、四门禁开启，运行工具回归、身份检查、24表备份恢复、clean verify、Surefire防跳过和摘要，最后清理私密文件。CI结果按实际run记录，不将本地9.6或YAML检查称为9.7通过。
 
-开始时SSH读取远端成功，gh未登录，公开仓库API返回404，内置浏览器也未登录。用户已收到gh登录请求；Git推送和CI状态读取是两个独立能力，不能凭SSH可用推断能读私有Actions状态。当前尚无可引用的本轮真实CI结果，取得结果后更新本节。
+候选已通过SSH推送，`git ls-remote`核实远端为`e4b4765c2cf74789eb82c2367016c404987aaa71`。按用户选择，使用已有Chrome GitHub登录读取运行结果，没有导出浏览器凭据，也没有为gh新建授权。
+
+[Quality checks #1](https://github.com/WRQ0632/medical-valley/actions/runs/39428147741)由上述提交的push触发，21:10（Asia/Shanghai）启动，总耗时2分27秒，状态Success。
+
+| 实测项目 | 结果 |
+|---|---|
+| 前端任务 | 46秒；99项测试通过，0失败/跳过；lint、vue-tsc/Vite构建通过 |
+| 后端任务 | 2分22秒；两个服务实际版本均9.7.2；24表跨实例备份恢复81项通过 |
+| 工具回归 | 20项通过，含新增候选摘要4项 |
+| 后端clean verify及Surefire门禁 | 232项，0失败、错误、跳过；打包通过 |
+| 候选摘要与清理 | 两份摘要上传成功；私密演练文件清理和停止容器步骤成功 |
+
+CI日志中的`manifestSHA256`：
+
+- server：`54fda7588c0d44366c1dca224cfd6727da95921b9549759305fd63d632dde58f`
+- web：`b79ff689584d44ee61e21e56b5d605845225f484902ef7542e1ad78906b2484f`
+
+它们是摘要内容的整体哈希，不是GitHub下载ZIP的digest，也不是JAR单文件哈希；单文件哈希见相应JSON。GitHub本次保存的artifact为[server摘要](https://github.com/WRQ0632/medical-valley/actions/runs/39428147741/artifacts/12267340627)和[web摘要](https://github.com/WRQ0632/medical-valley/actions/runs/39428147741/artifacts/12266099124)，保留14天。源码和运行链接长期记录在此，artifact可能过期。
+
+本次未发现CI失败。现有`ApplyTaskIntegrationTest`的`@SpyBean`产生3条弃用警告，另有两条ubuntu-latest迁移通知；均未阻断运行，后续升级依赖时处理。CI没有跑恢复后HTTP/浏览器流程或真实模型质量验收，也没有部署；正式数据库版本、正式API地址与发布批准仍待另行确认。本次结果补录仅改文档，不改变上述已验源码；后续提交的CI状态以该提交的Actions为准。

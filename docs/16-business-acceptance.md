@@ -178,3 +178,7 @@ python3 medical-valley-server/scripts/accept_materials.py \
 完整后端`./mvnw -o verify`在恢复schema实测232通过、0失败/错误/跳过并打包，新的报告门禁通过。工具unittest16项通过；CI YAML解析通过。定向门禁关闭时，10个数据库测试跳过但Maven仍BUILD SUCCESS，新增check_test_results实际拒绝exit1；CI已改clean verify并校验7类数据库测试存在且无跳过。两个CI服务容器使用各自镜像内客户端，避免runner客户端版本未固定；本机无Docker，这一路径仅mock/配置核对，9.7/Actions真实运行仍未通过验收。
 
 [发布回滚清单](21-release-and-rollback.md)已包含停写/备份点T0、环境/版本/迁移前置条件、候选件、应用回退兼容性、数据回退与安全事件重放、会话撤销及重新放流验证。当前没有生产down迁移和实际RPO/RTO结论，没有授权生产部署。临时数据、合成SQL/Token/配置在结束时清理，安全JSON路径见HANDOFF；未读取业务库、backups或真实模型。前端无本轮实现变更，未重复其测试构建。
+
+## 2026-10-20 候选真实CI补充
+
+上述阶段的MySQL9.7/Actions待验状态已由后续候选e4b4765补齐：真实Actions在两台MySQL9.7.2通过后端232项（无失败/错误/跳过）、工具20项、24表备份恢复81项，以及前端99项/构建/lint，详见[候选记录](22-candidate-ci.md)。这次CI未重放浏览器业务或恢复后HTTP27项，不能将此前9.6的业务结果标为9.7浏览器验收。正式环境、真实模型和生产迁移仍未验收。
