@@ -1,38 +1,23 @@
 # 当前任务交接
-
-- 任务标识 / 更新时间 / 记录者：local-dev-startup-safety / 2026-10-17 / Codex
-- 状态：本地开发数据库配置与启动说明已改为隔离目标；静态检查通过；本地主题提交已完成。本轮未启动容器、未运行测试或数据库；未推送
-- 工作目录 / 分支 / 基准提交：`/Users/wangruiqing/Project/Project_Java/medical-valley` / `main` / `1d1bbff`
+- 任务标识 / 更新时间 / 记录者：candidate-real-ci / 2026-10-20 / Codex
+- 状态：进行中
+- 工作目录 / 分支 / 基准提交：`/Users/wangruiqing/Project/Project_Java/medical-valley` / codex/release-candidate-20261020 / 2e5516c
 
 ## 目标与完成标准
+整理累计已验变更成候选版本，推送独立codex分支，运行真实GitHub Actions；发现问题修复补回归，记录候选提交/构建摘要/CI结果并更新文档。用户明确授权提交和推送独立分支，不部署生产；禁止业务库/备份/真实模型。
 
-让本地开发数据库启动方式更安全、易懂：使用回环地址、独立 schema 和 Compose 项目数据卷，要求明确配置本地密码，并让后端显式连接该目标。按用户要求不启动数据库、不运行测试；本轮授权本地提交，不推送。
+## 已完成与当前变更
+已读HANDOFF/git status/远端与CI；保留全部既有未提交变更。上轮快照 `/private/tmp/mv-before-ci-candidate-handoff.md`。远端origin为git@github.com:WRQ0632/medical-valley.git，当前main基准2e5516c。gh存在但auth status显示未登录，待核实SSH和其他已授权会话；已创建独立codex分支，整理后端6f835e9、前端c32802b两提交；发布工具和文档待提交，尚未推送。
 
-## 已完成
+## 验证证据
+本轮前端99项、构建/vue-tsc/lint通过，工具20项通过（含新增manifest4项）；CI YAML与11条run步骤bash -n通过。初始108文件+未推送历史602文本对象未发现私密路径或疑似live凭据模式；ignored本地文件未读取。上轮后端232/备份81/API27仍为历史结果，本轮真实CI尚无结果。
+远端main为24786f7，本地原main领先37提交且无分叉；已fetch核实，独立分支保留这段历史不改写远端main。SSH读取正常、公开API404、gh未登录、IAB匿名404；已异步请求用户完成gh登录，不能自行发现/复制凭据。
 
-- Compose 仍使用 MySQL 9.7 计划验证目标，绑定 `127.0.0.1:13397`，初始化 `medical_valley_dev`，使用 Compose 项目范围的数据卷且不固定容器名。
-- 新增 `.env.example`；`.env` 已加入 `.gitignore`。后端启动示例显式指向 `127.0.0.1:13397/medical_valley_dev`。
-- README 与部署配置文档说明本地数据库启动、后端连接、停止与删除开发数据；明确该 Compose 不用于部署或数据库回归。
-- 前序两个本地提交保留：`921e776` 企业归属结构迁移；`1d1bbff` MySQL 9.7 计划验证配置及状态文档。均未推送。
+## 未完成与下一步
+提交发布工具/CI/文档并推送独立分支；读取真实CI结果，失败直接修复。已新增release_manifest.py/4回归，CI只上传两份候选摘要JSON14天；不上传私密演练文件。docs22记录当前候选与认证状态。
 
-## 验证与限制
+## 决策与待核实假设
+Git推送可能使用现有SSH凭据，gh未登录不代表Git推送一定不可用。CI运行状态目前未知，不能把本地或配置验证当CI成功。
 
-- `git diff --check` 通过；Ruby YAML parser 可解析 `docker-compose.yml`；`git check-ignore .env` 确认本地密码文件会被忽略。
-- 按用户要求没有运行测试、启动 Compose、执行 SQL 或连接数据库。当前环境没有 Docker/Podman；因此 Compose 初始化、端口绑定和 MySQL 9.7 运行兼容性均未实测。
-- MySQL 9.7 只是计划验证目标，正式部署数据库版本尚未确认。
-
-## 下一步
-
-- 本轮已完成。后续如需实际启动本地数据库，先配置 `.env` 中的本地密码，并由用户在本机 Docker Compose 环境启动；数据库和完整回归仍未实测。
-
-## 本轮变更文件
-
-- `.gitignore`、`.env.example`、`docker-compose.yml`
-- `README.md`、`docs/07-deployment-and-configuration.md`
-- `HANDOFF.md`
-
-## 安全边界
-
-- 不连接本机 `127.0.0.1:3306/medical_valley`，包括只读查询；不读取 `backups/`。
-- 不调用真实模型 API。
-- 本轮未启动 Compose。当前配置指向本地开发目标 `127.0.0.1:13397/medical_valley_dev`，使用 Compose 项目范围的独立数据卷；`mysql_bootstrap.sql` 仅在空卷首次初始化时运行并会 DROP 重建业务表。该 Compose 不用于部署或数据库回归。
+## 运行资源与清理
+上轮实例/服务/备份/凭据均已清理。本轮未启动服务/数据库。临时日志/扫描报告在/private/tmp/mv-candidate-20261020.vPeZ3S；IAB GitHub检查页tab8匿名，收尾关闭，无业务库或模型访问。

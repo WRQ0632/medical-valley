@@ -13,7 +13,8 @@
 #
 # 后端与前端暂以本地方式启动（未提供镜像，避免交付未验证的 Dockerfile）：
 #   后端：DB_URL=jdbc:mysql://127.0.0.1:13397/medical_valley_dev?... \
-#        DB_USERNAME=root DB_PASSWORD="$MEDICAL_VALLEY_DEV_DB_PASSWORD" ./mvnw spring-boot:run
+#        DB_USERNAME=root DB_PASSWORD="$MEDICAL_VALLEY_DEV_DB_PASSWORD" \
+#        SPRING_PROFILES_ACTIVE=dev APP_AI_ENABLED=false APP_JOBS_ENABLED=false ./mvnw spring-boot:run
 #   前端：cd medical-valley-web && npm install && npm run dev
 #        生产构建 npm run build 产出 dist/ 静态文件，由任意静态服务器（nginx 等）托管，
 #        并将 /api 反向代理到后端 8080 端口。

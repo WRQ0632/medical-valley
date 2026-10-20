@@ -9,9 +9,11 @@
 - **企业入驻服务平台** — 面向入驻企业，提供在线申请、进度查询、合同查看、报修服务等功能
 - **园区运营管理平台** — 面向园区管理人员，提供企业、合同、场地、停车、报修、公告等综合管理能力
 
-## 当前状态（2026-10-17）
+## 当前状态（2026-10-20）
 
-主要业务模块已有代码实现，代表性业务流程曾在独立 MySQL 9.6 临时环境中验收。仓库中的 Compose 和 CI 暂以 MySQL 9.7 LTS 作为计划验证目标，但正式部署数据库版本尚未确认，9.7 回归也尚未运行；目标库迁移状态、修复后的业务页面流程仍待核实，真实模型/RAG 质量也尚未验收。2026-10-17 前端复核：`npm test` 77 项通过，lint 与含类型检查的生产构建通过。ECharts 与 zrender 已拆为独立 vendor chunk，构建不再提示单块超过 500 KB；拆分用于隔离缓存，并未降低图表路由首访总传输量。后端数据库回归本机未完成：本地 MySQL 9.6 在临时实例启动时崩溃；GitHub Actions 已配置一次性 MySQL 9.7 检查，但尚无首次运行结果。按当前决策不再将 MySQL 8.4 作为验证目标。详细边界见 [双端业务验收](docs/16-business-acceptance.md)、[SQL 迁移清单](medical-valley-server/sql/README.md) 和 [已知问题](docs/08-known-issues.md)。
+主要业务模块及代表性双端浏览器链路已在独立 MySQL 9.6.0 临时环境验收；本轮补齐合成旧表升级与迁移重放83项断言，并在升级后的schema通过后端232项完整回归（0失败/0跳过）。前端99项通过，含vue-tsc的构建和只读lint通过；累计改动审查与修复见[收口记录](docs/20-release-review.md)，业务与材料HTTP结果见[验收记录](docs/16-business-acceptance.md)。本轮另完成24表合成数据跨实例备份恢复81项、恢复后API27项与工具16项回归，发布回滚和CI防跳过步骤见[清单](docs/21-release-and-rollback.md)。业务库、业务备份和真实模型未访问。
+
+正式部署数据库版本与目标库实际迁移状态仍未核实。Compose/CI暂以MySQL9.7作为计划验证目标，尚无该版本或Actions首次运行通过证据；9.6隔离结果不能替代它们。真实模型/RAG质量也未验收。完整迁移依赖和生产前检查见[SQL说明](medical-valley-server/sql/README.md)与[已知边界](docs/08-known-issues.md)。
 
 ## 技术栈
 
@@ -89,10 +91,14 @@ medical-valley/
 
 - JDK 21+
 - Node.js 20.19+（20.x）或 22.12+
-- Docker Compose（用于启动隔离的本地开发数据库）
+- 本机 MySQL，或 Docker Compose（可选，用于启动隔离的本地开发数据库）
 - MySQL 9.7 LTS（Compose / CI 计划验证目标，尚未完成回归；部署目标待确认）
 
 ### 启动本地开发数据库
+
+已有本机 MySQL 时无需 Docker。IDEA 选择 `dev` 有效配置文件，可从 `medical-valley-server/config/application.local.yml` 读取本地数据源；该文件由开发者自行配置，已被 Git 忽略且不随 JAR 打包。支持从项目根目录或后端目录启动，环境变量仍可覆盖文件中的 `DB_*` 占位符。当前工作区的 agent 仍禁止连接本机业务库；此限制不因恢复本地配置而取消。
+
+下面的 Compose 方式仅供需要独立开发库时选择：
 
 在项目根目录复制本地配置模板，然后编辑 `.env`，填入你自己的本地密码。`.env` 已加入 Git 忽略规则：
 
@@ -119,10 +125,11 @@ set +a
 
 cd medical-valley-server
 DB_URL="jdbc:mysql://127.0.0.1:13397/medical_valley_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true" \
-DB_USERNAME=root DB_PASSWORD="$MEDICAL_VALLEY_DEV_DB_PASSWORD" ./mvnw spring-boot:run
+DB_USERNAME=root DB_PASSWORD="${MEDICAL_VALLEY_DEV_DB_PASSWORD:?请先配置本地数据库密码}" \
+SPRING_PROFILES_ACTIVE=dev APP_AI_ENABLED=false APP_JOBS_ENABLED=false APP_JOBS_RUN_ON_STARTUP=false ./mvnw spring-boot:run
 ```
 
-服务默认运行在 `http://localhost:8080`。
+服务默认运行在 `http://localhost:8080`。数据库 URL、用户名与密码必须显式配置；缺少配置会在创建连接池前拒绝启动。AI、定时状态作业和启动状态收敛默认关闭，环境差异与启用方式见 [部署与配置](docs/07-deployment-and-configuration.md#环境配置与开关)。
 
 停止数据库但保留本地开发数据：
 
@@ -182,22 +189,24 @@ npm run build
 
 ### 数据库配置
 
-修改 `medical-valley-server/src/main/resources/application.yml`，或用环境变量覆盖（默认值不变，无需改文件）：
-
-下方默认地址仅说明仓库配置；当前工作区禁止连接该业务库。运行服务或测试前，必须从本地安全配置读取并核实隔离目标，再显式设置连接变量。
+共享配置不再提供默认数据库地址、账号或密码。运行前从本地安全配置读取并核实目标，再通过环境变量、等价的 `spring.datasource.*` 属性或 `dev` 导入的外置本地文件提供。URL 和用户名不能为空；密码须提供，隔离临时库可使用显式空密码。校验发生在连接池和业务单例创建前，错误消息不回显配置值。
 
 ```yaml
 spring:
   datasource:
-    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/medical_valley?...}
-    username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:123456}
+    url: ${DB_URL:}
+    username: ${DB_USERNAME:}
+    password: ${DB_PASSWORD}
 ```
 
 ```bash
-# 从本地安全配置读取并核实隔离目标信息后执行；不要使用默认业务库地址。
-DB_URL="jdbc:mysql://${TARGET_DB_HOST}:${TARGET_DB_PORT}/medical_valley_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai" DB_USERNAME="$TARGET_DB_USER" DB_PASSWORD="$TARGET_DB_PASSWORD" ./mvnw spring-boot:run
+# 已核实的隔离目标；不要在命令中硬编码凭据。
+DB_URL="jdbc:mysql://${TARGET_DB_HOST:?请配置目标主机}:${TARGET_DB_PORT:?请配置目标端口}/medical_valley_dev?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai" \
+DB_USERNAME="${TARGET_DB_USER:?请配置目标用户名}" DB_PASSWORD="${TARGET_DB_PASSWORD?请配置目标密码，可为空}" \
+SPRING_PROFILES_ACTIVE=dev APP_AI_ENABLED=false APP_JOBS_ENABLED=false APP_JOBS_RUN_ON_STARTUP=false ./mvnw spring-boot:run
 ```
+
+本工作区仍禁止连接 `127.0.0.1:3306/medical_valley`。显式配置检查不校验目标库迁移状态，也不代表获准连接任意数据库。完整数据库回归使用 `test` 配置与已核实隔离库；真实 AI 联调需另行安排。
 
 ### CORS 配置
 

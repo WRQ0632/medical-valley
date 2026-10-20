@@ -21,15 +21,16 @@
 | 配置项 | 值 / 说明 |
 |--------|-----------|
 | `server.port` | `8080` |
-| `spring.datasource.url` | `jdbc:mysql://127.0.0.1:3306/medical_valley?...serverTimezone=Asia/Shanghai&useSSL=false`，可用 `DB_URL` 环境变量覆盖 |
-| `spring.datasource.username/password` | `root` / `123456`（可被环境变量覆盖） |
+| `spring.datasource.url` | 必须显式提供 MySQL JDBC 地址（`DB_URL` 或等价属性），无默认库；缺失时在创建连接池前失败 |
+| `spring.datasource.username/password` | 必须显式提供 `DB_USERNAME` / `DB_PASSWORD` 或等价属性；用户名非空，密码可显式为空 |
 | `mybatis.configuration.map-underscore-to-camel-case` | `true`，下划线列名自动转驼峰 |
 | `spring.jackson.default-property-inclusion` | `non_null`，null 字段不参与序列化 |
 | `app.cors.allowed-origins` | `http://localhost:5173`、`http://127.0.0.1:5173`（Vite 前端） |
 | `app.jobs.contract-expiring-days` / `app.jobs.repair-timeout-hours` | 定时任务阈值（合同临期 30 天 / 工单超时 48 小时） |
-| `app.ai.enabled` / `app.ai.mock` / `app.ai.store-file` | AI 总开关 / mock 流式回复（无 Key 环境联调用，可 `APP_AI_MOCK=true` 覆盖）/ 向量库序列化文件路径 |
+| `app.jobs.enabled` / `app.jobs.run-on-startup` | 默认均 false；分别控制注册定时作业与启动立即收敛 |
+| `app.ai.enabled` / `app.ai.mock` / `app.ai.store-file` | AI 总开关默认 false；mock 不访问外部模型；向量缓存文件路径 |
 
-本机默认数据源不能视作测试隔离库。运行应用或测试前须确认实际目标并显式覆盖 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD`；当前工作区不得连接 `127.0.0.1:3306/medical_valley`。
+`META-INF/spring.factories` 注册 `StartupSafetyEnvironmentPostProcessor`，在配置文件加载后、创建单例前验证数据源和环境开关。`dev` 显式启用 AI 后默认 mock，`test` 拒绝真实 AI 与状态作业，`prod` 拒绝 mock。检查不连接数据库、不回显配置值；当前工作区仍不得连接 `127.0.0.1:3306/medical_valley`。
 
 另有 `application-mysql.example.yml` 作为参考示例；当前使用注解 Mapper，无 XML Mapper 配置。
 
@@ -124,7 +125,7 @@
 - **CORS**：`WebConfig` 对 `/api/**` 配置跨域，允许凭证，`maxAge=3600`，来源从 `AppCorsProperties`（`app.cors` 前缀，支持精确匹配与模式匹配）读取。
 - **拦截器**：`AuthInterceptor` 注册到 `/api/**`，排除 `/api/health`、`/api/auth/login`、`/api/dicts/**`；详见 [05-安全与权限](./05-security-and-permissions.md)。
 - **文件上传**：知识库管理支持 multipart 文档上传（单文件 5 MiB、请求 6 MB），原文件与解析片段持久化到数据库；无需开放静态资源目录。
-- **定时任务**：`job/StatusScheduler`（启动类已加 `@EnableScheduling`）。合同每天 01:17 流转：`expire_date` 已过置 `expired`，未来 30 天内到期的 `active` 合同置 `expiring`（阈值 `app.jobs.contract-expiring-days`）；工单每小时第 23 分钟流转：`pending` / `processing` 且提交超 48 小时置 `timeout`（阈值 `app.jobs.repair-timeout-hours`），`completed` 不动。启动后经 `ApplicationRunner` 立即执行一遍，让存量数据状态收敛。管理端手工 PUT 改状态能力保留。
+- **定时任务**：启动类保留 `@EnableScheduling` 设施，但默认不注册 `job/StatusScheduler`。只有 `app.jobs.enabled=true` 才执行原有每日 01:17 的合同状态流转和每小时第 23 分钟的工单超时处理；另有 `app.jobs.run-on-startup=true` 才经 `ApplicationRunner` 启动立即收敛。状态条件和阈值（合同临期 30 天、工单超时 48 小时）不变，`completed` 不回退；管理端手工 PUT 能力保留。部署要使用自动流转时须显式开启。
 - **测试**：新增知识解析与权限、企业隔离与核验事务、AI 准入与生命周期回归、管理端统计工具（`ParkStatsToolsTest` 13 例 + `ContractStatsIsolationTest` 4 例真实 MySQL 隔离回归）与聚合健康检查（`HealthControllerTest` 3 例）；2026-10-12 阶段完整后端构建通过 71 项测试（0 失败、0 跳过，2026-10-12），部分测试需要独立 MySQL。详见专题文档 10～13。
 
 ## AI 编排与知识索引

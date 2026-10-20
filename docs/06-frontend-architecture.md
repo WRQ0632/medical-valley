@@ -11,8 +11,8 @@
 
 ## 入口与布局
 
-- `src/main.ts`：全局注册 Element Plus 图标 → Pinia → Element Plus → Router → 启动时 `loadAllDicts()` 预加载字典 → mount。
-- `src/App.vue`：仅 `<RouterView />` 与全局样式（`min-width: 1024px`）。
+- `src/main.ts`：全局注册 Element Plus 图标 → Pinia → Element Plus → Router → 启动时 `loadAllDicts()` 预加载字典 → mount；字典请求失败被显式处理，不阻止页面挂载。
+- `src/App.vue`：`<RouterView />`、字典加载失败提示及“重新加载”入口、全局样式（`min-width: 1024px`）。重试期间按钮显示加载状态，成功后提示消失。
 
 两套布局（`src/layouts/`），均内置明暗双主题 CSS 变量体系（`data-theme` 切换）：
 
@@ -112,7 +112,7 @@
 | `notice.ts` | `getNoticeList(range)`、增删改 → `/api/notices` |
 | `feedback.ts` | `getFeedbackList`、增删改（id 为 string） → `/api/feedbacks` |
 | `admin.ts` | `getAdminList`、增删改 → `/api/admins` |
-| `dict.ts` | `getAllDicts` / `getDictsByType` → `/api/dicts*`；`loadAllDicts`（模块级 `dictCache` 缓存）、`getDictLabel` / `getDictOptions`（同步读缓存） |
+| `dict.ts` | `getAllDicts` / `getDictsByType` → `/api/dicts*`；`loadAllDicts`（模块级 shallowRef 缓存、并发请求去重，失败后可重试）、`dictLoading` / `dictError`（加载状态）、`getDictLabel` / `getDictOptions`（同步读取响应式缓存） |
 | `settlement.ts` | 企业端全部接口：`settlementLogin` / `settlementRegister` / `getSettlementApplyList` / `submitSettlementApply` / `getSettlementContractList` / `getSettlementRepairList` / `submitSettlementRepair` / `getSettlementFeedbackList` / `submitSettlementFeedback` / `getSettlementProfile` / `updateSettlementProfile` / `changeSettlementPassword` / `getSettlementNoticeList`；申请材料 `uploadApplyMaterial` / `listApplyMaterials` → `/api/settlement/apply/{applyId}/materials*` |
 | `knowledge.ts` | 知识文档上传、预览、发布、停用、下载、索引状态与来源预览 |
 | `enterpriseVerification.ts` | 企业账号分页查询、目标企业检索、核验、撤销与审计查询 |
@@ -120,11 +120,23 @@
 
 业务实体类型（`EnterpriseItem`、`SpaceItem`、`ContractItem` 等）就近定义在各 service 文件内并导出。
 
+字典依赖的选项必须在 `computed` 中派生，禁止在页面 setup 时一次性复制空缓存。企业端报修/反馈、管理端企业/报修/反馈以及合同 composable 均采用此方式；标签查询在模板或 computed 中读取缓存，字典迟到后会更新，无需刷新或重新进入页面。`dict-display.test.mjs` 执行这些页面的实际选项声明，验证慢响应、标签响应式更新、并发去重及失败后重试。
+
 ## 类型定义（`src/types/`）
 
 仅 `types/auth.ts`：`UserInfo`、`AuthSession`、`LoginPayload`。其余类型分散在 services 中。
 
 ## 公共组件与组合式函数
+
+### 页面样式与信息层级
+
+企业账号、助手设置、助手资料、管理端公告和搜索按需导入 `src/styles/park-management.css`，复用 `.park-management-page` 单一主面板。外层统一 14px 内边距和主题背景/边框，页头使用 16px 标题、一条分隔线及普通文字计数；筛选、说明和列表不各自套卡片。窄内容区允许工具栏换行，宽表格保留自身横向滚动。
+
+助手资料的更新检索和上传资料集中在页头，检索状态与发布范围说明放在表格上方，保留各状态提示。助手设置空列表显示添加配置入口，非空表格保留滚动；企业账号保留核验说明、筛选、操作和分页。公告的全量统计显示为轻量摘要，统计仍独立于列表筛选；公告记录采用分隔线列表，保留发布状态、时间、操作权限和分页。搜索保留企业/合同/报修/公告分组，分组不再独立套卡片。
+
+企业资料保留企业身份摘要，联系方式和密码改为面板内横向切换，表单与校验不变。合同页对齐 16px 页头标题、34px 按钮、8px 模块间距，保留统计与图表分区。企业、管理员列表保留与旁侧图表平齐的高度，去掉容器灰底；只有加载结束、无错误且无记录时显示空状态，错误仍走原提示。
+
+管理端登录保留品牌双栏，企业登录和注册保留居中表单；公共视觉规格统一为 44px 输入/提交控件、10px 控件圆角、16px 表单卡片圆角及蓝色主按钮，企业入口补齐园区品牌文字。登录页沿用浅色入口设计；本轮不新增登录主题切换，不改变认证、权限、API 或数据操作。首页、审批看板、场地视图仍按业务需要保留多区域结构。
 
 ### `src/components/common/`（统一导出）
 
@@ -253,3 +265,15 @@ SSE 建立前的 429 JSON 与流内超时 error 均在聊天页显示；前端�
 #### 企业工作台数据加载（2026-10-17）
 
 `useSettlementPortalData` 管理待办统计、申请列表和公告列表。五个接口并行请求、分别更新成功结果；某一接口失败时保留该区域先前数据并提示失败区域，其余成功区域仍更新。请求序号阻止较早的响应覆盖较新的工作台数据。
+
+
+## 完整布局回归（2026-10-20）
+
+管理顶栏依据主列容器宽度收缩次要信息；企业/反馈/管理账号双列和筛选允许随助手推挤收缩与换行。资料、模型配置和企业账号列表显示持续错误与重新加载入口，失败时不显示成功空态。资料/配置复用 `useServerList` 的请求序号保护。通过 `npm run review:ui` 可运行实际 App + 内存 HTTP mock，复现尺寸、主题、角色及异常场景，详见 [完整布局与 mock 交互验收](19-ui-acceptance.md)。
+
+
+## 草稿材料状态与原件下载（2026-10-20）
+
+任务同步成功的服务器状态时清理临时材料错误，避免已提交卡片仍显示此前选错文件的提示；失败请求不预先清空本地编辑。管理端申请详情通过services/apply的downloadApplyMaterialAdmin及api/http的downloadParkFile下载原件，Token只在请求头，复用迟到401会话保护；按钮防重复，失败行内提示。实际专项验收见[入驻草稿与材料](16-business-acceptance.md#2026-10-20-入驻草稿与材料专项验收)。
+
+2026-10-20 累计改动复核：管理端申请详情材料列表按请求序号接收结果，切换申请后的旧成功、错误及finally不得覆盖当前材料或加载状态；原件下载仍由服务端校验申请与材料关系。回归执行实际SFC setup并控制两个请求的完成顺序。

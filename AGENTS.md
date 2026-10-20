@@ -25,10 +25,10 @@
 
 ## 安全边界（优先于文档中的启动示例）
 
-- **禁止连接本机 `127.0.0.1:3306` 的业务库 `medical_valley`，包括只读查询。** 默认 `application.yml` 指向该库；启动应用、执行测试或 SQL 前，必须显式覆盖并核实数据源。
+- **禁止连接本机 `127.0.0.1:3306` 的业务库 `medical_valley`，包括只读查询。** 应用已移除默认连接回退；启动应用、执行测试或 SQL 前，仍必须显式配置并核实数据源，不能将启动校验通过当成连接授权。
 - 动态数据库验证使用独立临时实例/端口或隔离 schema（建议 `medical_valley_review_*`），只导入测试种子数据，用后销毁。不要读取、复制或使用 `backups/` 中的业务备份作为测试数据。
 - **禁止调用真实模型 API。** 普通后端测试设置 `APP_AI_ENABLED=false`；AI 行为用本地 mock/stub 验证，不调用真实模型连通性测试端点。mock 聊天通过不代表真实 RAG 或回答质量已验收。
-- 应用启动时 `StatusScheduler` 会写合同/工单状态；关闭数据库测试门禁不等于禁止数据库连接，`MedicalValleyServerApplicationTests.contextLoads` 仍需隔离数据库。
+- 状态作业默认关闭；`APP_JOBS_ENABLED=true` 才注册定时处理，另有 `APP_JOBS_RUN_ON_STARTUP=true` 才在启动时写合同/工单状态。关闭作业或数据库测试门禁不等于禁止数据库连接，`MedicalValleyServerApplicationTests.contextLoads` 仍需隔离数据库；完整回归使用 `test` profile（拒绝真实 AI 与状态作业）。
 - `sql/mysql_bootstrap.sql` 会 DROP 重建表，只用于全新临时库。执行迁移前检查目标库及脚本中的固定 `USE`；生产迁移仅准备脚本和说明，未经明确授权不执行。
 - 不把密码、Token、API Key、业务备份或本地敏感配置写入日志、报告或提交。
 
@@ -53,7 +53,7 @@
 
 - 按改动运行相关测试；纯文档修改只检查内容、路径与 diff，无需重跑全套构建。Bug 修复补能捕获问题的回归，避免只复述实现的测试。
 - 前端命令在 `medical-valley-web/` 执行：`npm test`、`npm run build`（含 vue-tsc）、`npm run lint`（只读 oxlint + eslint）；需要自动修复时显式运行 `npm run lint:fix`。`npx --no-install oxlint .` / `eslint .` 仍可单独检查。
-- 后端命令在 `medical-valley-server/` 执行。没有临时库时只运行不启动 Spring 应用/不连接数据库的相关单元测试，如 `APP_AI_ENABLED=false ./mvnw -Dtest=AdminServiceTest test`；不要直接无配置运行完整测试。
+- 后端命令在 `medical-valley-server/` 执行。没有临时库时只运行无数据库单元测试，或不扫描业务组件、不装配数据源的最小配置上下文回归，如 `APP_AI_ENABLED=false ./mvnw -Dtest=AdminServiceTest test`；不要启动完整业务应用或直接无配置运行完整测试。
 - 完整后端回归须先准备并核实隔离库。以下 `REVIEW_DB_*` 变量由临时库配置提供，缺失时命令拒绝执行：
 
 ```sh
@@ -61,7 +61,8 @@ DB_URL="${REVIEW_DB_URL:?请先配置已核实的隔离库 URL}" \
 DB_USERNAME="${REVIEW_DB_USERNAME:?请先配置隔离库用户名}" \
 DB_PASSWORD="${REVIEW_DB_PASSWORD?请先设置隔离库密码，可为空}" \
 APP_AI_ENABLED=false \
-PAGINATION_DB_TEST=true ISOLATION_DB_TEST=true REPAIR_DB_TEST=true \
+APP_JOBS_ENABLED=false APP_JOBS_RUN_ON_STARTUP=false SPRING_PROFILES_ACTIVE=test \
+PAGINATION_DB_TEST=true ISOLATION_DB_TEST=true REPAIR_DB_TEST=true APPLY_TASK_DB_TEST=true \
 ./mvnw test
 ```
 

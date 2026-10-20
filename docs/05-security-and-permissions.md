@@ -21,7 +21,9 @@
   2. `/api/settlement/auth/**` 直接放行（注册/登录）；
   3. `/api/settlement/**` 走 `SettlementService.getCurrentUser` 校验企业端会话；
   4. 其余路径走 `AuthService.requireCurrentUser` 校验管理端会话。
-- 认证失败直接写出 `401` + JSON 响应；成功后用户放入 `UserContext`（`ThreadLocal<Object>`），`afterCompletion` 中清除。
+- 会话无效返回 `401`；企业账号禁用返回 `403` 和稳定错误码 `SETTLEMENT_ACCOUNT_DISABLED`，普通权限拒绝的 `403` 不带该码。认证拦截器与 `GlobalExceptionHandler` 共用错误码常量，前端通用请求仅对匹配当前 Token 的该类响应清理企业端会话，迟到响应不能注销新会话或园区会话。
+- 用户身份放入 `UserContext`（`ThreadLocal<Object>`）。`preHandle` 先清理线程残留；同步完成和最终异步分派由 `afterCompletion` 清理；SSE 初始分派转入异步时，由 `AsyncHandlerInterceptor.afterConcurrentHandlingStarted` 立即清理原请求线程，不能等另一线程完成 SSE 后再清理。模型工具需要的身份仍在请求线程显式捕获并传递，不向后台线程隐式传播 ThreadLocal。
+- 2026-10-19 回归使用双端真实聊天 Controller 与模拟模型服务，在 SSE 未完成时复用请求线程处理公开请求，再由另一线程完成 SSE；验证初始/最终分派身份清理和同步请求清理。该回归不启动 Spring 应用、不连接数据库、不调用真实模型。
 
 ## 密码加密（`PasswordHasher`）
 
@@ -81,3 +83,5 @@
 - 知识文档管理仅 super；已发布公开文档可供企业端检索，内部文档向已登录管理员开放。来源预览再次核对当前发布状态与访问范围。
 - 聊天历史使用身份域＋账号 ID＋对话 UUID 派生键，不能仅凭他人的 UUID 读取历史；旧未绑定账号历史不回放。
 - 聊天请求限流不覆盖登录、上传和模型连通性测试，也不是费用预算。实现边界见 [流量控制](13-ai-traffic-control.md)。
+
+2026-10-20 累计改动复核：管理端申请材料的列表与下载均要求 `apply:view`，因此property按当前矩阵可只读查看/下载；这不授予审批、删除或企业端补传权限。下载Token只在Authorization头传递，不通过URL传递；企业Token不能用于管理端下载，匿名请求拒绝。默认test/prod profile的安全启动限制同样生效，见[收口记录](20-release-review.md)。

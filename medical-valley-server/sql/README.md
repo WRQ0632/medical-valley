@@ -13,12 +13,13 @@
 - `migration_notice_read_state.sql` — 新增按园区用户隔离的公告已读状态表；外键在用户或公告删除时级联清理，不改写现有数据。
 - `migration_apply_material.sql` — 入驻申请补充材料表 `mv_apply_material`（文件内容存 MEDIUMBLOB；格式与份数上限由服务端校验，见 ApplyMaterialService）。在已存在的目标库中执行，可重复执行，不删除业务数据。
 - `migration_apply_task.sql` — 新增企业助手办理草稿与材料表；依赖 `mv_apply_material` 已存在，不回写历史申请。
-- `migration_apply_record_profile.sql` — 为 `mv_apply_record` 幂等补齐行业、规模、地址、简介和提交时间字段；历史空提交时间按 `created_at` 回填。先核对目标库结构并选择目标 schema 后执行，不固定 `USE`。
+- `migration_apply_record_profile.sql` — 为 `mv_apply_record` 幂等补齐行业、规模、地址、简介和提交时间字段；历史空提交时间按 `created_at` 回填且保留原 `updated_at`。先核对目标库结构并选择目标 schema 后执行，不固定 `USE`。
 - `migration_ai_conversation.sql` — 企业助手可恢复会话表及聊天记录归属/卡片事件列；依赖 `mv_ai_chat_record` 已存在（必要时先执行 `migration_ai.sql`），执行前选择目标 schema，可重复执行，不固定 `USE`，不回填旧聊天记录。
 
 ## 适用环境
 
 - MySQL `9.7 LTS`（Compose / CI 计划验证目标，尚未完成回归；部署目标待确认）
+- 本机 MySQL `9.6.0`：2026-10-20 独立临时实例完整230项后端回归及代表性真实业务链路通过，不能替代9.7或正式部署验收，见 [验收记录](../../docs/16-business-acceptance.md#2026-10-20-隔离环境复验)。
 - 字符集 `utf8mb4`
 
 脚本里使用了 `WITH RECURSIVE` 生成种子数据，所以不建议在 MySQL 5.7 上执行。
@@ -101,22 +102,23 @@ mysql --host="$TARGET_DB_HOST" --port="$TARGET_DB_PORT" --user="$TARGET_DB_USER"
 
 | 迁移 | 依赖 / 注意事项 |
 |---|---|
-| `migration_repair_enterprise_name.sql` | 早期脚本，文件中固定 `USE medical_valley`；需要先确认目标 schema，且当前列尚不存在。 |
-| `migration_id_generator.sql` | 早期脚本，固定 `USE medical_valley`；依赖基础业务表。会依据现有最大 ID 初始化发号器。 |
-| `migration_session.sql` | 早期脚本，固定 `USE medical_valley`；仅在 `mv_session` 不存在时需要。 |
+| `migration_repair_enterprise_name.sql` | 使用当前 schema；列与索引分别检查，支持列已存在而索引缺失时补齐，可重复执行。 |
+| `migration_id_generator.sql` | 使用当前 schema；依赖基础业务表。依据现有最大 ID 初始化发号器，重放保留较大的现有计数。 |
+| `migration_session.sql` | 使用当前 schema；会话表不存在时创建，已有表不覆盖。 |
 | `migration_enterprise_isolation_schema.sql` | 仅为企业用户、申请、报修、反馈表补齐缺失的 `enterprise_id` 列和索引；使用当前选中的 `DATABASE()`，不执行 `USE`，不回填数据。运行前仍须核实目标 schema 和现有列/索引定义。 |
 | `migration_enterprise_isolation.sql` | 历史脚本，固定 `medical_valley` 并按企业名回填归属；名称匹配不等于身份或记录归属核验。保留供历史追溯，不用于当前补结构或常规升级。 |
-| `migration_settlement_ownership.sql` | 依赖企业账号、申请、报修、反馈基础表；补核验标记与提交账号字段，不回填历史提交者。 |
+| `migration_settlement_ownership.sql` | 依赖企业账号、申请、报修、反馈基础表；补核验标记与提交账号字段，单独补齐缺失的 owner 索引，不回填历史提交者。 |
 | `migration_enterprise_verification.sql` | 依赖企业账号表；补修订号与审计表。 |
 | `migration_knowledge.sql` | 新增知识文档、片段表。 |
-| `migration_ai.sql` → `migration_ai_conversation.sql` | 会话迁移依赖 `mv_ai_chat_record`；先补模型配置和聊天记录表，再补会话及事件字段。 |
+| `migration_ai.sql` → `migration_ai_conversation.sql` | 会话迁移依赖 `mv_ai_chat_record`；两者均使用当前 schema；先补模型配置和聊天记录表，再补会话及事件字段。 |
 | `migration_repair_workflow.sql` | 依赖 `mv_repair_order`；补 revision 与幂等提交凭证表。 |
+| `migration_apply_record_profile.sql` | 补申请资料与提交时间；仅为空的提交时间按 created_at 回填，保留更新时间和已有提交时间。 |
 | `migration_feedback_reply.sql` | 依赖 `mv_feedback`；部署读取 `reply_content` 的服务前执行。 |
 | `migration_notice_read_state.sql` | 依赖管理员与公告表。 |
 | `migration_apply_material.sql` → `migration_apply_task.sql` | 办理任务迁移依赖材料表；先补正式申请材料表，再补任务与任务材料表。 |
 | `migration_interface_copy.sql` | 可选的数据标签兼容更新；逐项只替换匹配到的旧标签，不改字典代码或业务记录。 |
 
-上述脚本面向不同历史版本，不应机械地对每个库全部重放。带固定 `USE medical_valley` 的早期脚本不能仅靠命令行指定其他 schema 覆盖其目标；执行前必须核对并按目标库调整。迁移顺序应以实际缺项和依赖为准，详细字段见 [数据库设计](../../docs/04-database-design.md)。
+上述脚本面向不同历史版本，不应机械地对每个库全部重放。当前常规升级清单均使用连接选中的 schema；仅历史追溯脚本 `migration_enterprise_isolation.sql` 仍固定 `USE medical_valley` 且按名称回填，不在当前升级清单内，禁止为补结构运行。列/索引存在性检查不等于验证类型和约束一致，遇到已有定义不同应先人工核对，不能靠重放强行修正。迁移顺序应以实际缺项和依赖为准，详细字段见 [数据库设计](../../docs/04-database-design.md)。
 
 ### 迁移状态核对（2026-10-15）
 
@@ -128,7 +130,7 @@ mysql --host="$TARGET_DB_HOST" --port="$TARGET_DB_PORT" --user="$TARGET_DB_USER"
 
 ## 界面文案统一
 
-`migration_interface_copy.sql` 仅更新已确认的旧字典标签（水电维修、设施建议、预留、到期、超时），不改变类型、代码或业务记录。脚本无固定 `USE`，可重复执行，非约定旧标签不会被覆盖。部署前核实目标库；本轮仅准备脚本，未执行迁移。新版前端按字典类型和代码统一显示旧库返回的标签，因此页面更新不依赖执行此脚本。初始化脚本已同步新标签。
+`migration_interface_copy.sql` 仅更新已确认的旧字典标签（水电维修、设施建议、预留、到期、超时），不改变类型、代码或业务记录。脚本无固定 `USE`，可重复执行，非约定旧标签不会被覆盖。部署前核实目标库；2026-10-20 已仅在新建临时实例的合成样本执行与重放，未执行业务库迁移。新版前端按字典类型和代码统一显示旧库返回的标签，因此页面更新不依赖执行此脚本。初始化脚本已同步新标签。
 
 
 ### 企业助手办理任务（2026-10-15）
@@ -138,3 +140,26 @@ mysql --host="$TARGET_DB_HOST" --port="$TARGET_DB_PORT" --user="$TARGET_DB_USER"
 任务归属为登录企业账号 ID，所有写操作按账号 → 任务加锁，revision 防止旧草稿覆盖；材料先保存在任务中，确认提交时在同一事务内创建申请、复制材料、记录申请编号。重复提交同一已提交任务返回原结果。任务草稿和正式材料各自保留文件内容。
 
 隔离回归需额外设置 `APPLY_TASK_DB_TEST=true`，且 `DB_URL` 必须明确指向经核实的隔离 MySQL schema；用本地实例时选择独立端口，不要复制历史端口作为当前目标。未满足门禁的测试是跳过而非验证通过。不得使用业务库或业务备份。
+
+## 2026-10-20 隔离旧表升级与重放验收
+
+`../scripts/accept_migrations.py` 使用冻结的合成旧表 `scripts/fixtures/legacy_schema.sql`，分别模拟完整缺项与“列已存在、索引缺失”的中间状态。样本代表迁移边界，不宣称还原某个历史发布版本，不使用业务备份。
+
+脚本只接受 `/private/tmp` 内的数据目录及同级专用 Socket，先核实实例的 `@@port/@@datadir/@@socket`；拒绝 3306 和非 review 前缀，建库不使用 IF NOT EXISTS，已有同名 schema 时拒绝重跑。需要 mysql 客户端和由维护人员先准备的新临时原生实例；不启动应用、不调用模型。示例中的变量必须来自该临时实例：
+
+```sh
+python3 medical-valley-server/scripts/accept_migrations.py \
+  --socket "${REVIEW_SOCKET:?请配置临时实例Socket}" \
+  --expected-datadir "${REVIEW_DATADIR:?请配置新临时数据目录}" \
+  --port "${REVIEW_PORT:?请核实独立端口}" \
+  --prefix medical_valley_review_migration_run \
+  --output-dir "${REVIEW_OUTPUT:?请配置测试输出目录}"
+```
+
+2026-10-20 在 MySQL 9.6.0 / 13389 新实例实测83项断言通过：16项常规迁移各执行两遍、原始字段/行/时间戳保留、迁移后24表的列/索引/外键与当前bootstrap一致、无名称归属回填、无伪造回复、已有提交时间保留、发号器高水位不倒退、重放保留材料二进制与聊天内容。允许的变化仅为新增字段/表、空提交时间回填和约定旧字典标签替换；自定义标签保留。完整后端回归另在迁移后的legacy样本库执行，结果见[验收记录](../../docs/16-business-acceptance.md)。
+
+脚本成功后留下三个测试schema供检查，不自动删除；维护人员须正常关闭并销毁自己创建的整个临时实例及凭据。本轮实例已销毁与否以HANDOFF为准。该结果不证明任何业务库迁移状态，也不替代正式目标版本、真实旧结构差异和备份恢复验收。
+
+## 当前24表备份恢复
+
+2026-10-20 已用两个全新原生MySQL9.6.0实例完成24表合成数据跨实例备份恢复81项验证，含草稿/正式材料/知识原件、核验审计、会话、提交凭证与发号器；恢复后API27项与完整后端232项通过。没有使用业务备份或修改业务库，不能据此判定正式备份可恢复。发布/回滚顺序、GTID与私密文件策略、恢复后重登和T0之后数据处理见[发布回滚清单](../../docs/21-release-and-rollback.md)。

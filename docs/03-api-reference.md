@@ -3,7 +3,7 @@
 统一约定：
 
 - 基础地址：`http://localhost:8080`
-- 响应体：`ApiResponse<T>` = `{ success: boolean, message: string, data: T }`
+- 响应体：`ApiResponse<T>` = `{ success: boolean, message: string, data: T, code?: string }`；空值字段可能省略。企业账号禁用返回 `403` 和 `code="SETTLEMENT_ACCOUNT_DISABLED"`，认证拦截器与控制器异常处理保持一致；普通权限不足的 `403` 不带该码。
 - 认证：除公开接口外均需请求头 `Authorization: Bearer {token}`
   - 管理端 Token 前缀 `park-`，企业端 Token 前缀 `settlement-`
 - 权限列：`@RequirePermission` 注解值（格式 `{资源}:{操作}`），详见 [05-安全与权限](./05-security-and-permissions.md)
@@ -175,6 +175,10 @@
 | GET | `/api/settlement/apply/{applyId}/materials` | 补充材料列表（同元数据结构数组） |
 | GET | `/api/settlement/apply/{applyId}/materials/{materialId}/download` | 材料原件下载 |
 
+正式提交字段规则（2026-10-19）：普通 `/apply/submit` 与办理任务提交（包括 AI 起草后保存的任务）统一经过 `SettlementService` 的 `SettlementApplyValidation` 校验。企业名称、联系人、联系电话必填，不再以账号企业名称替代缺失的企业名称或联系人。去除首尾空白后，企业名称最多 128 字符、联系人最多 32 字符，联系电话须为 `1` 开头的 11 位数字；可选字段所属行业/规模/地址/简介分别最多 64/32/255/500 字符，空白可选项按未填写处理。失败返回 `400`，不会创建申请、更新账号申请指针或复制任务材料。请求和响应字段结构不变，无数据库迁移。
+
+管理端材料原件下载（2026-10-20修正）：前端使用带管理端 Authorization 头的二进制请求，再保存Blob；禁止用裸链接跳转受保护接口，禁止在URL中放Token。后端路径与apply:view权限不变；401只撤销该请求对应的当前管理会话，迟到401不影响新登录。
+
 材料约束（实现自定的技术约束，非业务规则）：单文件 ≤5 MB、仅 PDF/JPG/PNG（扩展名与 MIME 双校验）、每申请 ≤5 份、空文件拒绝；仅 `pending`/`processing` 状态申请可补传。归属校验与申请列表同规则（`owner_user_id`=本人或已核验 `enterprise_id` 匹配，禁止名称兜底）；材料存 `mv_apply_material`（内容 MEDIUMBLOB，见 [数据库设计](04-database-design.md)）。
 
 ### 合同 `SettlementContractController` — `/api/settlement/contracts`
@@ -212,6 +216,8 @@
 | GET | `/api/settlement/notices/list?page&pageSize` | 已发布公告分页列表 |
 
 ## AI 能力（`ai/` 包，`app.ai.enabled` 总开关）
+
+默认 `app.ai.enabled=false`。关闭或 mock 模式下，聊天不调用外部模型、知识检索不使用向量模型；模型目录查询与连通性测试返回 400，提示不能访问外部模型服务。模型配置的查看、增删改与启停仍可操作，只有显式启用 AI 且关闭 mock 才允许外部访问。测试 profile 拒绝真实 AI 配置；真实联调不在本轮范围。
 
 ### AI 模型配置 `AiConfigController` — `/api/ai/config`（管理端，仅 super）
 
@@ -276,7 +282,7 @@
 
 ## 参数校验
 
-所有写操作请求体（`*UpsertRequest` record）使用 `jakarta.validation` 注解校验，包括 `@NotBlank` / `@NotNull` / `@Min` / `@Max` / `@Pattern("^1\\d{10}$")`（手机号）等；校验失败返回 400 及首个字段错误信息。
+多数 `*UpsertRequest` 使用 `jakarta.validation` 注解校验，包括 `@NotBlank` / `@NotNull` / `@Min` / `@Max` / 手机号 `@Pattern` 等；校验失败返回 400 及首个字段错误信息。企业申请与草稿共享 `SettlementApplyRequest` 结构，正式提交校验在服务层统一执行，不能只根据 Controller 有 `@Valid` 判断字段已校验。
 
 ## 企业账号核验
 
@@ -331,6 +337,8 @@
 | POST `/{id}/submit` | `{expectedRevision,confirmed:true}`；事务提交草稿及已保存材料，返回原申请编号支持重试 |
 
 任务响应：`{id,status,revision,payload,applyId?,applyNo?,materials}`。材料含 `id,fileName,mimeType,sizeBytes,category,recognitionStatus,suggestedEnterpriseName?`。类别为 business_license/legal_id/industry_qualification/other，用户自主选择。识别状态为 text_extracted/manual_required，均不代表业务核验通过。版本冲突返回业务错误并要求重新加载；未确认或缺少企业名称/联系人/电话不能提交。材料清单参考现有知识库，不新增硬性材料门禁。旧 `/apply/submit` 与申请后补充材料接口保持兼容。
+
+草稿 `PUT /{id}` 仍允许保存不完整字段，维持既有 payload 大小限制；正式提交执行上文统一字段规则。已成功提交的任务重试返回原申请，不重新校验历史 payload、不再次建单或复制材料，原版本检查与账号→任务→申请锁序保持。
 
 AI 新增只读 `currentApplyTask` 工具，查询最新已保存字段、材料状态和提交结果；它没有代用户提交权限。
 
