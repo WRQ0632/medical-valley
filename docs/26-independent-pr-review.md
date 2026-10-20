@@ -33,8 +33,17 @@ Surefire报告位于`medical-valley-server/target/surefire-reports/`，后续测
 
 ## 最终合并结论与交付身份
 
-独立agent发现的P2已修复并复审通过，未留下已证实的代码阻断项；最新提交须通过对应真实CI后方可进入人工合并审批。PR保持Draft，当前不合并main、不部署生产。目标环境配置、实际迁移差异、恢复窗口和真实模型质量仍沿用[发布清单](21-release-and-rollback.md)的未验收边界。
+独立agent发现的P2已修复并复审通过，未留下已证实的代码阻断项；修复提交已通过下列真实CI，技术层面可进入人工合并审批；后续文档提交的head仍须核对对应Checks。PR保持Draft，当前不合并main、不部署生产。目标环境配置、实际迁移差异、恢复窗口和真实模型质量仍沿用[发布清单](21-release-and-rollback.md)的未验收边界。
 
 历史固定交付物继续属于`839de80d69337a20c4e5f2dc21e2e97d7311c7e2`与[push CI #16](https://github.com/WRQ0632/medical-valley/actions/runs/39452091626)，准确校验值见[交付记录](25-candidate-delivery.md)。本轮修改交付工具，旧CI不证明新守卫已在Actions通过；新run产生的同名artifact属于新源码SHA，不能替换旧收据或宣称字节相同。本轮无需重写历史原件。
 
 冻结检查只验证运行时Git状态及归档字节；已忽略文件、旧产物来源和构建期间发生后又还原的改动不由该守卫证明。正式候选应从受控干净checkout重新构建，选择push事件的完整SHA，并核对具体run、receipt和文件摘要。最新CI与head结果在下方补录。
+
+
+## 真实CI补录
+
+修复提交 **`6bc2a57d35aa685c94f3fe4b70f78f0e5b7f95a1`** 对应[push CI #22](https://github.com/WRQ0632/medical-valley/actions/runs/39454949043)，Success，2分12秒；前端45秒、后端2分7秒。前端测试/lint/build、工具回归、隔离MySQL完整后端/Surefire防跳过门禁、跨实例恢复、恢复HTTP、冻结/上传及私密临时文件/容器清理全部成功。HTTP10秒，实际日志`{"passed": 32}`且`owned backend stopped`。3条SpyBean弃用警告、2条runner迁移通知未阻断。
+
+本run的[后端交付artifact](https://github.com/WRQ0632/medical-valley/actions/runs/39454949043/artifacts/12280096671)与[前端交付artifact](https://github.com/WRQ0632/medical-valley/actions/runs/39454949043/artifacts/12280730659)属于6bc2a57，另外保留2份清单artifact。后端冻结日志明确receipt的`sourceCommit`等于完整6bc2a57、tar.gz大小36195919字节、SHA256为`d2310c86c388b8f10a33fb4d87346fe0219b8e0fb0d1b4f1c8dc86f93d26081c`，payload清单摘要为`8e44e8ce538cf0f9a278939c978f3effd6cafb1c8c76ee2950ab79595656776f`。前端冻结日志同样标完整6bc2a57，tar.gz大小618608字节、SHA256为`47003c640961c65ef4986292e577d92fbaaf17980e3fe144ad0f0743d652cd3f`，payload清单摘要为`68ff1c64d04ebebb7cf8b824215224a19cddfad904fbb3a30057b6b2cf31f324`，显式`webApiBase=""`、`requiresSameOriginApiProxy=true`。这些是日志中内部tar.gz收据，区别于GitHub页面外层ZIP摘要；本轮未重新下载解包新CI原件，不声称完成新的逐文件本机内容审计。
+
+浏览器证据保存在仓库外`fresh-pr-review-20261021/`，包含CI汇总、恢复HTTP和冻结日志。收尾只补录文档/交接，不改应用或交付脚本；6bc2a57的结果不能改写成后续文档head的run。PR继续Draft，未合并/部署。
