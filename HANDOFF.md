@@ -1,22 +1,22 @@
 # 当前任务交接
-- 任务标识 / 更新时间 / 记录者：ready-for-review / 2026-10-21 / Codex
-- 状态：已完成
-- 工作目录 / 分支 / 起点：`/Users/wangruiqing/Project/Project_Java/medical-valley` / `codex/release-candidate-20261020` / `3e4ccfa6e8f513952e44f0ec1e4a32cb12b8777b`
+- 任务标识 / 更新时间 / 记录者：publish-owner-confirmation / 2026-10-21 / Codex
+- 状态：进行中（提交负责人确认并核对真实CI）
+- 工作目录 / 分支 / 当前head：`/Users/wangruiqing/Project/Project_Java/medical-valley` / `codex/release-candidate-20261020` / `b7269bf6f6f30af608792405ae56419e2ebc0b24`
 
 ## 目标与完成标准
-用户已明确授权PR #1转Ready for review，核实当前head/CI并更新文档和交接。不合并main、不部署生产，不访问业务库/备份、不调用真实模型。
+按用户明确授权，将负责人确认和暂不合并记录提交推送候选分支，核对新提交真实CI，保持Ready for review。用户现已明确：没有其他评审人，目标环境由本人负责，暂不合并。记录实际安排，不代填人工批准、环境参数或自查完成状态。不合并main、不部署生产，不访问业务库/备份、不调用真实模型。
 
 ## 已完成与当前变更
-已fetch核对本地/远端head为3e4ccfa、main仍24786f7；PR转换前四项CI成功、无冲突。已执行Ready for review，网页显示Open及ready事件；同步docs27/28/README和PR当前说明，保留历史Draft快照与旧收据身份。只变文档，未分配评审人。
+起点工作区干净，已读docs28及上轮交接。只读核对PR #1仍Open/Ready for review，当前b7269bf四项CI成功、无冲突。查看Reviewers面板，未搜索指定用户时只显示Copilot；未选择、未发送评审请求，面板已关闭。不用AI审查代替人工批准。目标环境负责人已由用户本人确认；技术项仍待证据确认，未猜填版本、归属、迁移或备份状态。已在docs27/28和本交接记录负责人及暂不合并决定；已获得提交推送授权，本轮只处理这3份文档，待核对新SHA真实CI；不沿用旧head结果。
 
 ## 验证证据
-Git fetch完整SHA比对、PR四项成功与无冲突、转换后的Open/ready事件已直接核实。证据在仓库外ready-for-review-20261021/conversion.{txt,png}。纯文档本机不重跑应用测试；提交前检查链接、表格与diff。推送后最终文档head的CI以当前PR Checks及仓库外final-pr-checks证据为准，不沿用旧提交。
+本机git status初始干净、HEAD及origin候选引用均为完整b7269bf；GitHub直接显示对应head、Open、All checks have passed / 4 successful checks及无冲突。没有重跑测试或访问目标health；历史CI及Ready转换证据仍见docs27和仓库外ready-for-review-20261021。
 
 ## 未完成与下一步
-Ready转换与状态同步已完成；本次只提交文档并核对最终head真实CI。后续等待人工评审和目标环境负责人填表；合并/部署未授权，不能自动执行。
+不再等待人工评审人或发送请求。目标环境由用户本人逐项确认；优先明确实际Java/MySQL版本、部署方式与目标用途，不索取凭据/业务数据。其余未知项保持待确认，不能把明确负责人当作验收通过。用户明确要求暂不合并；部署也未授权。本轮待提交推送并核实新head的push/pull_request四项CI；结果补录交接。
 
 ## 决策与待核实假设
-Ready表示开放人工评审，不是人工Approve，也不是合并/发布授权。正式环境核对项仍待负责人确认。
+当前任务无法替代用户指定负责人、人工审阅或环境所有者确认。已有Ready仅开放评审，合并和部署仍没有授权。负责人已确认，无其他独立人工评审人；不要求虚构或新增审批角色。未核实用户是否已提交自查评论；不记录为已Approve，不重复整轮审查。
 
 ## 运行资源与清理
-本轮无服务/数据库/模型进程或临时库。仅查看GitHub、执行用户已授权的PR评审状态转换及同步说明；不操作仓库权限、评审人分配或部署设置。GitHub内置的ready事件由转换自然产生。
+无新增应用/数据库/模型进程、临时库或测试资源，未读取业务备份或私密配置。本轮不改变PR内容/Ready状态、评审人、仓库权限或部署设置。
