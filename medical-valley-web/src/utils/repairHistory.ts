@@ -3,7 +3,9 @@ export const formatRepairMinutes = (minutes: number | null | undefined, count: n
   !count || minutes == null || !Number.isFinite(minutes) || minutes < 0
     ? '未记录' : `${Number(minutes.toFixed(1))} 分钟`
 
-/** 弹窗关闭、切换工单或切换账号后，旧响应不能覆盖当前详情。 */
+/** 序号与身份快照保护详情回调；调用方在关闭/切换工单/卸载时调用cancel。
+ * cancel只使旧回调失效，不中断已发出的HTTP请求，也不能代替服务端权限检查。
+ */
 export function createHistoryLoader<T>(identity: () => string | null) {
   let sequence = 0
   return {

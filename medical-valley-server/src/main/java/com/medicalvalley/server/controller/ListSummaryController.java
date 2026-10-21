@@ -29,6 +29,7 @@ public class ListSummaryController {
      * @param resource 受支持的统计资源代码
      * @return 统计结果
      */
+    // 显式名称避免路径绑定依赖IDE是否生成MethodParameters；项目仍须启用-parameters。
     @GetMapping("/{resource}")
     @Transactional(readOnly = true)
     public ApiResponse<Summary> summary(@PathVariable("resource") String resource) {

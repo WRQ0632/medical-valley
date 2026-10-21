@@ -2,6 +2,8 @@
 
 本目录为项目的技术文档，基于对现有代码的实际分析整理而成。
 
+阅读顺序：当前状态见本页与[根README](../README.md)，实现契约见01～15，带日期的验收/候选/审批文档保留历史证据；具体开发入口见[后端README](../medical-valley-server/README.md)和[前端README](../medical-valley-web/README.md)。文档描述与代码不符时先核实，不从脚本存在、CI成功或合并状态推导目标部署已完成。
+
 ## 文档索引
 
 | 文档 | 内容 |
@@ -34,7 +36,8 @@
 | [26-全新上下文独立PR复核](./26-independent-pr-review.md) | 权限/归属/并发/迁移复核、源码身份修复及最终合并结论 |
 | [27-最终合并审批单](./27-merge-approval.md) | 固定8e10f6a、四项检查、审查边界及待人工决定事项 |
 | [28-目标环境静态核对表](./28-target-environment-checklist.md) | 配置、迁移、备份回滚与发布前置的待确认记录 |
-| [29-报修开发PR与CI](./29-repair-pr-ci.md) | 指向候选分支的PR #2、源码身份、真实Actions与合并边界 |
+| [29-报修开发PR与CI](./29-repair-pr-ci.md) | PR #2、源码身份、真实Actions与合并边界 |
+| [30-合并后本地开发](./30-post-merge-development.md) | main同步、开发分支、剩余功能缺口与建议顺序 |
 
 ## 系统组成
 
@@ -56,9 +59,9 @@ medical-valley/
 
 ## 当前状态（2026-10-21）
 
-报修处理记录与真实时效在独立开发分支完成，已推送并创建指向候选分支的[PR #2](https://github.com/WRQ0632/medical-valley/pull/2)。PR #2已按新授权合并到候选（合并提交3addd12），原候选3c52536仍可按提交定位；真实CI与最终head核对记录见[开发PR与CI](29-repair-pr-ci.md)。PR #1仍未合并main，不部署。
+[PR #1](https://github.com/WRQ0632/medical-valley/pull/1)已合并main，合并提交`8705dca70b9ff1e6b231381031561867b01670b9`；候选`62dbfaa`保留。main的[真实push CI](https://github.com/WRQ0632/medical-valley/actions/runs/39559565874)前后端两项均Success（1分1秒、2分24秒）。[审批单](27-merge-approval.md)已追加本次明确授权及合并身份，历史Draft/Ready/暂不合并记录保留，不再当作当前状态。
 
-[合并审批单](27-merge-approval.md)保留8e10f6a审查基线；2026-10-21核实转换前head为3e4ccfa、四项检查成功且无冲突，随后按用户明确授权转为Ready for review，等待人工评审。PR #1合并main及部署仍未获批准；[目标环境表](28-target-environment-checklist.md)仍待负责人确认，不放行发布。
+本地main已核实无独有提交并快进同步，新开发分支为`codex/post-merge-local-development`。当前功能缺口与建议顺序见[合并后开发清单](30-post-merge-development.md)。[目标环境表](28-target-environment-checklist.md)仍待技术核对，不放行部署；未连接业务库、读取业务备份或调用真实模型。下面保留各阶段证据，不将旧SHA测试或制品冒充main交付物。
 
 全新上下文审查agent已独立核对累计411文件差异与高风险路径，发现交付冻结遗漏未跟踪源码的P2；已修复并通过41项工具回归，见[独立复核与最新结论](26-independent-pr-review.md)。历史固定候选839de80与新修复提交分别记录，不混用CI或归档身份。
 

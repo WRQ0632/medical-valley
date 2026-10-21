@@ -12,11 +12,11 @@ export interface RepairItem {
   revision: number                        // 工单修订号
   id: number                              // 报修ID
   repairNo: string                         // 报修编号
-  type: 'water' | 'ac' | 'fire' | 'access' | 'other'  // 报修类型：水暖 | 空调 | 消防 | 门禁
+  type: 'water' | 'ac' | 'fire' | 'access' | 'other'  // 报修类型：水暖 | 空调 | 消防 | 门禁 | 其他
   content: string                          // 报修内容
   reporter: string                         // 报修人
   phone: string                            // 联系电话
-  submitTime: string                       // 提交时间
+  submitTime: string                       // 用户申报时间，区别于服务端receivedAt
   status: 'pending' | 'processing' | 'completed' | 'timeout'  // 状态：待处理 | 处理中 | 已完成 | 超时
   handler?: string                         // 处理人
   progress?: number                        // 处理进度（百分比）
@@ -49,7 +49,7 @@ export interface RepairStats {
 
 /**
  * 获取报修工单统计
- * @returns 各状态工单数量、处理中平均进度和完成率
+ * @returns 全量状态数量、进度/完成率与实际耗时及有效样本数，不受列表筛选影响
  */
 export const getRepairStats = () => requestData<RepairStats>('/api/repairs/stats')
 

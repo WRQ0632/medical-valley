@@ -6,7 +6,7 @@
 
 ### Maven 依赖（`pom.xml`）
 
-- 父工程 `spring-boot-starter-parent:3.4.5`，Java 21
+- 父工程 `spring-boot-starter-parent:3.4.5`，Java 21；当前POM显式保留编译参数名（`parameters=true`）。MVC隐式绑定依赖该元数据，统计路径另显式命名`resource`；IDEA需重新导入并构建，不能只运行旧class
 - `spring-boot-starter-web` — REST MVC
 - `spring-boot-starter-aop` — 权限切面与操作日志切面
 - `spring-boot-starter-validation` — `@Valid` 参数校验
@@ -84,7 +84,7 @@
 - 全部使用注解 SQL（`@Select` / `@Insert` / `@Update` / `@Delete`），配合 Java 21 text block 书写，**无 XML 文件**。
 - 列表查询用 `@Select({"<script>", ...})` 内嵌 `<script>` + `<where>` + `<if>` 实现动态筛选（关键字 `LIKE CONCAT('%',#{kw},'%')`、状态/类型过滤，`'all'` 视为不过滤）。
 - 企业端数据隔离：只使用已核验的 `enterprise_id` 访问企业共享业务数据；未核验账号按 `owner_user_id` 查看本人申请、未关联企业的报修与反馈，合同要求已核验企业身份。不按企业名称兜底。账号启用状态、角色与核验信息每次请求查库；详细规则见 [企业隔离](11-enterprise-isolation.md)。
-- **ID 生成**：不使用自增主键，通过 `mv_id_generator` 发号器表取号（`INSERT ... ON DUPLICATE KEY UPDATE value = LAST_INSERT_ID(value + 1)` + `SELECT LAST_INSERT_ID()`），行锁 + 连接级 `LAST_INSERT_ID()` 保证并发安全；业务编号（`SQ`/`BX`/`FB` 等）在 Service 层基于取到的 ID 拼接。
+- **ID 生成**：主要业务记录通过 `mv_id_generator` 发号器表取号（`INSERT ... ON DUPLICATE KEY UPDATE value = LAST_INSERT_ID(value + 1)` + `SELECT LAST_INSERT_ID()`），行锁 + 连接级 `LAST_INSERT_ID()` 保证并发安全；该规则不涵盖报修事件等自增辅助表。业务编号（`SQ`/`BX`/`FB` 等）在 Service 层基于取到的 ID 拼接。
 - 查询中用 `DATE_FORMAT(...,'%Y-%m-%d')` 直接输出字符串日期，与 record 的 String 字段对应；大量使用 `IFNULL(...,'-')` 做空值兜底。
 - 仪表盘统计：十余条 COUNT 聚合 + 2 条 `GROUP BY DATE_FORMAT(date,'%Y-%m')` 的月度趋势查询；另有领域统计查询——合同金额月度汇总（`listContractAmountByMonth`）、反馈分类型平均处理时长（`listAvgProcessTimeByType` / `avgFeedbackProcessTime`）、报修状态计数与处理中平均进度（`countRepairsByStatus` / `avgProcessingRepairProgress`）、企业行业/规模分布（`countEnterprisesByIndustry` / `countEnterprisesByScale`）、管理员角色/部门分布（`countAdminsByRole` / `countAdminsByDepartment`）。
 
@@ -92,7 +92,7 @@
 
 ### 管理员登录（`AuthService.login`）
 
-1. 按账号查 `mv_admin_user`，校验账号启用状态；
+1. 在事务内按账号锁定`mv_admin_user`，校验启用状态；与改密共用账号锁，避免验证旧密码后又签发新会话的竞态；
 2. `PasswordHasher.matches` 验密；若库中仍是明文/旧格式（`needsUpgrade`），**登录成功时自动重哈希升级**；
 3. 生成 `park-{UUID}` Token，写入 MySQL 会话表 `mv_session`（TTL 8 小时）；
 4. 更新 `last_login`。
@@ -106,12 +106,12 @@
 
 ### 报修工单流转
 
-企业端提交（初始 `status=pending`、`progress=0`）→ 管理端 `PUT /api/repairs/{id}` 更新状态（`pending → processing → completed`，另有 `timeout`）、处理人 `handler_name` 与进度 `progress`。
+企业端提交初始`pending/0`；创建以认证域、账号和requestId保存幂等凭证。管理端更新先锁工单、检查expectedRevision，再校验流转：允许直接完成，completed不能退回；timeout由状态作业产生。工单更新、修订号和事件同事务。received_at、first_processed_at、completed_at按实际动作记录，历史未知时间不回填；全量耗时统计与列表筛选独立，见[报修工作流](15-repair-workflow.md)。
 
 ### 仪表盘统计（`DashboardService`）
 
 - 概览 7 项聚合指标：企业总数、场地使用率（`reserved + in-use` / 总数）、车位使用率（`occupied` / 总数）、待处理报修（`pending + processing + timeout`）、待审批申请、临期合同（`status='expiring'`）、未读反馈。
-- 图表数据：近 6 月场地使用趋势（基于合同签约数折算）、近 6 月企业增长、5 类报修类型分布、车位使用率。
+- 图表数据：近6月合同签订数量趋势（contractTrendData，不是场地使用率趋势）、近 6 月企业增长、5 类报修类型分布、车位使用率。
 
 ### 数据保护规则
 
@@ -121,12 +121,12 @@
 
 ## 横切关注
 
-- **事务**：所有写操作 Service 方法标注 `@Transactional`。
+- **事务**：主要业务写入事务放在Service，锁序及并发不变量见各域说明；不能仅凭方法名或注解推定跨自调用的独立事务。报修创建的内部调用复用外层事务。
 - **CORS**：`WebConfig` 对 `/api/**` 配置跨域，允许凭证，`maxAge=3600`，来源从 `AppCorsProperties`（`app.cors` 前缀，支持精确匹配与模式匹配）读取。
 - **拦截器**：`AuthInterceptor` 注册到 `/api/**`，排除 `/api/health`、`/api/auth/login`、`/api/dicts/**`；详见 [05-安全与权限](./05-security-and-permissions.md)。
 - **文件上传**：知识库管理支持 multipart 文档上传（单文件 5 MiB、请求 6 MB），原文件与解析片段持久化到数据库；无需开放静态资源目录。
 - **定时任务**：启动类保留 `@EnableScheduling` 设施，但默认不注册 `job/StatusScheduler`。只有 `app.jobs.enabled=true` 才执行原有每日 01:17 的合同状态流转和每小时第 23 分钟的工单超时处理；另有 `app.jobs.run-on-startup=true` 才经 `ApplicationRunner` 启动立即收敛。状态条件和阈值（合同临期 30 天、工单超时 48 小时）不变，`completed` 不回退；管理端手工 PUT 能力保留。部署要使用自动流转时须显式开启。
-- **测试**：新增知识解析与权限、企业隔离与核验事务、AI 准入与生命周期回归、管理端统计工具（`ParkStatsToolsTest` 13 例 + `ContractStatsIsolationTest` 4 例真实 MySQL 隔离回归）与聚合健康检查（`HealthControllerTest` 3 例）；2026-10-12 阶段完整后端构建通过 71 项测试（0 失败、0 跳过，2026-10-12），部分测试需要独立 MySQL。详见专题文档 10～13。
+- **测试**：当前测试用Spring Framework的`@MockitoSpyBean`替代Boot弃用的`@SpyBean`；数据库门禁未启用时不算数据库验收。新增知识解析与权限、企业隔离与核验事务、AI 准入与生命周期回归、管理端统计工具（`ParkStatsToolsTest` 13 例 + `ContractStatsIsolationTest` 4 例真实 MySQL 隔离回归）与聚合健康检查（`HealthControllerTest` 3 例）；2026-10-12 阶段完整后端构建通过 71 项测试（0 失败、0 跳过，2026-10-12），部分测试需要独立 MySQL。详见专题文档 10～13。
 
 ## AI 编排与知识索引
 

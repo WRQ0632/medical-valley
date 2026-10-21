@@ -8,6 +8,7 @@
 - `init.sh` — 一键初始化：检查 mysql 客户端、读取环境变量或交互输入连接信息、建库并执行 bootstrap、校验表数量与数据量。
 - `migration_*.sql` — 存量库升级脚本（新装库无需执行，内容已并入 bootstrap）。
 - `migration_knowledge.sql` — 知识库管理所需的两张新表。在已确认的目标 schema 中核对缺项后执行，可重复执行，不删除业务数据。连接命令见下方隔离目标示例。
+- `migration_repair_history.sql` — 报修实际时间与轨迹，依赖workflow修订号等基础结构；新增时间为NULL，不重建历史事件或回填未知时间。详情见文末。
 - `migration_repair_workflow.sql` — 报修乐观锁与提交幂等：`mv_repair_order.revision` 列与 `mv_repair_submission` 凭证表。在已存在的目标库中执行，可重复执行，不删除业务数据。
 - `migration_feedback_reply.sql` — 为 `mv_feedback` 增加可空的 `reply_content` 列。在已存在的目标库中执行，可重复执行；历史回复正文未知，保持为空，不从原反馈内容回填。
 - `migration_notice_read_state.sql` — 新增按园区用户隔离的公告已读状态表；外键在用户或公告删除时级联清理，不改写现有数据。
@@ -18,7 +19,7 @@
 
 ## 适用环境
 
-- MySQL `9.7 LTS`：真实 Actions 在两个独立 `9.7.2` 容器完成后端232项、24表备份恢复81项及恢复后HTTP32项，见[PR审查](../../docs/23-draft-pr-review.md)；正式部署版本仍待确认，不能等同于目标环境浏览器或生产迁移验收。
+- CI使用`mysql:9.7`；历史实际日志为两个独立`9.7.2`实例。早期24表81项/后端232项见[PR审查](../../docs/23-draft-pr-review.md)，新增轨迹后的25表84项/功能后端241项见[报修记录](../../docs/29-repair-pr-ci.md)，不同提交的结果分开引用；正式部署版本仍待确认，不能等同于目标环境浏览器或生产迁移验收。
 - 本机 MySQL `9.6.0`：2026-10-20 独立临时实例完整230项后端回归及代表性真实业务链路通过，不能替代9.7或正式部署验收，见 [验收记录](../../docs/16-business-acceptance.md#2026-10-20-隔离环境复验)。
 - 字符集 `utf8mb4`
 

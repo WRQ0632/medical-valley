@@ -12,8 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 报修管理服务
- * 提供设施报修记录的增删改查功能，支持按类型、状态筛选
+ * 报修管理：管理端写入、工单流转、处理轨迹与全量时效。
+ * 写入事务同时保存工单、revision和事件；企业端入口另在SettlementService校验归属。
  */
 @Service
 public class RepairService {
@@ -54,7 +54,8 @@ public class RepairService {
 
     /**
      * 创建新的报修记录
-     * 自动生成报修编号，格式为：BX + 日期时间 + 序号
+     * 自动生成报修编号：BX + 申报日期(yyyyMMdd) + 至少四位发号器ID。
+     * 仅写入初始待处理工单和created事件；接口入口应使用带身份与幂等检查的创建方法。
      *
      * @param request 报修信息请求
      * @return 创建后的报修记录
@@ -75,7 +76,10 @@ public class RepairService {
         return parkQueryMapper.getRepair(id);
     }
 
-    /** 管理端创建同样使用认证账号域与请求 ID，不依赖前端防连点。 */
+    /** 管理端先锁定有效账号，再以认证域、账号ID与UUID请求ID读取/保存提交凭证。
+     * 相同请求ID和规范化内容返回首次响应，不重复创建；内容不同返回冲突。
+     * 凭证、工单与created事件在当前事务内一起提交，不依赖前端防连点。
+     */
     @Transactional
     public RepairItem createManagedRepair(RepairUpsertRequest request) {
         var context = com.medicalvalley.server.security.UserContext.getCurrentUser();
@@ -108,7 +112,8 @@ public class RepairService {
     }
 
     /**
-     * 更新报修记录
+     * 在工单行锁内校验expectedRevision及状态流转，再同时写工单与轨迹。
+     * 即使内容未改变也先检查revision；当前版本的无变化保存不递增修订号、不写事件。
      *
      * @param id 报修ID
      * @param request 新的报修信息
@@ -154,7 +159,9 @@ public class RepairService {
         return parkQueryMapper.getRepair(id);
     }
 
-    /** 最近100条轨迹，调用方必须先完成管理权限或企业归属校验。 */
+    /** 在同一事务内读取当前工单、实际时间与按revision倒序的最近100条轨迹。
+     * 本方法不自行授权；调用方必须先完成管理权限或企业归属检查。
+     */
     @Transactional(readOnly=true)
     public RepairHistory getRepairHistory(long id) {
         var timing = parkQueryMapper.repairTiming(id);
@@ -162,7 +169,10 @@ public class RepairService {
         return new RepairHistory(parkQueryMapper.getRepair(id), timing, parkQueryMapper.repairEvents(id));
     }
 
-    /** 作业也在工单锁内同时提交状态、revision与轨迹。默认作业开关仍关闭。 */
+    /** 按id顺序锁定超期pending/processing工单，同事务写入timeout、revision和事件。
+     * 超期仍按申报submit_time计算；不等同于从received_at计算的真实时效。
+     * 正常调度须显式开启作业；方法本身不负责检查作业开关。
+     */
     @Transactional
     public int timeoutRepairOrders(int hours) {
         if (hours <= 0) throw new IllegalArgumentException("超时阈值必须为正数");
@@ -183,7 +193,7 @@ public class RepairService {
     }
 
     /**
-     * 删除报修记录
+     * 锁定并删除报修记录；关联事件由外键级联删除，不作为删除后保留的审计档案。
      *
      * @param id 报修ID
      * @throws IllegalArgumentException 报修记录不存在时抛出
@@ -199,7 +209,8 @@ public class RepairService {
 
     /**
      * 获取报修工单统计
-     * 实际时效仅统计有服务端接收时间及合法处理/完成时间的样本，旧数据不补造。
+     * 统计覆盖全部工单，不跟随列表筛选；完成率是状态占比，不能解释为SLA达标率。
+     * 实际时效仅计两端时间已记录且非负的样本，完成样本还要求completed；历史数据不补造。
      *
      * @return 报修工单统计数据
      */

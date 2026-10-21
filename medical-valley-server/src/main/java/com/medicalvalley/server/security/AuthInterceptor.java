@@ -18,6 +18,7 @@ import org.springframework.web.servlet.AsyncHandlerInterceptor;
  * 认证拦截器。
  * 验证请求的Token有效性，将用户信息存入UserContext。
  * 区分入驻平台(/api/settlement/)和园区管理平台(/api/**)两种认证方式。
+ * 认证前、异步转交和请求完成时清理线程身份；权限及企业归属仍由切面/业务服务检查。
  */
 @Component
 public class AuthInterceptor implements AsyncHandlerInterceptor {

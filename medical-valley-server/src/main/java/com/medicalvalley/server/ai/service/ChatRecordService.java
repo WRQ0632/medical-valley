@@ -10,7 +10,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * AI 对话记录服务。
- * 每轮对话的 user 消息与 assistant 最终全文各落库一条，供审计与多轮记忆回放。
+ * 将user消息和assistant最终全文持久化，供会话恢复与多轮记忆回放。
+ * 结构化卡片另以事件保存；聊天记录不等同于防篡改审计档案。
  */
 @Service
 public class ChatRecordService {
@@ -62,7 +63,8 @@ public class ChatRecordService {
     }
 
     /**
-     * 查询会话最近的若干条记录并转为 LangChain4j 消息列表（多轮记忆用）。
+     * Mapper只选最近的user/assistant文本并按ID正序返回，再转为LangChain4j消息。
+     * 结构化事件不进入模型历史；sessionId应由调用方根据已认证身份派生，不能直接信任客户端。
      * @param sessionId 会话ID
      * @param limit 最大条数
      * @return 消息列表（按时间正序）

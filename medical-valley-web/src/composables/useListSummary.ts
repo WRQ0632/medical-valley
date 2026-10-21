@@ -2,7 +2,8 @@ import { onScopeDispose, ref } from 'vue'
 import { emptyListSummary, getListSummary } from '@/services/listSummary'
 
 /**
- * 加载资源全量统计；较早请求和组件卸载后的响应不会覆盖当前状态。
+ * 加载资源全量统计，与当前页和筛选条件独立；调用方负责首次reload。
+ * 较早请求和组件卸载后的响应不会覆盖当前状态。失败保留上次成功值，须结合error展示。
  */
 export function useListSummary(resource: string, scope: 'park' | 'settlement' = 'park') {
   const summary = ref(emptyListSummary())

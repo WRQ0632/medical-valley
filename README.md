@@ -9,11 +9,15 @@
 - **企业入驻服务平台** — 面向入驻企业，提供在线申请、进度查询、合同查看、报修服务等功能
 - **园区运营管理平台** — 面向园区管理人员，提供企业、合同、场地、停车、报修、公告等综合管理能力
 
-## 当前状态（2026-10-20）
+## 当前状态（2026-10-21）
 
-主要业务模块及代表性双端浏览器链路已在独立 MySQL 9.6.0 临时环境验收；本轮补齐合成旧表升级与迁移重放83项断言，并在升级后的schema通过后端232项完整回归（0失败/0跳过）。前端99项通过，含vue-tsc的构建和只读lint通过；累计改动审查与修复见[收口记录](docs/20-release-review.md)，业务与材料HTTP结果见[验收记录](docs/16-business-acceptance.md)。本轮另完成24表合成数据跨实例备份恢复81项、恢复后API27项与工具16项回归，发布回滚和CI防跳过步骤见[清单](docs/21-release-and-rollback.md)。候选独立分支已推送，真实GitHub Actions在MySQL9.7.2上通过后端232项、前端99项、工具20项及备份恢复81项，见[候选与CI记录](docs/22-candidate-ci.md)。已创建草稿PR，新增CI恢复后HTTP32项验收，并在完整差异审查中复现修复两项前端异步/会话问题；详见[草稿PR审查记录](docs/23-draft-pr-review.md)。业务库、业务备份和真实模型未访问。
+[PR #1](https://github.com/WRQ0632/medical-valley/pull/1)已按维护者明确授权合并到main，合并提交`8705dca70b9ff1e6b231381031561867b01670b9`；候选分支保留在`62dbfaa`。该main提交的[真实push CI](https://github.com/WRQ0632/medical-valley/actions/runs/39559565874)为Success：前端1分1秒、后端隔离MySQL9.7检查2分24秒。PR已关闭，合并后核对的是两项push检查，不沿用候选的四项检查。
 
-正式部署数据库版本与目标库实际迁移状态仍未核实。CI已在MySQL9.7.2完成隔离回归，Compose仍需按实际本机环境核验；上述CI不覆盖目标环境的浏览器业务链路。真实模型/RAG质量也未验收。完整迁移依赖和生产前检查见[SQL说明](medical-valley-server/sql/README.md)与[已知边界](docs/08-known-issues.md)。
+双端处理记录与真实时效统计随PR #2进入候选并随PR #1进入main，范围和历史验收见[报修工作流](docs/15-repair-workflow.md)与[报修PR记录](docs/29-repair-pr-ci.md)。功能源码阶段后端241项、前端119项、25表合成恢复84项是各自对应提交的证据，不能重标为main本轮日志数字。
+
+当前继续本地开发，分支`codex/post-merge-local-development`从上述main建立；[剩余缺口与下一轮建议](docs/30-post-merge-development.md)区分功能扩展、验收缺口和发布前置条件。尚未部署或执行实际迁移；目标环境、实际迁移、发布件和回滚仍待确认，见[环境表](docs/28-target-environment-checklist.md)。业务库、业务备份和真实模型API继续禁止访问。
+
+开发入口：[后端](medical-valley-server/README.md)、[前端](medical-valley-web/README.md)、[文档索引](docs/README.md)。源码注释解释权限、事务和异步状态约束；当前状态以入口说明为准，带日期的验收文档保留当时范围，不将旧结果沿用到新提交。
 
 ## 技术栈
 

@@ -7,7 +7,10 @@ import org.springframework.core.Ordered;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.Profiles;
 
-/** 配置文件装载后、创建连接池和业务单例前拒绝缺失或不安全的启动配置。 */
+/** 配置文件装载后、创建连接池和业务单例前拒绝缺失数据源及违规环境开关。
+ * 仅验证配置存在与约定格式，不连接数据库，也不能证明目标已获授权或schema已迁移。
+ * 安全校验通过不解除工作区禁止访问业务库的限制。
+ */
 public class StartupSafetyEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
     @Override
     public int getOrder() { return ConfigDataEnvironmentPostProcessor.ORDER + 1; }

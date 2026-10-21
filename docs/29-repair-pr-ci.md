@@ -23,8 +23,12 @@ push日志已核实：MySQL9.7.2→9.7.2两个独立实例的25表合成恢复84
 
 用户明确授权合并PR #2，仅更新候选、不合并main、不部署。合并提交为`3addd12247861334bc35570e09f10834ce7c7767`，两个父提交分别为原候选`3c525365f3d9f94b24544a0b2a472896ba3dfe3c`与开发head `b428accc5da1995a66de24060e2afaa027138b7e`；原候选仍可按完整提交号定位，开发分支保留。合并前最终开发head的[push CI](https://github.com/WRQ0632/medical-valley/actions/runs/39550293176)与[PR CI](https://github.com/WRQ0632/medical-valley/actions/runs/39550297202)四项检查通过，无冲突。
 
-合并提交的[push CI](https://github.com/WRQ0632/medical-valley/actions/runs/39551364569)已实测Success：前端43秒、后端隔离MySQL9.7检查2分6秒。PR #1同步触发的[检查](https://github.com/WRQ0632/medical-valley/actions/runs/39551371943)亦为Success：前端1分2秒、后端2分19秒；合并head共四项全绿。合并提交及后续文档提交必须核对各自真实CI；不能用开发分支旧检查替代候选新head的检查。PR #1仍指向main并保持未合并，其累计差异和检查会随候选更新。
+合并提交的[push CI](https://github.com/WRQ0632/medical-valley/actions/runs/39551364569)已实测Success：前端43秒、后端隔离MySQL9.7检查2分6秒。PR #1同步触发的[检查](https://github.com/WRQ0632/medical-valley/actions/runs/39551371943)亦为Success：前端1分2秒、后端2分19秒；合并head共四项全绿。合并提交及后续文档提交必须核对各自真实CI；不能用开发分支旧检查替代候选新head的检查。当时PR #1尚未合并，候选更新触发其检查；随后已按新授权合并main，见下节。
+
+## 随PR #1进入main（2026-10-21）
+
+最终候选head `62dbfaab7381f0cc01ebfb3f12f6271ddcf6253a`的[push](https://github.com/WRQ0632/medical-valley/actions/runs/39551673924)与[PR检查](https://github.com/WRQ0632/medical-valley/actions/runs/39551678633)四项通过。用户随后另行明确授权合并PR #1，main合并提交`8705dca70b9ff1e6b231381031561867b01670b9`及[push CI](https://github.com/WRQ0632/medical-valley/actions/runs/39559565874)前后端均Success。未部署，未执行迁移，不把候选或历史制品自动当作正式发布件。
 
 ## 合并与发布边界
 
-PR创建/CI通过不构成合并或部署授权。本轮仅合并PR #2到候选分支，不合并main、不部署，不执行业务库迁移。后续部署前仍须核对`migration_repair_history.sql`所需结构、目标环境、备份与回滚；历史未知时间不回填。目标环境浏览器与真实模型质量不在本轮验收范围。文档补录提交推送后，仍须核对该最终head自身的四项检查，不能沿用旧head的绿色状态。
+PR创建/CI通过不构成合并或部署授权。PR #2先合并候选，PR #1后经独立授权合并main；目前不部署、不执行业务库迁移。后续部署前仍须核对`migration_repair_history.sql`所需结构、目标环境、备份与回滚；历史未知时间不回填。目标环境浏览器与真实模型质量不在本轮验收范围。文档补录提交推送后，仍须核对该最终head自身的四项检查，不能沿用旧head的绿色状态。

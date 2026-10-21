@@ -1,6 +1,6 @@
 # 04 数据库设计
 
-数据库名 `medical_valley`，表统一 `mv_` 前缀，InnoDB + utf8mb4。脚本位于 `medical-valley-server/sql/`。
+schema由显式数据源配置决定，应用无默认数据库回退；历史业务库名`medical_valley`不构成可访问授权。当前bootstrap定义25张表，统一`mv_`前缀，InnoDB + utf8mb4。脚本位于 `medical-valley-server/sql/`。
 
 ## 脚本清单
 
@@ -21,12 +21,13 @@
 | `migration_ai.sql` | 存量库迁移：新增 `mv_model_config` AI 模型配置表、`mv_ai_chat_record` AI 对话记录表（幂等，可重复执行） |
 | `migration_ai_conversation.sql` | 存量库迁移：新增企业端会话索引、聊天记录账号/会话元数据及 Agent 卡片事件列（依赖 `mv_ai_chat_record` 已存在；幂等；不回填旧记录） |
 | `migration_repair_workflow.sql` | 存量库迁移：`mv_repair_order` 增加 `revision` 乐观锁列，新增 `mv_repair_submission` 提交凭证表（幂等，可重复执行，不删除业务数据） |
+| `migration_repair_history.sql` | 依赖报修基础表与workflow修订号结构，新增可空实际时间和`mv_repair_event`，不回填未知历史时间；按结构缺项升级 |
 | `migration_apply_material.sql` | 存量库迁移：新增 `mv_apply_material` 入驻申请材料表（幂等，可重复执行；新装库已包含此表） |
 | `migration_apply_task.sql` | 存量库迁移：新增 `mv_apply_task` 与 `mv_apply_task_material` 办理任务/材料表；依赖 `migration_apply_material.sql`，不改写存量申请 |
 | `migration_apply_record_profile.sql` | 存量库迁移：幂等补齐 `mv_apply_record` 的 `industry`、`scale`、`address`、`description`、`submit_time` 字段；历史空提交时间回填为 `created_at`，不推造资料内容 |
 | `migration_interface_copy.sql` | 可选数据迁移：只更新约定旧字典标签，不改变字典类型、代码或业务记录 |
 
-种子数据量：企业 60、场地 120、入驻申请 80、合同 90、车位 180、报修 100、公告 36、管理员 18、反馈 100、字典 53；`mv_enterprise_user` / `mv_session` 无种子数据。入驻申请种子随 `enterprise_id` 一并生成（申请与企业按 ID 关联）；报修/反馈种子无企业归属，`enterprise_id` 为 NULL。**种子数据的日期字段（合同签订/到期日、报修与反馈提交时间、公告发布时间、企业入驻与申请日期等）均相对初始化当天（`CURDATE()`/`NOW()` 加减间隔）生成**：合同到期日按已过期 / 未来 30 天内（临期）/ 远期三组各约 1/3 分布，pending/processing 工单提交时间控制在 48h 内，公告散布近两个月且近一周内有数条——合同/工单种子状态统一写合理初值，expired/expiring/timeout 由启动时的状态流转定时任务按日期收敛。
+种子数据量：企业 60、场地 120、入驻申请 80、合同 90、车位 180、报修 100、公告 36、管理员 18、反馈 100、字典 53；`mv_enterprise_user` / `mv_session` 无种子数据。入驻申请种子随 `enterprise_id` 一并生成（申请与企业按 ID 关联）；报修/反馈种子无企业归属，`enterprise_id` 为 NULL。**种子数据的日期字段（合同签订/到期日、报修与反馈提交时间、公告发布时间、企业入驻与申请日期等）均相对初始化当天（`CURDATE()`/`NOW()` 加减间隔）生成**：合同到期日按已过期 / 未来 30 天内（临期）/ 远期三组各约 1/3 分布，pending/processing 工单提交时间控制在 48h 内，公告散布近两个月且近一周内有数条——合同/工单种子状态统一写合理初值，expired/expiring/timeout仅在显式启用状态作业后按日期收敛。默认两个作业开关均false；启动立即收敛还需独立的run-on-startup=true，导入种子不保证自动重算状态。
 
 存量库没有由仓库自动维护的迁移版本表。目标库状态须通过已确认目标库的 schema 检查确认，不能从脚本清单或本文推断；迁移脚本的依赖与当前状态核对见 [SQL 使用说明](../medical-valley-server/sql/README.md)。
 
