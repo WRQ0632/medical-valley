@@ -31,7 +31,7 @@ public class ListSummaryController {
      */
     @GetMapping("/{resource}")
     @Transactional(readOnly = true)
-    public ApiResponse<Summary> summary(@PathVariable String resource) {
+    public ApiResponse<Summary> summary(@PathVariable("resource") String resource) {
         ListSummaryMapper.Sql.table(resource); // 先拒绝不在白名单内的资源。
         if (!(UserContext.getCurrentUser() instanceof AuthUser user)
                 || !user.permissions().contains(resource + ":view")) throw new SecurityException("无权查看该统计");

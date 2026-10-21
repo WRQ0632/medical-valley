@@ -70,8 +70,8 @@ public class ChatRecordService {
     public List<ChatMessage> recentMessages(String sessionId, int limit) {
         List<ChatRecordRow> rows = chatRecordMapper.listRecentBySession(sessionId, limit);
         return rows.stream()
-            .map(row -> "assistant".equals(row.role())
-                ? (ChatMessage) AiMessage.from(row.content())
+            .<ChatMessage>map(row -> "assistant".equals(row.role())
+                ? AiMessage.from(row.content())
                 : UserMessage.from(row.content()))
             .toList();
     }
