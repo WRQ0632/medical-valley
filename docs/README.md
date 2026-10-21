@@ -34,6 +34,7 @@
 | [26-全新上下文独立PR复核](./26-independent-pr-review.md) | 权限/归属/并发/迁移复核、源码身份修复及最终合并结论 |
 | [27-最终合并审批单](./27-merge-approval.md) | 固定8e10f6a、四项检查、审查边界及待人工决定事项 |
 | [28-目标环境静态核对表](./28-target-environment-checklist.md) | 配置、迁移、备份回滚与发布前置的待确认记录 |
+| [29-报修开发PR与CI](./29-repair-pr-ci.md) | 指向候选分支的PR #2、源码身份、真实Actions与合并边界 |
 
 ## 系统组成
 
@@ -54,6 +55,8 @@ medical-valley/
 - **园区运营管理平台**（`/park/**`）：面向园区管理与物业人员，提供仪表盘、企业、场地、合同、车位、报修、公告、反馈、管理员等综合管理。
 
 ## 当前状态（2026-10-21）
+
+报修处理记录与真实时效在独立开发分支完成，已推送并创建指向候选分支的[PR #2](https://github.com/WRQ0632/medical-valley/pull/2)。候选仍保留3c52536；本功能真实CI与最终head核对记录见[开发PR与CI](29-repair-pr-ci.md)，不把旧候选的CI当作新功能验证。仍不合并、不部署。
 
 [合并审批单](27-merge-approval.md)保留8e10f6a审查基线；2026-10-21核实转换前head为3e4ccfa、四项检查成功且无冲突，随后按用户明确授权转为Ready for review，等待人工评审。未批准合并或部署；[目标环境表](28-target-environment-checklist.md)仍待负责人确认，不放行发布。
 
