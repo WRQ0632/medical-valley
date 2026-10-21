@@ -56,9 +56,9 @@ medical-valley/
 
 ## 当前状态（2026-10-21）
 
-报修处理记录与真实时效在独立开发分支完成，已推送并创建指向候选分支的[PR #2](https://github.com/WRQ0632/medical-valley/pull/2)。候选仍保留3c52536；本功能真实CI与最终head核对记录见[开发PR与CI](29-repair-pr-ci.md)，不把旧候选的CI当作新功能验证。仍不合并、不部署。
+报修处理记录与真实时效在独立开发分支完成，已推送并创建指向候选分支的[PR #2](https://github.com/WRQ0632/medical-valley/pull/2)。PR #2已按新授权合并到候选（合并提交3addd12），原候选3c52536仍可按提交定位；真实CI与最终head核对记录见[开发PR与CI](29-repair-pr-ci.md)。PR #1仍未合并main，不部署。
 
-[合并审批单](27-merge-approval.md)保留8e10f6a审查基线；2026-10-21核实转换前head为3e4ccfa、四项检查成功且无冲突，随后按用户明确授权转为Ready for review，等待人工评审。未批准合并或部署；[目标环境表](28-target-environment-checklist.md)仍待负责人确认，不放行发布。
+[合并审批单](27-merge-approval.md)保留8e10f6a审查基线；2026-10-21核实转换前head为3e4ccfa、四项检查成功且无冲突，随后按用户明确授权转为Ready for review，等待人工评审。PR #1合并main及部署仍未获批准；[目标环境表](28-target-environment-checklist.md)仍待负责人确认，不放行发布。
 
 全新上下文审查agent已独立核对累计411文件差异与高风险路径，发现交付冻结遗漏未跟踪源码的P2；已修复并通过41项工具回归，见[独立复核与最新结论](26-independent-pr-review.md)。历史固定候选839de80与新修复提交分别记录，不混用CI或归档身份。
 
