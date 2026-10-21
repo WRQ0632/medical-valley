@@ -13,6 +13,7 @@ import {
   ElSelect,
 } from 'element-plus'
 
+import RepairHistoryDialog from '@/components/common/RepairHistoryDialog.vue'
 import { createRepairSubmission } from '@/utils/repairSubmission'
 import { useServerList } from '@/composables/useServerList'
 import { useListSummary } from '@/composables/useListSummary'
@@ -31,6 +32,9 @@ import { getDictLabel, getDictOptions } from '@/services/dict'
 const { records: repairRecords, total, currentPage, pageSize, loading, error: listError, reload } =
   useServerList<SettlementRepairItem>(getSettlementRepairList, () => ({}), 20)
 const dialogVisible = ref(false)
+const detailVisible = ref(false)
+const detailRepairId = ref<number | null>(null)
+const openDetail = (id: number) => { detailRepairId.value = id; detailVisible.value = true }
 const submitting = ref(false)
 
 const repairForm = ref({
@@ -152,6 +156,7 @@ onMounted(() => {
               <th>联系电话</th>
               <th>提交时间</th>
               <th>状态</th>
+              <th>操作</th>
             </tr>
           </thead>
           <tbody>
@@ -170,6 +175,7 @@ onMounted(() => {
                   {{ statusLabel(item.status) }}
                 </span>
               </td>
+              <td><el-button link type="primary" @click="openDetail(item.id)">查看详情</el-button></td>
             </tr>
           </tbody>
         </table>
@@ -181,6 +187,7 @@ onMounted(() => {
       </div>
     </section>
 
+    <RepairHistoryDialog v-model="detailVisible" :repair-id="detailRepairId" scope="settlement" />
     <el-dialog
       v-model="dialogVisible"
       title="提交报修"

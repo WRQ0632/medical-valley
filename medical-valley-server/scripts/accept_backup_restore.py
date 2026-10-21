@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create synthetic 24-table data, dump it, and restore to a different disposable instance.
+"""Create synthetic 25-table data, dump it, and restore to a different disposable instance.
 
 Never accepts an existing backup or existing schema. No model requests are made.
 Both instance configurations must pass review_db's transport and identity checks.
@@ -42,7 +42,10 @@ VALUES(901,'restore_verified','unusable-synthetic-hash','合成恢复企业',1,'
 (902,'restore_editing','unusable-synthetic-hash','合成草稿企业',NULL,'测试','13800000000','active',NULL,0,0);
 UPDATE mv_apply_record SET owner_user_id=901,enterprise_id=1,status='approved' WHERE id=1;
 UPDATE mv_enterprise_user SET login_password={literal(password_hash)} WHERE id=901;
-UPDATE mv_repair_order SET owner_user_id=901,enterprise_id=1,revision=7 WHERE id=1;
+UPDATE mv_repair_order SET owner_user_id=901,enterprise_id=1,revision=7,status='completed',handler_name='合成处理人',progress=100,
+ received_at=NOW(6)-INTERVAL 2 HOUR,first_processed_at=NOW(6)-INTERVAL 1 HOUR,completed_at=NOW(6) WHERE id=1;
+INSERT INTO mv_repair_event(repair_id,revision,action,from_status,status,handler_name,progress,actor_name)
+VALUES(1,7,'updated','pending','completed','合成处理人',100,'合成操作人');
 UPDATE mv_feedback SET owner_user_id=901,enterprise_id=1,reply_content='独立回复🧪' WHERE id=(SELECT v.id FROM (SELECT id FROM mv_feedback ORDER BY id LIMIT 1) v);
 INSERT INTO mv_apply_task(id,owner_user_id,status,revision,payload,apply_id,apply_no)
 VALUES('{editing}',902,'editing',3,{literal(json.dumps(payload, ensure_ascii=False))},NULL,NULL),
@@ -117,7 +120,7 @@ def main():
     source.execute(bootstrap, source_schema)  # Only the schema just created above.
     fixture_hashes = seed(source, source_schema, output)
     before = schema_snapshot(source, source_schema)
-    verify('24 tables all populated with synthetic data', len(before) == 24 and all(row['rows'] > 0 for row in before.values()))
+    verify('25 tables all populated with synthetic data', len(before) == 25 and all(row['rows'] > 0 for row in before.values()))
     dump = output / 'synthetic-backup.sql'
     source.dump(source_schema, dump)
     validate_dump(dump)

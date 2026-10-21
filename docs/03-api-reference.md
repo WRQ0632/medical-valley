@@ -98,7 +98,8 @@
 | 方法 | 路径 | 说明 | 权限 |
 |------|------|------|------|
 | GET | `/api/repairs?keyword&status&type&page&pageSize` | 分页工单列表 | `repair:view` |
-| GET | `/api/repairs/stats` | 工单统计（各状态工单数、处理中平均进度、完成率；工单无完成时间字段，不提供完成时效） | `repair:view` |
+| GET | `/api/repairs/stats` | 工单统计（各状态工单数、处理中平均进度、完成率及全量有效样本真实时效，见 docs/15） | `repair:view` |
+| GET | `/api/repairs/{id}/history` | 工单当前快照、系统时间与最近100条处理轨迹 | `repair:view` |
 | GET | `/api/repairs/{id}` | 工单详情 | `repair:view` |
 | POST | `/api/repairs` | 创建（自动生成 `repairNo`；必须携带 UUID `requestId` 幂等键：同账号同 `requestId` 重试返回首个响应快照，内容不同返回 409） | `repair:create` |
 | PUT | `/api/repairs/{id}` | 更新（派单/进度/状态流转；必须携带 `expectedRevision` 乐观锁，过期返回 409；`completed` 为终态不可回退） | `repair:update` 或 `repair:process` |
@@ -346,3 +347,9 @@ AI 新增只读 `currentApplyTask` 工具，查询最新已保存字段、材料
 #### 草稿删除（2026-10-15）
 
 `DELETE /api/settlement/apply/tasks/{id}?expectedRevision=…`：仅当前账号本人、状态 editing 且版本一致可调用。事务内移除草稿全部附件与草稿；失败回滚。已提交任务拒绝删除，不能通过此接口撤销正式申请。响应 `success:true`，data 为空。与上传、提交、创建共享账号→任务锁序；创建最新草稿使用锁定读取，避免旧事务快照复用已删除任务。
+
+### 企业端报修处理记录
+
+`GET /api/settlement/repairs/{id}/history` 使用企业域Token，只允许已核验企业归属或未绑定工单的本人提交归属。不存在或无权访问统一返回400；登录及禁用账号按既有401/403处理。管理端同名history接口要求 `repair:view`。成功数据为 `{repair, timing:{id,receivedAt,firstProcessedAt,completedAt},events:[{id,action,fromStatus,status,fromHandler,handler,fromProgress,progress,actor,occurredAt,revision}]}`，未知时间在服务层为null，受全局non_null序列化配置影响，JSON字段可省略；前端按未记录显示。
+
+管理端stats新增 `timing:{responseSampleCount,avgResponseMinutes,completionSampleCount,avgCompletionMinutes}`；平均数为分钟，样本数为0时平均数为空且JSON字段可省略；口径与迁移见[报修工作流](15-repair-workflow.md)。

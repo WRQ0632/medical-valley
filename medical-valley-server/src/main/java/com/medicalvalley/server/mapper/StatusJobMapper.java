@@ -37,16 +37,4 @@ public interface StatusJobMapper {
         """)
     int markContractsExpiring(@Param("days") int days);
 
-    /**
-     * 将提交超过指定小时数仍未完成的工单标记为「超时（timeout）」。
-     * @param hours 超时阈值小时数
-     * @return 更新行数
-     */
-    @Update("""
-        UPDATE mv_repair_order
-        SET status = 'timeout', revision = revision + 1
-        WHERE status IN ('pending', 'processing')
-          AND submit_time < DATE_SUB(NOW(), INTERVAL #{hours} HOUR)
-        """)
-    int timeoutRepairOrders(@Param("hours") int hours);
 }

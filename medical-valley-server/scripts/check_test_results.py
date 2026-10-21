@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 DATABASE_CLASSES = {
     'ServerPaginationIntegrationTest', 'SettlementIsolationTest', 'RepairSubmissionIntegrationTest',
     'EnterpriseVerificationTest', 'ApplyTaskIntegrationTest', 'ContractStatsIsolationTest',
-    'ReviewRegressionIntegrationTest',
+    'ReviewRegressionIntegrationTest', 'RepairHistoryIntegrationTest',
 }
 
 

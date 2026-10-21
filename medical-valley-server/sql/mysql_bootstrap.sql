@@ -17,6 +17,7 @@ DROP TABLE IF EXISTS mv_feedback;
 DROP TABLE IF EXISTS mv_notice_read_state;
 DROP TABLE IF EXISTS mv_admin_user;
 DROP TABLE IF EXISTS mv_notice;
+DROP TABLE IF EXISTS mv_repair_event;
 DROP TABLE IF EXISTS mv_repair_order;
 DROP TABLE IF EXISTS mv_parking_space;
 DROP TABLE IF EXISTS mv_contract;
@@ -141,6 +142,9 @@ CREATE TABLE mv_parking_space (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE mv_repair_order (
+    received_at DATETIME(6) NULL,
+    first_processed_at DATETIME(6) NULL,
+    completed_at DATETIME(6) NULL,
     revision BIGINT NOT NULL DEFAULT 0,
     owner_user_id BIGINT NULL,
     KEY idx_mv_repair_order_owner (owner_user_id),
@@ -164,6 +168,23 @@ CREATE TABLE mv_repair_order (
     KEY idx_mv_repair_order_submit_time (submit_time),
     KEY idx_mv_repair_order_enterprise_name (enterprise_name),
     KEY idx_mv_repair_order_enterprise_id (enterprise_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS mv_repair_event (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    repair_id BIGINT NOT NULL,
+    revision BIGINT NOT NULL,
+    action VARCHAR(16) NOT NULL,
+    from_status VARCHAR(16) NULL,
+    status VARCHAR(16) NOT NULL,
+    from_handler VARCHAR(32) NULL,
+    handler_name VARCHAR(32) NULL,
+    from_progress INT NULL,
+    progress INT NOT NULL,
+    actor_name VARCHAR(64) NULL,
+    occurred_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    UNIQUE KEY uk_repair_event_revision (repair_id, revision),
+    CONSTRAINT fk_repair_event_order FOREIGN KEY (repair_id) REFERENCES mv_repair_order(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE mv_notice (

@@ -16,6 +16,7 @@ public interface ParkQueryMapper extends HealthQueries,
     SpaceQueries,
     ParkingQueries,
     RepairQueries,
+    RepairHistoryQueries,
     NoticeQueries,
     FeedbackQueries,
     SettlementQueries {
