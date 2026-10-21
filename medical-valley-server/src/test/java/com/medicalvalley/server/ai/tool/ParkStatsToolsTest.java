@@ -12,6 +12,7 @@ import com.medicalvalley.server.modules.enterprise.EnterpriseStatusCount;
 import com.medicalvalley.server.modules.feedback.FeedbackProcessTimeStatsResponse;
 import com.medicalvalley.server.modules.feedback.FeedbackTypeProcessTime;
 import com.medicalvalley.server.modules.repair.RepairStatsResponse;
+import com.medicalvalley.server.modules.repair.RepairTimingStats;
 import com.medicalvalley.server.security.UserContext;
 import com.medicalvalley.server.service.ContractService;
 import com.medicalvalley.server.service.DashboardService;
@@ -19,6 +20,7 @@ import com.medicalvalley.server.service.EnterpriseService;
 import com.medicalvalley.server.service.FeedbackService;
 import com.medicalvalley.server.service.RepairService;
 import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -107,6 +109,72 @@ class ParkStatsToolsTest {
         assertTrue(result.contains("待处理：5 条"));
         assertTrue(result.contains("完成率：69%"));
         assertTrue(result.contains("处理中工单平均进度：45%"));
+        assertTrue(result.contains("平均响应时间：未记录（有效样本：0 条）"));
+        assertTrue(result.contains("平均完成耗时：未记录（有效样本：0 条）"));
+    }
+
+    @Test void repairStatsReturnsActualTimingAndIndependentSampleCounts() {
+        when(repairService.getRepairStats()).thenReturn(new RepairStatsResponse(5, 3, 20, 1, 45, 69,
+            new RepairTimingStats(3, 12.5, 2, 456.8)));
+        String result = tools.getRepairStats();
+        assertTrue(result.contains("平均响应时间：12.5 分钟（有效样本：3 条）"));
+        assertTrue(result.contains("平均完成耗时：456.8 分钟（有效样本：2 条）"));
+        assertTrue(result.contains("系统接收至首次处理"));
+        assertTrue(result.contains("系统接收至完成"));
+        assertTrue(result.contains("全量工单"));
+        assertTrue(result.contains("不代表工作时段SLA或维修劳动时长"));
+        verify(repairService).getRepairStats();
+    }
+
+    @Test void repairStatsWithNoSamplesDoesNotInventZeroDuration() {
+        when(repairService.getRepairStats()).thenReturn(new RepairStatsResponse(0, 0, 20, 0, 0, 100,
+            new RepairTimingStats(0, null, 0, 0.0)));
+        String result = tools.getRepairStats();
+        assertTrue(result.contains("平均响应时间：未记录（有效样本：0 条）"));
+        assertTrue(result.contains("平均完成耗时：未记录（有效样本：0 条）"));
+        assertFalse(result.contains("0.0 分钟"));
+        assertFalse(result.contains("有效样本：20 条"));
+    }
+
+    @Test void repairStatsPreservesValidZeroMinutes() {
+        when(repairService.getRepairStats()).thenReturn(new RepairStatsResponse(0, 0, 3, 0, 0, 100,
+            new RepairTimingStats(1, 0.0, 3, 0.0)));
+        String result = tools.getRepairStats();
+        assertTrue(result.contains("平均响应时间：0.0 分钟（有效样本：1 条）"));
+        assertTrue(result.contains("平均完成耗时：0.0 分钟（有效样本：3 条）"));
+        assertFalse(result.contains("未记录"));
+    }
+
+    @Test void missingResponseDoesNotHideKnownCompletionTiming() {
+        when(repairService.getRepairStats()).thenReturn(new RepairStatsResponse(0, 0, 5, 0, 0, 100,
+            new RepairTimingStats(2, null, 5, 90.5)));
+        String result = tools.getRepairStats();
+        assertTrue(result.contains("平均响应时间：未记录（有效样本：2 条）"));
+        assertTrue(result.contains("平均完成耗时：90.5 分钟（有效样本：5 条）"));
+    }
+
+    @Test void invalidTimingNeverLeaksAsNumericDuration() {
+        for (double invalid : new double[]{-1.0, Double.NaN, Double.POSITIVE_INFINITY}) {
+            when(repairService.getRepairStats()).thenReturn(new RepairStatsResponse(0, 0, 2, 0, 0, 100,
+                new RepairTimingStats(2, invalid, 2, invalid)));
+            String result = tools.getRepairStats();
+            assertTrue(result.contains("平均响应时间：未记录（有效样本：2 条）"));
+            assertTrue(result.contains("平均完成耗时：未记录（有效样本：2 条）"));
+        }
+    }
+
+    @Test void timingUsesStableDecimalNotationRegardlessOfServerLocale() {
+        Locale original = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.FRANCE);
+            when(repairService.getRepairStats()).thenReturn(new RepairStatsResponse(0, 0, 1, 0, 0, 100,
+                new RepairTimingStats(1, 12.5, 1, 30.5)));
+            String result = tools.getRepairStats();
+            assertTrue(result.contains("12.5 分钟"));
+            assertTrue(result.contains("30.5 分钟"));
+        } finally {
+            Locale.setDefault(original);
+        }
     }
 
     @Test void feedbackStatsReturnsAverageAndByType() {
