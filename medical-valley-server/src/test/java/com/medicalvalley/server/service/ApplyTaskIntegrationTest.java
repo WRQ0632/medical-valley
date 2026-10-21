@@ -8,7 +8,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import static org.junit.jupiter.api.Assertions.*;
@@ -27,7 +27,7 @@ class ApplyTaskIntegrationTest {
     @Autowired ApplyMaterialService applyMaterials;
     @Autowired SettlementService settlement;
     @Autowired JdbcTemplate jdbc;
-    @SpyBean ApplyTaskMapper mapper;
+    @MockitoSpyBean ApplyTaskMapper mapper;
     String token;
     @BeforeEach void register() {
         token=settlement.register(new SettlementRegisterRequest(UUID.randomUUID().toString(),"Test123456","任务测试企业","测试","13800000000")).token();

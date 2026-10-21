@@ -14,7 +14,7 @@
 | 工作台 | 持续办理任务、申请状态统计、公告浏览与快捷入口 |
 | 入驻申请 | 保存申请草稿和材料、确认后提交、查看本企业申请记录与审批状态 |
 | 我的合同 | 查看本企业与园区签订的合同 |
-| 报修服务 | 提交报修请求（水/电空调/消防/门禁/其他）、查看处理进度 |
+| 报修服务 | 提交报修请求（水/电空调/消防/门禁/其他）、查看处理进度与最近100条处理记录 |
 | 意见反馈 | 提交意见与建议，查看园区处理状态 |
 | 通知公告 | 浏览园区已发布的公告 |
 | AI 助手 | 流式问答、公开知识检索、本人业务查询、申请与报修草稿确认（真实模型联调暂缓） |
@@ -29,7 +29,7 @@
 | 入驻申请 | 看板式审批（待审核/审核中/已通过/已拒绝） | super / park |
 | 合同管理 | 合同签订、续签、到期预警、金额统计 | super / park |
 | 车位管理 | 停车位按区域网格展示、分配与车辆登记 | super / park / property |
-| 报修管理 | 工单处理、派单、进度跟踪、类型与时效统计 | super / park / property |
+| 报修管理 | 工单处理、处理人指定、进度/轨迹、类型与真实时效样本统计 | super / park / property |
 | 公告通知 | 公告发布、编辑、删除、按时间范围筛选 | super / park / property |
 | 建议与意见 | 用户反馈处理与回复、处理时长统计 | super / park / property |
 | 管理员管理 | 系统用户与角色管理 | super |
@@ -43,7 +43,7 @@
 
 - Java 21 + Spring Boot 3.4.5（`spring-boot-starter-web` / `aop` / `validation`）
 - MyBatis Spring Boot Starter 3.0.4（纯注解 SQL，无 XML Mapper）
-- MySQL 9.7 LTS（CI实际9.7.2隔离回归通过；部署目标待确认，`mysql-connector-j`）
+- MySQL（CI使用`mysql:9.7`，历史日志实际9.7.2隔离回归通过；部署目标待确认，`mysql-connector-j`）
 - spring-boot-devtools（runtime / optional，开发期热重载）
 - 认证：UUID 随机 Token + MySQL 持久化会话（`mv_session` 表，**未使用 JWT**，详见 [05-安全与权限](./05-security-and-permissions.md)）
 - 密码加密：PBKDF2WithHmacSHA256
@@ -71,11 +71,11 @@
                                                     └──────────┬─────────────┘
                                                                ▼
                                                     ┌────────────────────────┐
-                                                    │  MySQL medical_valley  │
-                                                    │  mv_* 前缀共 24 张表    │
+                                                    │ MySQL 显式配置的schema │
+                                                    │ mv_* 前缀共 25 张表    │
                                                     └────────────────────────┘
 ```
 
-- 前后端分离，前端通过 `VITE_API_BASE_URL` 直连后端（默认 `http://localhost:8080`），跨域由后端 CORS 配置放行。
-- 两套前端系统使用完全隔离的 Token（`park-token` / `settlement-token`），互不影响。
+- 前后端分离：`VITE_API_BASE_URL`未配置时使用本地8080，显式空字符串表示同源`/api`，由部署代理转发；Vite当前未配置开发API代理。跨域模式须配置后端CORS来源。
+- 两套前端认证分别持久化到`park-token` / `settlement-token`，请求与失效清理按身份域处理；服务端仍须校验权限、企业归属和账号状态。
 - 后端分层：Controller → Service → 业务与 AI 专用 Mapper，接口 DTO 主要使用 Java `record`。

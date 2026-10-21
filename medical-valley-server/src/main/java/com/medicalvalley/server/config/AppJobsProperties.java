@@ -9,7 +9,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties(prefix = "app.jobs")
 public class AppJobsProperties {
+    /** 是否注册定时状态作业；不控制数据源创建，也不自动授权启动收敛。 */
     private boolean enabled = false;
+    /** 仅作业已注册时有效：允许ApplicationRunner启动后立即执行状态写入。 */
     private boolean runOnStartup = false;
 
     public boolean isEnabled() { return enabled; }

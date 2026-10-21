@@ -14,7 +14,10 @@ export interface ListQuery {
 }
 export interface ServerPage<T> { total: number; records: T[] }
 
-/** 筛选与分页交给服务器；旧请求不能覆盖当前筛选，删除末页后自动退回有效页。 */
+/** 筛选与分页交给服务器，records仅代表当前页，不能用它计算全量统计。
+ * 以请求序号和作用域销毁标记丢弃旧结果（不取消底层网络请求）。
+ * 删除后页码越界时改到末页，由页码watch重新取数；调用方负责首次reload。
+ */
 export function useServerList<T>(fetchPage: (query: ListQuery) => Promise<ServerPage<T>>,
   filters: () => ListQuery = () => ({}), pageSize = 20) {
   const records = shallowRef<T[]>([])

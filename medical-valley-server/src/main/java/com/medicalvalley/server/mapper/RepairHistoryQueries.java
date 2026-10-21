@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.*;
 
 /** 报修轨迹与实际时间；写入由Service事务及工单行锁保护。 */
 public interface RepairHistoryQueries {
+    /** 实际时间允许为空；返回字段格式化到秒，统计计算仍使用数据库微秒值。 */
     @Select("""
         SELECT id, DATE_FORMAT(received_at,'%Y-%m-%d %H:%i:%s') AS receivedAt,
                DATE_FORMAT(first_processed_at,'%Y-%m-%d %H:%i:%s') AS firstProcessedAt,
@@ -22,6 +23,7 @@ public interface RepairHistoryQueries {
         """)
     List<RepairEvent> repairEvents(@Param("id") long id);
 
+    /** 从更新后的工单取revision与后值；调用方须持有工单锁并与状态写入共用事务。 */
     @Insert("""
         INSERT INTO mv_repair_event(repair_id, revision, action, from_status, status,
             from_handler, handler_name, from_progress, progress, actor_name)
@@ -33,6 +35,7 @@ public interface RepairHistoryQueries {
         @Param("fromStatus") String fromStatus, @Param("fromHandler") String fromHandler,
         @Param("fromProgress") Integer fromProgress, @Param("actor") String actor);
 
+    /** 全量有效样本平均耗时，单位分钟；零样本AVG为null，零分钟仍是有效值。 */
     @Select("""
         SELECT COUNT(CASE WHEN received_at IS NOT NULL AND first_processed_at >= received_at THEN 1 END) AS responseSampleCount,
           AVG(CASE WHEN received_at IS NOT NULL AND first_processed_at >= received_at

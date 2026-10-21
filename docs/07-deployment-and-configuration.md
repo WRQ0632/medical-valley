@@ -97,6 +97,11 @@ app:
 
 本机 IDEA 开发可将数据源放入 `medical-valley-server/config/application.local.yml`，在“有效配置文件”中填 `dev`，无需重复设置数据库环境变量。dev 可选导入 `./config/application.local.yml` 和 `./medical-valley-server/config/application.local.yml`，兼容工作目录为后端目录或项目根目录；只维护这一份本地文件，不要创建两份冲突配置。文件匹配 Git 忽略规则 `*.local.yml`，位于 resources 之外，不打包进 JAR。缺少本地文件且未提供环境变量或其他数据源属性时，仍在连接池创建前拒绝启动。test/prod 不主动导入该本地文件，AI 与作业默认关闭不变。此方式不授权 agent 连接本机业务库。
 
+IDEA项目JDK应选择本机Java21；`.idea/`已整体取消跟踪并忽略，成员各自保留本地设置。首次检出包含删除记录的旧分支时，曾被跟踪的配置可能消失；需要重新选择项目SDK并重新导入Maven，不应把机器路径或凭据重新加入仓库。后端可跟踪的开发入口见[README](../medical-valley-server/README.md)，被忽略的HELP.md不作为团队依据。
+
+IDEA若出现`Name for argument ... parameter name information not available`，先重新加载Maven项目并重新构建后端，再重启已有开发进程。项目显式配置`maven-compiler-plugin.parameters=true`；若使用IDEA自己的Java编译器，确认附加编译参数包含`-parameters`，并重新构建而不是仅重启旧class。全量统计路径已显式绑定`@PathVariable("resource")`，其回归刻意以不保留参数名的真实Controller验证HTTP绑定。此故障发生在Controller参数解析阶段，不能用更换数据库或调用模型排查；agent仍不得启动连接业务库的进程。
+
+
 | 配置 | AI 默认行为 | 状态作业默认行为 | 启动检查 |
 |---|---|---|---|
 | 无 profile | AI 关闭，mock=false | 作业关闭，启动收敛关闭 | 校验显式数据源 |

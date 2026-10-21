@@ -7,7 +7,9 @@
 - 认证：除公开接口外均需请求头 `Authorization: Bearer {token}`
   - 管理端 Token 前缀 `park-`，企业端 Token 前缀 `settlement-`
 - 权限列：`@RequirePermission` 注解值（格式 `{资源}:{操作}`），详见 [05-安全与权限](./05-security-and-permissions.md)
-- 分页：所有列表接口均为服务端真分页（`LIMIT/OFFSET` + 独立 `COUNT`），统一返回 `PageResponse<T>` = `{ total, page, pageSize, totalPages, records }`；多数业务列表默认 `page=1,pageSize=500`，企业目录默认 10，企业账号核验/审计与知识文档列表默认 20。显式传 `page`/`pageSize` 即按页取数。
+- 分页：主要业务分页列表使用服务端分页（`LIMIT/OFFSET` + 独立 `COUNT`），返回 `PageResponse<T>` = `{ total, page, pageSize, totalPages, records }`；多数业务列表默认 `page=1,pageSize=500`，企业目录默认 10，企业账号核验/审计与知识文档列表默认 20。支持分页的接口显式传`page`/`pageSize`即按页取数；会话最近50条、轨迹最近100条等限量列表按各自接口契约返回，不统一套用PageResponse。
+
+MVC参数绑定：路径参数与查询参数名称属于接口契约。当前统计接口显式命名`resource`；其余隐式注解仍要求构建保留`-parameters`。`spring.jackson.default-property-inclusion=non_null`会省略null字段，前端不能假定未知时间或零样本平均数一定以显式null出现。编译排查见[开发配置](07-deployment-and-configuration.md)。
 
 ## 公开接口（无需认证）
 

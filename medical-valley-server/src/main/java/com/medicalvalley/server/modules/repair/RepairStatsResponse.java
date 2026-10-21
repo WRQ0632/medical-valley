@@ -9,6 +9,7 @@ package com.medicalvalley.server.modules.repair;
  * @param timeoutCount 超时工单数量
  * @param avgProgress 处理中工单的平均进度（0-100）
  * @param completionRate 工单完成率（已完成/总数，0-100）
+ * @param timing 全量实际时效与有效样本数，零样本平均数保持未知
  */
 public record RepairStatsResponse(
     int pendingCount,

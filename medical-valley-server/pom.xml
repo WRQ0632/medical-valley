@@ -84,6 +84,8 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<configuration>
+					<!-- Spring MVC的隐式参数绑定需要；IDEA重新导入Maven后应保留此设置。 -->
+					<parameters>true</parameters>
 					<annotationProcessorPaths>
 						<path>
 							<groupId>org.springframework.boot</groupId>

@@ -32,6 +32,7 @@ public class StatusScheduler implements ApplicationRunner {
      * 构造状态流转定时任务。
      * @param statusJobMapper 状态流转Mapper
      * @param jobsProperties 定时任务配置属性
+     * @param repairService 在工单锁与事务内执行超时及轨迹写入的服务
      */
     public StatusScheduler(StatusJobMapper statusJobMapper, AppJobsProperties jobsProperties, com.medicalvalley.server.service.RepairService repairService) {
         this.statusJobMapper = statusJobMapper;
@@ -63,7 +64,7 @@ public class StatusScheduler implements ApplicationRunner {
     }
 
     /**
-     * 工单超时状态自动流转，每小时第 23 分钟执行。
+     * 工单超时状态自动流转，每小时第23分钟执行；委托Service保证状态与轨迹同事务。
      */
     @Scheduled(cron = "0 23 * * * *")
     public void refreshRepairStatus() {

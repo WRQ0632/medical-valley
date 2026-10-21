@@ -18,7 +18,7 @@ export interface RequestOptions extends RequestInit {
   baseUrl?: string      // 自定义基础 URL
   showLoading?: boolean  // 是否显示加载提示
   loadingText?: string   // 加载提示文本
-  retry?: number         // 请求失败重试次数
+  retry?: number         // 显式配置的额外重试次数，默认0；有副作用的请求须谨慎开启
   retryDelay?: number    // 重试延迟（毫秒）
   tokenKey?: string      // 认证令牌存储键名，默认 'park-token'，企业端传 'settlement-token'
   skipAuth?: boolean     // 公开接口禁用 Authorization，并避免其 401 清理现有会话
@@ -32,7 +32,7 @@ export interface ApiEnvelope<T> {
   code?: string         // 可选的稳定业务错误码
 }
 
-/** 优先读取环境变量中的 API 地址，否则使用本地开发地址。 */
+/** Vite构建时确定API根地址：未配置回退本地8080，显式空字符串表示同源/api。 */
 const resolveBaseUrl = () => import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
 
 /** 园区管理端认证相关存储键名列表 */
