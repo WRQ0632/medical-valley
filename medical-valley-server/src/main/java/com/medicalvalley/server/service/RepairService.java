@@ -4,10 +4,7 @@ import com.medicalvalley.server.common.PageBounds;
 import com.medicalvalley.server.common.ResourceConflictException;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
-import com.medicalvalley.server.modules.repair.RepairItem;
-import com.medicalvalley.server.modules.repair.RepairStatsResponse;
-import com.medicalvalley.server.modules.repair.RepairStatusCount;
-import com.medicalvalley.server.modules.repair.RepairUpsertRequest;
+import com.medicalvalley.server.modules.repair.*;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -74,6 +71,7 @@ public class RepairService {
             request.status().trim(), blankToNull(request.handler()), request.progress() == null ? 0 : request.progress(),
             blankToNull(request.enterpriseName()), request.enterpriseId()
         );
+        parkQueryMapper.recordRepairEvent(id,"created",null,null,null,actorName());
         return parkQueryMapper.getRepair(id);
     }
 
@@ -143,12 +141,45 @@ public class RepairService {
         if ("pending".equals(next) && progress(request) != 0) throw new IllegalArgumentException("待处理工单进度必须为 0");
         if ("processing".equals(next) && progress(request) >= 100) throw new IllegalArgumentException("处理中进度必须小于 100，请完成工单");
         if ("completed".equals(next) && progress(request) != 100) throw new IllegalArgumentException("已完成工单进度必须为 100");
+        if (current.type().equals(request.type().trim()) && current.content().equals(request.content().trim())
+                && current.reporter().equals(request.reporter().trim()) && current.phone().equals(request.phone().trim())
+                && current.status().equals(next) && java.util.Objects.equals(blankToNull(current.handler()),blankToNull(request.handler()))
+                && current.progress() == progress(request)) return current;
         parkQueryMapper.updateRepair(
             id, request.type().trim(), request.content().trim(),
             request.reporter().trim(), request.phone().trim(), request.submitTime().trim(),
             request.status().trim(), blankToNull(request.handler()), request.progress() == null ? 0 : request.progress()
         );
+        parkQueryMapper.recordRepairEvent(id,"updated",current.status(),current.handler(),current.progress(),actorName());
         return parkQueryMapper.getRepair(id);
+    }
+
+    /** 最近100条轨迹，调用方必须先完成管理权限或企业归属校验。 */
+    @Transactional(readOnly=true)
+    public RepairHistory getRepairHistory(long id) {
+        var timing = parkQueryMapper.repairTiming(id);
+        if (timing == null) throw new IllegalArgumentException("报修记录不存在或无权访问");
+        return new RepairHistory(parkQueryMapper.getRepair(id), timing, parkQueryMapper.repairEvents(id));
+    }
+
+    /** 作业也在工单锁内同时提交状态、revision与轨迹。默认作业开关仍关闭。 */
+    @Transactional
+    public int timeoutRepairOrders(int hours) {
+        if (hours <= 0) throw new IllegalArgumentException("超时阈值必须为正数");
+        int count = 0;
+        for (var current : parkQueryMapper.lockOverdueRepairs(hours)) {
+            if (parkQueryMapper.markRepairTimeout(current.id()) != 1) continue;
+            parkQueryMapper.recordRepairEvent(current.id(),"timeout",current.status(),current.handler(),current.progress(),"系统");
+            count++;
+        }
+        return count;
+    }
+
+    private String actorName() {
+        Object actor = com.medicalvalley.server.security.UserContext.getCurrentUser();
+        if (actor instanceof com.medicalvalley.server.modules.auth.AuthUser user) return user.name();
+        if (actor instanceof com.medicalvalley.server.modules.settlement.SettlementAuthUser) return "企业用户";
+        return null;
     }
 
     /**
@@ -168,8 +199,7 @@ public class RepairService {
 
     /**
      * 获取报修工单统计
-     * 工单表无完成时间字段，无法计算真实完成时效，
-     * 因此以各状态工单数量、处理中平均进度和完成率作为统计指标
+     * 实际时效仅统计有服务端接收时间及合法处理/完成时间的样本，旧数据不补造。
      *
      * @return 报修工单统计数据
      */
@@ -191,7 +221,8 @@ public class RepairService {
             completedCount,
             timeoutCount,
             avgProgress == null ? 0 : (int) Math.round(avgProgress),
-            completionRate
+            completionRate,
+            parkQueryMapper.repairTimingStats()
         );
     }
 

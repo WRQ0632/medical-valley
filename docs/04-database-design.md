@@ -6,7 +6,7 @@
 
 | 脚本 | 内容 |
 |------|------|
-| `mysql_bootstrap.sql` | **全新安装唯一脚本**：建表（共 24 张，含 `mv_dict` 字典表、`mv_enterprise_user` 企业端用户表、`mv_id_generator` 发号器表、`mv_session` 会话表、AI 表、`mv_ai_conversation` 企业助手会话表、`mv_repair_submission` 报修提交凭证表、`mv_notice_read_state` 用户级公告已读表、`mv_apply_material` 与办理任务表，`mv_contract` 含 `(enterprise_id, status)` 复合索引）+ 15 类字典数据 + 递归 CTE（`WITH RECURSIVE`）生成种子数据。当前 bootstrap 包含新装所需结构；各 `migration_*.sql` 仍用于按实际差异升级存量库。 |
+| `mysql_bootstrap.sql` | **全新安装唯一脚本**：建表（共 25 张，含 `mv_repair_event` 处理轨迹表、`mv_dict` 字典表、`mv_enterprise_user` 企业端用户表、`mv_id_generator` 发号器表、`mv_session` 会话表、AI 表、`mv_ai_conversation` 企业助手会话表、`mv_repair_submission` 报修提交凭证表、`mv_notice_read_state` 用户级公告已读表、`mv_apply_material` 与办理任务表，`mv_contract` 含 `(enterprise_id, status)` 复合索引）+ 15 类字典数据 + 递归 CTE（`WITH RECURSIVE`）生成种子数据。当前 bootstrap 包含新装所需结构；各 `migration_*.sql` 仍用于按实际差异升级存量库。 |
 | `init.sh` | 一键初始化：检查 mysql 客户端、读取环境变量/交互输入连接信息、建库并执行 `mysql_bootstrap.sql`、校验表数量与数据量 |
 | `migration_repair_enterprise_name.sql` | 存量库迁移：`mv_repair_order` 补 `enterprise_name` 列 |
 | `migration_id_generator.sql` | 存量库迁移：新增 `mv_id_generator` 发号器表 |
@@ -59,6 +59,12 @@
 ### `mv_repair_order` — 报修工单
 
 `uk repair_no`（编号规则 `BX+yyyyMMdd+4位序号`），含类型、报修内容、报修人、电话、提交时间、状态、处理人 `handler_name`、进度 `progress`；`revision` 为乐观锁版本号（每次更新 +1，管理端更新须携带 `expectedRevision`，`completed` 为终态）；`idx status/type/submit_time`；企业端提交时写入 `enterprise_name` 与 `enterprise_id`（BIGINT NULL，索引，关联 `mv_enterprise`），`owner_user_id` 保存提交账号；历史无提交者记录不自动回填。
+
+`received_at` / `first_processed_at` / `completed_at` 为可空DATETIME(6)，分别记录系统接收、首次处理与完成时间；历史不回填，不依赖申报时间推算。
+
+### `mv_repair_event` — 报修处理轨迹
+
+自增ID，`repair_id` 外键关联工单且删除级联；`(repair_id,revision)` 唯一。保存操作类型、前后状态/处理人/进度、操作人显示名、数据库时间。与工单同事务写入；详情最多取最新100条，按revision倒序。不是删除后保留的审计档案。
 
 ### `mv_repair_submission` — 报修提交凭证
 

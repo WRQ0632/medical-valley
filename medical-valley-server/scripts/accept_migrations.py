@@ -15,7 +15,7 @@ MIGRATIONS = [
     'repair_enterprise_name', 'id_generator', 'session', 'enterprise_isolation_schema',
     'settlement_ownership', 'enterprise_verification', 'knowledge', 'ai',
     'ai_conversation', 'repair_workflow', 'feedback_reply', 'notice_read_state',
-    'apply_material', 'apply_task', 'apply_record_profile', 'interface_copy',
+    'apply_material', 'apply_task', 'apply_record_profile', 'interface_copy', 'repair_history',
 ]
 
 
@@ -143,6 +143,10 @@ INSERT INTO mv_dict(type,code,label,sort_order) VALUES('repair_type','water','æ°
         verify(schema + ': feedback is preserved without invented reply', query("SELECT content='Original feedback' AND reply_content IS NULL FROM mv_feedback;", schema) == '1')
         verify(schema + ': submit time backfill or existing value retained', query('SELECT submit_time FROM mv_apply_record;', schema)
                == ('2019-12-31 00:00:00' if schema == partial else '2020-01-02 00:00:00'))
+        verify(schema + ': historical repair times remain unknown', query(
+            'SELECT received_at IS NULL AND first_processed_at IS NULL AND completed_at IS NULL FROM mv_repair_order;', schema) == '1')
+        query("UPDATE mv_repair_order SET received_at='2026-10-21 10:00:00',first_processed_at='2026-10-21 10:05:00',completed_at='2026-10-21 10:30:00' WHERE id=705;"
+              "INSERT INTO mv_repair_event(repair_id,revision,action,status,progress) VALUES(705,0,'updated','completed',100);", schema)
         # Existing generator high watermarks and post-upgrade content must survive replay.
         query("UPDATE mv_id_generator SET value=9000 WHERE name='apply';"
               "INSERT INTO mv_ai_chat_record(session_id,user_type,user_name,role,content) VALUES('synthetic','settlement','test','user','Original chat');"

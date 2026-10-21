@@ -38,6 +38,7 @@ export const getRepairList = (query: ListQuery = {}) => requestData<RepairPageRe
  * 报修工单统计数据
  */
 export interface RepairStats {
+  timing?: RepairTimingStats
   pendingCount: number                     // 待处理工单数量
   processingCount: number                   // 处理中工单数量
   completedCount: number                    // 已完成工单数量
@@ -98,4 +99,40 @@ export const updateRepair = (id: number, payload: RepairPayload) =>
 export const deleteRepair = (id: number) =>
   requestData<null>(`/api/repairs/${id}`, {
     method: 'DELETE',
+  })
+
+/** 真实时效仅包含有服务端时间的合法样本。 */
+export interface RepairTimingStats {
+  responseSampleCount: number
+  avgResponseMinutes?: number | null
+  completionSampleCount: number
+  avgCompletionMinutes?: number | null
+}
+export interface RepairTiming {
+  id: number
+  receivedAt?: string | null
+  firstProcessedAt?: string | null
+  completedAt?: string | null
+}
+export interface RepairEvent {
+  id: number
+  action: string
+  fromStatus?: string | null
+  status: string
+  fromHandler?: string | null
+  handler?: string | null
+  fromProgress?: number | null
+  progress: number
+  actor?: string | null
+  occurredAt: string
+  revision: number
+}
+export interface RepairHistory {
+  repair: RepairItem
+  timing: RepairTiming
+  events: RepairEvent[]
+}
+export const getRepairHistory = (id: number, scope: 'park' | 'settlement') =>
+  requestData<RepairHistory>(`/api/${scope === 'settlement' ? 'settlement/' : ''}repairs/${id}/history`, {
+    tokenKey: `${scope}-token`,
   })

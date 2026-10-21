@@ -18,20 +18,22 @@ class StatusSchedulerConfigurationTest {
     static class Probe {}
 
     private final StatusJobMapper mapper = mock(StatusJobMapper.class);
+    private final com.medicalvalley.server.service.RepairService repairs = mock(com.medicalvalley.server.service.RepairService.class);
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-        .withUserConfiguration(Probe.class).withBean(StatusJobMapper.class, () -> mapper);
+        .withUserConfiguration(Probe.class).withBean(StatusJobMapper.class, () -> mapper)
+        .withBean(com.medicalvalley.server.service.RepairService.class, () -> repairs);
 
     @Test void missingSwitchDoesNotRegisterAnyStatusJob() {
         runner.run(context -> {
             assertThat(context).doesNotHaveBean(StatusScheduler.class);
-            verifyNoInteractions(mapper);
+            verifyNoInteractions(mapper, repairs);
         });
     }
 
     @Test void disabledJobsCannotRunEvenWithStartupRefreshRequested() {
         runner.withPropertyValues("app.jobs.enabled=false", "app.jobs.run-on-startup=true").run(context -> {
             assertThat(context).doesNotHaveBean(StatusScheduler.class);
-            verifyNoInteractions(mapper);
+            verifyNoInteractions(mapper, repairs);
         });
     }
 
@@ -39,13 +41,13 @@ class StatusSchedulerConfigurationTest {
         runner.withPropertyValues("app.jobs.enabled=true").run(context -> {
             var scheduler = context.getBean(StatusScheduler.class);
             scheduler.run(new DefaultApplicationArguments());
-            verifyNoInteractions(mapper);
+            verifyNoInteractions(mapper, repairs);
             // 定时处理能力仍然可用；仅取消未经允许的启动立即写入。
             scheduler.refreshContractStatus();
             scheduler.refreshRepairStatus();
             verify(mapper).expireContracts();
             verify(mapper).markContractsExpiring(30);
-            verify(mapper).timeoutRepairOrders(48);
+            verify(repairs).timeoutRepairOrders(48);
         });
     }
 
@@ -55,7 +57,7 @@ class StatusSchedulerConfigurationTest {
             context.getBean(StatusScheduler.class).run(new DefaultApplicationArguments());
             verify(mapper).expireContracts();
             verify(mapper).markContractsExpiring(12);
-            verify(mapper).timeoutRepairOrders(24);
+            verify(repairs).timeoutRepairOrders(24);
         });
     }
 }

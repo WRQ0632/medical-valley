@@ -2,7 +2,6 @@ package com.medicalvalley.server.service;
 
 import com.medicalvalley.server.common.ResourceConflictException;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
-import com.medicalvalley.server.mapper.StatusJobMapper;
 import com.medicalvalley.server.modules.auth.AuthUser;
 import com.medicalvalley.server.modules.admin.AdminUpsertRequest;
 import com.medicalvalley.server.modules.repair.RepairUpsertRequest;
@@ -27,7 +26,6 @@ class RepairSubmissionIntegrationTest {
     @Autowired RepairService repairs;
     @Autowired AdminService admins;
     @Autowired ParkQueryMapper mapper;
-    @Autowired StatusJobMapper jobs;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
     @AfterEach void clear() { UserContext.clear(); }
@@ -71,12 +69,12 @@ class RepairSubmissionIntegrationTest {
     @Test void schedulerChangesRevisionAndCompletionRemainsTerminal() {
         var user=user();var order=settlement.submitRepair(user.token(),request(UUID.randomUUID().toString(),"超时测试"));
         jdbc.update("UPDATE mv_repair_order SET submit_time=DATE_SUB(NOW(),INTERVAL 72 HOUR) WHERE id=?",order.id());
-        var before=mapper.getRepair(order.id());jobs.timeoutRepairOrders(48);var timeout=mapper.getRepair(order.id());
+        var before=mapper.getRepair(order.id());repairs.timeoutRepairOrders(48);var timeout=mapper.getRepair(order.id());
         assertEquals("timeout",timeout.status());assertEquals(before.revision()+1,timeout.revision());
         var stale=new RepairUpsertRequest(null,null,"ac",timeout.content(),timeout.reporter(),timeout.phone(),timeout.submitTime(),"completed","处理人",100,before.revision());
         assertThrows(ResourceConflictException.class,()->repairs.updateRepair(order.id(),stale));
         var fresh=new RepairUpsertRequest(null,null,"ac",timeout.content(),timeout.reporter(),timeout.phone(),timeout.submitTime(),"completed","处理人",100,timeout.revision());
-        var completed=repairs.updateRepair(order.id(),fresh);jobs.timeoutRepairOrders(48);
+        var completed=repairs.updateRepair(order.id(),fresh);repairs.timeoutRepairOrders(48);
         assertEquals("completed",mapper.getRepair(order.id()).status());assertEquals(timeout.revision()+1,completed.revision());
         assertThrows(IllegalArgumentException.class,()->repairs.updateRepair(order.id(),new RepairUpsertRequest(null,null,"ac",timeout.content(),timeout.reporter(),timeout.phone(),timeout.submitTime(),"processing","处理人",10,completed.revision())));
     }

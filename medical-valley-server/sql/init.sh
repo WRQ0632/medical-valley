@@ -73,11 +73,11 @@ DICT_COUNT=$(mysql "${MYSQL_ARGS[@]}" -N -e "SELECT COUNT(*) FROM \`${DB_NAME}\`
 ENTERPRISE_COUNT=$(mysql "${MYSQL_ARGS[@]}" -N -e "SELECT COUNT(*) FROM \`${DB_NAME}\`.mv_enterprise;")
 
 echo "初始化完成："
-echo "  业务表数量：${TABLE_COUNT}（预期 24）"
+echo "  业务表数量：${TABLE_COUNT}（预期 25）"
 echo "  字典数据：${DICT_COUNT} 行（预期 53）"
 echo "  企业种子数据：${ENTERPRISE_COUNT} 条（预期 60）"
 
-if [[ "${TABLE_COUNT}" != "24" || "${DICT_COUNT}" != "53" || "${ENTERPRISE_COUNT}" != "60" ]]; then
+if [[ "${TABLE_COUNT}" != "25" || "${DICT_COUNT}" != "53" || "${ENTERPRISE_COUNT}" != "60" ]]; then
     echo "警告：校验结果与预期不一致，请检查 ${BOOTSTRAP_SQL} 执行输出。" >&2
     exit 1
 fi

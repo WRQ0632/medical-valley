@@ -15,12 +15,14 @@ import {
   ElSelect,
 } from 'element-plus'
 
+import RepairHistoryDialog from '@/components/common/RepairHistoryDialog.vue'
+import { formatRepairMinutes, createHistoryLoader } from '@/utils/repairHistory'
 import { createManagedRepairSubmission } from '@/utils/repairSubmission'
 import { ApiError } from '@/api/http'
 import { useServerList } from '@/composables/useServerList'
 import { useListSummary } from '@/composables/useListSummary'
 
-import { ref, computed, onMounted, reactive, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, reactive, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Component } from 'vue'
 import VChart from 'vue-echarts'
@@ -37,7 +39,7 @@ import {
 
 import { REPAIR_BRAND_COLORS as BRAND_COLORS, useRepairChartOptions } from '@/composables/useRepairChartOptions'
 import { usePermission } from '@/composables/usePermission'
-import { DetailDialog, ParkSearchInput } from '@/components/common'
+import { ParkSearchInput } from '@/components/common'
 import { createRepair, deleteRepair, getRepairList, getRepairStats, updateRepair, type RepairItem, type RepairPayload, type RepairStats } from '@/services/repair'
 import { getDictLabel, getDictOptions } from '@/services/dict'
 import { exportCsv } from '@/utils/exportCsv'
@@ -99,7 +101,7 @@ const filteredRepairs = computed(() => repairs.value)
 const paginatedRepairs = computed(() => repairs.value)
 
 
-// 工单统计数据：工单无完成时间字段，因此按平均进度和完成率统计。
+// 时效来自服务端接收、首次处理及完成时间；只统计有效样本。
 const repairStats = ref<RepairStats>({
   pendingCount: 0,
   processingCount: 0,
@@ -134,7 +136,7 @@ const getStatusInfo = (status: RepairItem['status']) => {
   }
 }
 
-const loadRepairs = async () => { await Promise.all([reload(), loadSummary()]) }
+const loadRepairs = async () => { await Promise.all([reload(), loadSummary(), loadRepairStats()]) }
 
 /** 导出当前筛选条件下的全部工单记录为 CSV */
 const exporting = ref(false)
@@ -171,13 +173,18 @@ const handleExport = async () => {
   }
 }
 
+const timingError = ref(false)
+const timingLoading = ref(false)
+const statsLoader = createHistoryLoader<RepairStats>(() => localStorage.getItem('park-token'))
 const loadRepairStats = async () => {
-  try {
-    repairStats.value = await getRepairStats()
-  } catch (error) {
-    console.error(error)
-  }
+  timingLoading.value = true
+  timingError.value = false
+  await statsLoader.load(getRepairStats,
+    value => { repairStats.value = value },
+    () => { timingError.value = true },
+    () => { timingLoading.value = false })
 }
+onBeforeUnmount(() => statsLoader.cancel())
 
 /** 本地时区的当前时间，格式 YYYY-MM-DD HH:mm（toISOString 是 UTC，会偏 8 小时） */
 const localNowMinute = () => {
@@ -256,7 +263,6 @@ const submitRepair = async () => {
     }
     dialogVisible.value = false
     await loadRepairs()
-    void loadRepairStats()
   } catch (error) {
     if (error instanceof ApiError && error.status === 409) await loadRepairs()
     ElMessage({ message: error instanceof Error ? error.message : '报修保存失败', type: 'error', plain: true })
@@ -267,19 +273,9 @@ const submitRepair = async () => {
 
 /** 报修详情对话框 */
 const detailVisible = ref(false)
-const detailFields = ref<{ label: string; value: string | number | undefined }[]>([])
+const detailRepairId = ref<number | null>(null)
 const openDetail = (row: RepairItem) => {
-  detailFields.value = [
-    { label: '报修编号', value: row.repairNo },
-    { label: '类型', value: getTypeLabel(row.type) },
-    { label: '报修内容', value: row.content },
-    { label: '报修人', value: row.reporter },
-    { label: '联系电话', value: row.phone },
-    { label: '提交时间', value: row.submitTime },
-    { label: '状态', value: getStatusInfo(row.status).label },
-    { label: '处理人', value: row.handler },
-    { label: '进度', value: `${row.progress ?? 0}%` },
-  ]
+  detailRepairId.value = row.id
   detailVisible.value = true
 }
 
@@ -307,7 +303,6 @@ const handleAction = async (action: string, row?: RepairItem) => {
       await deleteRepair(row.id)
       ElMessage({ message: '报修已删除', type: 'success', plain: true })
       await loadRepairs()
-      void loadRepairStats()
     } catch (error) {
       if (error === 'cancel') return
       ElMessage({ message: error instanceof Error ? error.message : '报修删除失败', type: 'error', plain: true })
@@ -332,7 +327,6 @@ watch(() => route.query.create, maybeOpenCreate)
 onMounted(() => {
   resetRepairForm()
   void loadRepairs()
-  void loadRepairStats()
   maybeOpenCreate()
 })
 
@@ -423,6 +417,13 @@ onMounted(() => {
                   <span class="efficiency-item__label" title="全部报修中已完成的比例">完成比例</span>
                 </div>
               </div>
+            </div>
+            <p v-if="timingLoading" role="status">正在读取时效统计…</p>
+            <p v-else-if="timingError">时效统计读取失败 <el-button link type="primary" @click="loadRepairStats">重试</el-button></p>
+            <div v-else class="repair-timing" aria-label="真实时效统计">
+              <p>平均首次响应：{{ formatRepairMinutes(repairStats.timing?.avgResponseMinutes, repairStats.timing?.responseSampleCount) }}<small> · {{ repairStats.timing?.responseSampleCount ?? 0 }} 个样本</small></p>
+              <p>平均完成耗时：{{ formatRepairMinutes(repairStats.timing?.avgCompletionMinutes, repairStats.timing?.completionSampleCount) }}<small> · {{ repairStats.timing?.completionSampleCount ?? 0 }} 个样本</small></p>
+              <small>全量工单有效样本；从系统接收起算，历史缺失时间不计入。</small>
             </div>
             <v-chart class="bar-chart" :option="statusStatsOption" autoresize />
           </div>
@@ -558,7 +559,7 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitRepair">保存</el-button>
       </template>
     </el-dialog>
-    <DetailDialog v-model="detailVisible" title="报修详情" :fields="detailFields" />
+    <RepairHistoryDialog v-model="detailVisible" :repair-id="detailRepairId" scope="park" />
     <el-alert v-if="summaryError" :title="'暂时无法获取统计：' + summaryError" type="error" :closable="false" show-icon />
     <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
     <div v-loading="loading" style="min-height: 36px; margin-top: 16px">

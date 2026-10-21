@@ -60,7 +60,7 @@ public class RepairController {
     /**
      * 获取报修工单统计
      * 返回各状态工单数量、处理中平均进度和完成率
-     * （工单表无完成时间字段，不提供完成时效指标）
+     * 同时返回有效时间样本的实际响应/完成时效。
      *
      * @return ApiResponse 包含报修工单统计数据
      */
@@ -81,6 +81,12 @@ public class RepairController {
     @RequirePermission("repair:view")
     public ApiResponse<RepairItem> detail(@PathVariable long id) {
         return ApiResponse.success(repairService.getRepair(id));
+    }
+
+    @GetMapping("/{id}/history")
+    @RequirePermission("repair:view")
+    public ApiResponse<com.medicalvalley.server.modules.repair.RepairHistory> history(@PathVariable long id) {
+        return ApiResponse.success(repairService.getRepairHistory(id));
     }
 
     /**

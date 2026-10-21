@@ -62,13 +62,14 @@ const collections = {
     revision: 1,
     repairNo: 'MOCK-R' + i,
     userName: '测试企业',
+    reporter: '测试联系人',
     type: 'water',
     content: '公共区域照明检修 ' + i,
     location: 'A座一层',
     submitTime: today + ' 10:00:00',
     status: ['pending', 'processing', 'completed', 'timeout'][i % 4],
     handler: '模拟物业',
-    progress: i * 20,
+    progress: i === 4 ? 0 : i === 2 ? 100 : i * 20,
   })),
   feedbacks: make(4, (i) => ({
     id: i,
@@ -331,12 +332,28 @@ export async function mockApi(req, res) {
   if (path === '/api/contracts/amount-trend')
     return ok(res, { months: ['2026-09', '2026-10'], amounts: [12000, 24000] })
   if (path === '/api/contracts/expiring') return ok(res, { records: [], total: 0 })
+  const repairHistory = path.match(/^\/api\/(?:settlement\/)?repairs\/(\d+)\/history$/)
+  if (repairHistory) {
+    const repair = collections.repairs.find(item => item.id === Number(repairHistory[1]))
+    if (!repair) return fail(res, '报修记录不存在', 400)
+    if (scenario === 'history-error') return fail(res, '模拟处理记录读取失败', 500)
+    const legacy = repair.id === 4
+    return ok(res, {
+      repair,
+      timing: { id: repair.id, receivedAt: legacy ? null : today + ' 10:00:00', firstProcessedAt: legacy ? null : today + ' 10:12:30', completedAt: repair.status === 'completed' ? today + ' 11:00:00' : null },
+      events: legacy ? [] : [
+        { id: 2, action: 'updated', fromStatus: 'pending', status: 'processing', fromHandler: null, handler: '模拟物业', fromProgress: 0, progress: 20, actor: '测试管理员', occurredAt: today + ' 10:12:30', revision: 1 },
+        { id: 1, action: 'created', fromStatus: null, status: 'pending', fromHandler: null, handler: null, fromProgress: null, progress: 0, actor: '企业用户', occurredAt: today + ' 10:00:00', revision: 0 },
+      ],
+    })
+  }
   if (path === '/api/repairs/stats')
     return ok(res, {
       pendingCount: 1,
       processingCount: 1,
       completedCount: 1,
       timeoutCount: 1,
+      timing: { responseSampleCount: 2, avgResponseMinutes: 12.5, completionSampleCount: 1, avgCompletionMinutes: 60 },
       avgProgress: 50,
       completionRate: 25,
     })

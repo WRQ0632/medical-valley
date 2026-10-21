@@ -274,6 +274,16 @@ public class SettlementService {
         return PageResponse.of(records, total, page, pageSize);
     }
 
+    /** 历史查询同样使用核验enterprise_id或未绑定记录的owner分支，禁止按名称兜底。 */
+    @Transactional
+    public com.medicalvalley.server.modules.repair.RepairHistory getRepairHistory(String token, long id) {
+        var user = requireEnterpriseUser(token);
+        if (parkQueryMapper.countVisibleRepair(id,verifiedEnterpriseId(user),user.id()) != 1) {
+            throw new IllegalArgumentException("报修记录不存在或无权访问");
+        }
+        return repairService.getRepairHistory(id);
+    }
+
     // ==================== 意见反馈相关 ====================
 
     /**

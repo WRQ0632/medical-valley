@@ -26,15 +26,17 @@ public class StatusScheduler implements ApplicationRunner {
 
     private final StatusJobMapper statusJobMapper;
     private final AppJobsProperties jobsProperties;
+    private final com.medicalvalley.server.service.RepairService repairService;
 
     /**
      * 构造状态流转定时任务。
      * @param statusJobMapper 状态流转Mapper
      * @param jobsProperties 定时任务配置属性
      */
-    public StatusScheduler(StatusJobMapper statusJobMapper, AppJobsProperties jobsProperties) {
+    public StatusScheduler(StatusJobMapper statusJobMapper, AppJobsProperties jobsProperties, com.medicalvalley.server.service.RepairService repairService) {
         this.statusJobMapper = statusJobMapper;
         this.jobsProperties = jobsProperties;
+        this.repairService = repairService;
     }
 
     /**
@@ -65,7 +67,7 @@ public class StatusScheduler implements ApplicationRunner {
      */
     @Scheduled(cron = "0 23 * * * *")
     public void refreshRepairStatus() {
-        int timeout = statusJobMapper.timeoutRepairOrders(jobsProperties.getRepairTimeoutHours());
+        int timeout = repairService.timeoutRepairOrders(jobsProperties.getRepairTimeoutHours());
         log.info("[定时任务] 工单超时流转完成: 超时 {} 条（超时阈值 {} 小时）",
             timeout, jobsProperties.getRepairTimeoutHours());
     }

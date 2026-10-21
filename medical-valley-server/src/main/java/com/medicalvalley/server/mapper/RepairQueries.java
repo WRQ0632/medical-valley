@@ -140,9 +140,9 @@ public interface RepairQueries {
      */
     @Insert("""
         INSERT INTO mv_repair_order (
-          id, repair_no, repair_type, content, reporter, phone, submit_time, status, handler_name, progress, enterprise_name, enterprise_id
+          id, repair_no, repair_type, content, reporter, phone, submit_time, status, handler_name, progress, enterprise_name, enterprise_id, received_at
         ) VALUES (
-          #{id}, #{repairNo}, #{type}, #{content}, #{reporter}, #{phone}, #{submitTime}, #{status}, #{handler}, #{progress}, #{enterpriseName}, #{enterpriseId}
+          #{id}, #{repairNo}, #{type}, #{content}, #{reporter}, #{phone}, #{submitTime}, #{status}, #{handler}, #{progress}, #{enterpriseName}, #{enterpriseId}, CURRENT_TIMESTAMP(6)
         )
         """)
     int insertRepair(
@@ -171,6 +171,10 @@ public interface RepairQueries {
             reporter = #{reporter},
             phone = #{phone},
             submit_time = #{submitTime},
+            first_processed_at = CASE WHEN #{status} = 'processing' AND status <> 'processing'
+                THEN COALESCE(first_processed_at, CURRENT_TIMESTAMP(6)) ELSE first_processed_at END,
+            completed_at = CASE WHEN #{status} = 'completed' AND status <> 'completed'
+                THEN COALESCE(completed_at, CURRENT_TIMESTAMP(6)) ELSE completed_at END,
             status = #{status},
             handler_name = #{handler},
             progress = #{progress},

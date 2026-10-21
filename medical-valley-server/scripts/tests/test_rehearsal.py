@@ -146,7 +146,7 @@ class RehearsalTests(unittest.TestCase):
         path = next(self.base.glob('TEST-*.xml'))
         path.write_text(path.read_text().replace('/>', '><properties><property name="DB_PASSWORD" value="synthetic-private-value"/></properties></testsuite>'))
         result = summarize(self.base)
-        self.assertEqual(result, {'tests': 7, 'failures': 0, 'errors': 0, 'skipped': 0})
+        self.assertEqual(result, {'tests': len(DATABASE_CLASSES), 'failures': 0, 'errors': 0, 'skipped': 0})
         self.assertNotIn('synthetic-private-value', json.dumps(result))
 
     def test_snapshot_detects_byte_change_but_normalizes_redundant_charset(self):
