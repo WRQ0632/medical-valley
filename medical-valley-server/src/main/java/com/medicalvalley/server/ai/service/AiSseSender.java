@@ -2,14 +2,18 @@ package com.medicalvalley.server.ai.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medicalvalley.server.ai.config.AiProperties;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-/** SSE 事件发送器，负责连接状态、截止时间与准入名额的生命周期。 */
+/**
+ * SSE 事件发送器，负责连接状态、截止时间与准入名额的生命周期。
+ */
 final class AiSseSender {
 
     private static final Logger log = LoggerFactory.getLogger(AiSseSender.class);
@@ -26,7 +30,7 @@ final class AiSseSender {
     private final java.util.concurrent.ScheduledFuture<?> hardDeadline;
 
     AiSseSender(SseEmitter emitter, AiAdmissionLimiter.Lease lease, ObjectMapper objectMapper,
-            java.util.concurrent.ScheduledThreadPoolExecutor deadlines, AiProperties properties) {
+                java.util.concurrent.ScheduledThreadPoolExecutor deadlines, AiProperties properties) {
         this.emitter = emitter;
         this.lease = lease;
         this.objectMapper = objectMapper;
@@ -45,7 +49,7 @@ final class AiSseSender {
         hardDeadline = deadlines.schedule(() -> {
             if (workFinished.get()) return;
             log.warn("AI 后台工作超过告警阈值（{}ms）仍未结束，保留准入名额等待实际结束",
-                properties.getHardRequestTimeoutMs());
+                    properties.getHardRequestTimeoutMs());
             completeConnection();
         }, properties.getHardRequestTimeoutMs(), java.util.concurrent.TimeUnit.MILLISECONDS);
     }
@@ -80,7 +84,8 @@ final class AiSseSender {
 
     /**
      * 发射确认事件（如报修起草表单）。payload 与对应业务提交接口请求体对齐。
-     * @param action 动作标识（如 repair:create）
+     *
+     * @param action  动作标识（如 repair:create）
      * @param payload 表单数据
      */
     boolean sendConfirm(String action, Map<String, Object> payload, String eventId) {
@@ -92,7 +97,9 @@ final class AiSseSender {
         return send(event);
     }
 
-    boolean isAlive() { return alive.get(); }
+    boolean isAlive() {
+        return alive.get();
+    }
 
     void complete() {
         if (!workFinished.compareAndSet(false, true)) return;

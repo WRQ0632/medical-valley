@@ -1,44 +1,35 @@
 # 当前任务交接
-- 任务 / 更新时间：postmerge-fixes-docs-pr / 2026-10-21
-- 状态：进行中。修复提交e9be15b已推送；本文随第二笔注释/文档提交推送，随后创建main目标PR并核对最终head真实CI。
+- 任务 / 更新时间：park-repair-timing-tool-pr / 2026-10-21
+- 状态：进行中。按新授权先单独提交三份格式修改与交接，再实现管理端助手报修时效输出、回归、推送与main目标PR/真实CI。
 - 工作目录：/Users/wangruiqing/Project/Project_Java/medical-valley
-- 当前分支：codex/post-merge-local-development，起点main@8705dca70b9ff1e6b231381031561867b01670b9。
+- 当前分支：codex/local-development-after-pr3
+- 基线：d2ae0d7fa54e91fd967faa85dcf7bff031728e25（本地main、origin/main、新分支HEAD一致）。
 
 ## 目标与完成标准
-按用户要求分析项目后更新代码注释和md：对照实现纠正过时描述、明确边界、保留历史验收和已有未提交成果。本轮不改业务行为、不部署、不执行迁移、不连接业务库/读取backups、不调用真实模型API。
+按用户授权检查并保留KnowledgeService.java和交接，确认本地main无独有提交后同步到d2ae0d7，整理后续开发分支。期间新增的用户源码修改也须保留。暂不部署、不执行迁移，不连接127.0.0.1:3306/medical_valley或读取backups，不调用真实模型API。不提交或推送用户未提交成果。
 
 ## 已完成与当前变更
-- 静态核对后端配置、认证、报修/统计/聊天记录，前端HTTP、共享分页/汇总/轨迹加载以及对应文档。不宣称全库安全审计或新的业务动态验收。
-- 15个Java/TS文件仅增改注释：RepairService、RepairHistoryQueries、RepairStatsResponse、RepairTimingStats、ListSummaryController、StartupSafetyEnvironmentPostProcessor、AppJobsProperties、StatusScheduler、AuthInterceptor、ChatRecordService；前端api/http、useServerList、useListSummary、services/repair、utils/repairHistory。
-- 注释说明身份/幂等凭证、revision先检查、无变化更新、同事务事件、直接完成/未知时间、全量统计、最近100条、级联删除及回调失效不等于取消网络等真实约束。
-- 更新根/前端README及docs/01、02、03、04、06、07、15和sql/README：纠正25表、无默认数据源、双作业开关、合同签订趋势、可空JSON和分页/限量列表区别；团队入口与历史证据阅读规则见docs/README和docs/30。
-- 新增可跟踪medical-valley-server/README.md；原HELP.md受.gitignore忽略，仅本机同步更正，不强制跟踪。AI知识正文与历史验收报告保留原始语义，不随意修改业务承诺/历史数字。
+- 初始工作区为原开发分支176a901，仅HANDOFF.md和KnowledgeService.java未提交；检查期间新增AiSseSender.java、ModelCatalogService.java。保护断言检测到新增修改后，在暂存/切换之前中止；用户明确确认暂停编辑后才继续。
+- 已备份三份源码与原交接，备份目录：/private/tmp/mv-local-baseline-20261021-x3iug_wj。manifest.json记录原路径、SHA256和还原信息；uncommitted.patch为最初两份差异，新增两份源码以原文件备份保存，不把初始patch误称覆盖全部改动。
+- 三份源码与原HEAD静态词法比较：排除注释和源码空白、保留字符串内容后，可执行token完全一致。变化是换行、缩进、拆分同一行语句与注释格式；本轮不修改这些源码、不声称它们是新功能修复。
+- fetch后main8705dca与origin/main左右计数0/3，ancestor检查成功，无本地独有提交；使用merge --ff-only d2ae0d7同步，未reset、rebase或cherry-pick。
+- 从最新main建立codex/local-development-after-pr3。使用仅含四份指定文件的临时stash保留改动，在新分支恢复后逐字节验证成功，才移除本次临时stash；原有stash不动。
+- 三份源码原样保留未暂存；交接在验证还原成功后更新为当前现场。没有commit、push、新PR、数据库/应用启动或模型调用。
 
 ## 验证证据
-- 本轮前后源码快照/private/tmp/mv-comments-source-before.json；脚本/private/tmp/mv-verify-comments-docs.py剥离注释并保留字符串后比较：15文件可执行内容与本轮开始时完全一致（包含已存在的上一轮修复，不与HEAD混淆）。
-- 上述脚本检查42份Markdown本地文件链接，无缺失；git diff --check通过。仅验证文件目标，不声称外链/全部锚点或Markdown渲染已验收。
-- 后端目录APP_AI_ENABLED=false APP_JOBS_ENABLED=false APP_JOBS_RUN_ON_STARTUP=false ./mvnw -o -DskipTests compile：208个主源码重编译成功；日志/private/tmp/mv-comments-docs-compile.log。仅编译，不启动应用，不运行DB套件。
-- 前端目录npm run lint：oxlint/eslint均成功，0警告/错误；日志/private/tmp/mv-comments-docs-web-lint.log。注释修改未重复运行前端构建/业务测试。
-
-## 保留的上一轮成果与独立证据
-- PR #1已Merged到main8705dca，main push CI https://github.com/WRQ0632/medical-valley/actions/runs/39559565874 前端1分1秒、后端2分24秒Success；不是本轮新增CI。候选62dbfaa及开发b428acc保留。
-- 本地main先核实无独有提交（0/27），再ff-only同步8705dca，新建当前分支；当前main与origin/main一致。本轮不修改这些分支或远端。
-- 本地IDE JDK缺配置：已恢复被忽略的.idea/misc.xml，指向本机JDK21；仍须用户核实IDE重新加载，无应用启动。
-- 统计绑定修复：ListSummaryController显式@PathVariable("resource")，pom明确parameters=true；新增ListSummaryBindingTest刻意无参数名编译真实Controller，以standalone MockMvc复现修复前相同异常。修复后与原ListSummaryControllerTest共5项通过、0跳过；日志/private/tmp/mv-summary-binding-{before,after}.log。Mapper为mock，无数据源。
-- ApplyTaskIntegrationTest唯一旧@SpyBean已替换@MockitoSpyBean；47个测试源码编译成功，指定5项无DB测试通过。日志/private/tmp/mv-mockito-spybean-migration.log；其DB集成用例未执行，不能称为重新验收。
-- ChatRecordService改为.<ChatMessage>map，去掉冗余cast，编译通过；日志/private/tmp/mv-chat-record-cast-compile.log。此行为表达式清理属于上一轮，不计为本轮注释改动。
-- 合并状态、审批/目标环境docs27～29及新开发清单docs30均保留，历史测试数字按提交区分。
+- 本轮原件恢复核对：四文件SHA256均与暂存前一致；KnowledgeService与任务起点原件完全一致。manifest.json的restoration_verified=true；随后仅HANDOFF按本任务要求更新。
+- git rev-list --left-right --count main...origin/main最终为0/0；main、当前HEAD及origin/main完整SHA均为上述d2ae0d7。最终git status仅HANDOFF及三份源码未提交，索引为空；git diff --check通过。
+- 当前基线历史CI：https://github.com/WRQ0632/medical-valley/actions/runs/39566996266 ，main d2ae0d7的push Success（前端58秒、隔离MySQL9.7后端2分28秒），PR #3已Merged。不是本轮新运行，也不覆盖未提交格式修改。
+- 本轮仅Git/文件保全与静态比较，未重新编译、运行业务或数据库测试；不把本轮检查称为新CI/模型/部署验收。
 
 ## 未完成与下一步
-注释/文档实现已完成。当前授权下一步：提交推送第二笔注释文档，创建main目标PR，核对最终head真实CI；有失败则修复。浏览器正被用户操作时先推进独立工作。使用中的IDE重新构建后页面是否恢复仍待用户复验，agent不得请求其业务后端。后续功能优先建议仍为docs/30中的ParkStatsTools真实时效输出，不在本轮自动实现。
+本轮无待办。可以在当前分支继续本地开发；三份源码格式变化仍未提交，后续若提交应与业务功能分开。新功能范围仍需用户选定，先前建议为ParkStatsTools报修真实耗时/样本输出，未自动实现。无需继续暂停IDE编辑。
 
 ## 决策与待核实假设
-最终head需单独核对CI，PR身份与运行链接另记PR现场/本次回复，避免自引用提交循环。当前文档与注释是代码静态核对结果；真实模型、正式目标环境/实际schema、发布件选择、业务备份可恢复性和部署仍未验收。无其他人工评审人，不将CI/agent替代人工Approve。源码中缺参数名的成因更可能是IDE编译或旧class覆盖，但具体覆盖过程未证实，不能写成Maven父配置默认错误。
+本地main安全同步不代表发布授权。目标环境、实际schema迁移、正式交付件、业务备份恢复和真实模型质量仍待后续核对。当前开发分支未推送；旧开发、候选和main远端均未被本轮修改。旧文档中的分支名是当时快照，接手以本文件与git实际状态为准。
 
 ## 运行资源与清理
-本轮未新建应用、数据库、浏览器或模型进程，不访问或停止用户已有服务。Maven及npm检查已结束。仓库外无凭据快照/脚本见上述路径与/private/tmp/mv-refresh-{comments,project-docs}.py；早前临时库/服务已清理。不读取本地敏感数据源或业务备份，不调用模型。
+本轮未启动应用、数据库、浏览器或模型，也未检查/停止用户已有服务。仓库外保留/private/tmp/mv-local-baseline-20261021-x3iug_wj的原件、manifest及进度交接用于恢复，未写入仓库；本次临时stash已删除。/private/tmp/mv-local-baseline-current-path.txt仅保存该无凭据备份路径。原始完整交接在该目录HANDOFF.md，进度版本为HANDOFF.in-progress.md。
 
-## 本轮交付授权与现场
-用户明确授权提交推送、创建main目标PR与失败修复；暂不合并、不部署。远端main与当前分支起点仍为8705dca；gh未登录，沿用已有Chrome GitHub登录创建PR，不导出凭据。准备将参数绑定/编译参数/SpyBean迁移/泛型清理及回归作为首个提交，注释与md作为第二个提交。
-
-本轮首笔修复：e9be15b，5文件80增5删，已推送origin/codex/post-merge-local-development。部分暂存从HEAD生成仅业务差异，保留工作区注释，防止同文件注释混入首笔。最新无DB5项回归日志/private/tmp/mv-postmerge-pr-unit.log；gh仍未登录，浏览器切换操作需在已有GitHub登录下完成，不读取凭据。
+## 本轮新授权
+用户授权先单独提交格式修改和交接，再补齐ParkStatsTools报修真实时效/样本输出与回归，完成后推送当前分支、创建main目标PR并核对真实CI。暂不合并、不部署，业务库/备份/真实模型API禁区不变。fetch核实当前基线与origin/main均为d2ae0d7，无新增提交；本轮格式文件可执行token重新核对一致。

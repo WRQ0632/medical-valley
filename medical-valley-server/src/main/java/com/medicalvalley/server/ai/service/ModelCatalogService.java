@@ -4,8 +4,10 @@ import com.medicalvalley.server.ai.mapper.AiModelConfigMapper;
 import com.medicalvalley.server.ai.config.AiProperties;
 import com.medicalvalley.server.ai.modules.ModelCatalogItem;
 import com.medicalvalley.server.ai.modules.ModelCatalogRequest;
+
 import java.net.URI;
 import java.util.List;
+
 import org.springframework.stereotype.Service;
 
 /**
