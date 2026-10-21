@@ -1,6 +1,14 @@
 <script setup lang="ts">
+import {
+  ElButton,
+  ElMessage,
+  ElForm,
+  ElFormItem,
+  ElIcon,
+  ElInput,
+} from 'element-plus'
+
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
 import { User, Phone, Clock, Lock, Edit } from '@element-plus/icons-vue'
 import {
   getSettlementProfile,
@@ -21,6 +29,7 @@ const savingPassword = ref(false)
 const activeSection = ref<'profile' | 'security'>('profile')
 
 const statusInfo = computed(() => {
+  if (profile.value && !profile.value.enterpriseVerified) return { label: '待核验', color: '#f97316' }
   const map: Record<string, { label: string; color: string }> = {
     active: { label: '正常', color: 'var(--success)' },
     pending: { label: '待审核', color: 'var(--warning)' },
@@ -77,6 +86,10 @@ const savePassword = async () => {
     ElMessage({ message: '新密码至少6位', type: 'warning', plain: true })
     return
   }
+  if (passwordForm.value.newPassword !== passwordForm.value.newPassword.trim()) {
+    ElMessage({ message: '新密码首尾不能包含空白字符', type: 'warning', plain: true })
+    return
+  }
   if (passwordForm.value.newPassword !== passwordForm.value.confirmPassword) {
     ElMessage({ message: '两次输入的新密码不一致', type: 'warning', plain: true })
     return
@@ -104,14 +117,9 @@ onMounted(() => {
 
 <template>
   <div class="profile">
-      <!-- 页面标题（与其他页面一致的卡片头） -->
-      <header class="profile-header">
-        <h1>企业资料</h1>
-        <p>查看和维护企业联系信息，修改登录密码</p>
-      </header>
-
-      <!-- 档案头 -->
-      <section class="hero" v-loading="loading" v-if="profile">
+      <!-- 档案头（页面身份由 hero 卡承担，标题在顶栏；v-loading 与 v-if 拆开，否则加载态不可见） -->
+      <div class="hero-wrapper" :class="{ 'hero-wrapper--loading': loading && !profile }" v-loading="loading">
+        <section class="hero" v-if="profile">
         <div class="hero__avatar">{{ profile.enterpriseName.charAt(0) }}</div>
         <div class="hero__main">
           <div class="hero__name-row">
@@ -133,39 +141,44 @@ onMounted(() => {
             </li>
             <li>
               <el-icon :size="13"><Clock /></el-icon>
-              <span class="meta-label">最后登录</span>
+              <span class="meta-label">最近登录</span>
               <b class="meta-value">{{ profile.lastLogin || '-' }}</b>
             </li>
           </ul>
-          <p class="hero__tip">账号与企业名称由园区统一管理，如需变更请联系园区管理人员</p>
+          <p class="hero__tip">修改账号或企业名称，请联系园区</p>
         </div>
-      </section>
+        </section>
+      </div>
 
       <!-- 设置区：左导航 + 右内容 -->
       <div class="settings-body">
-        <nav class="settings-nav">
+        <nav class="settings-nav" aria-label="资料设置">
           <button
+            type="button"
             class="settings-nav__item"
             :class="{ 'is-active': activeSection === 'profile' }"
+            :aria-pressed="activeSection === 'profile'"
             @click="activeSection = 'profile'"
           >
             <el-icon :size="15"><Edit /></el-icon>
-            基本资料
+            联系信息
           </button>
           <button
+            type="button"
             class="settings-nav__item"
             :class="{ 'is-active': activeSection === 'security' }"
+            :aria-pressed="activeSection === 'security'"
             @click="activeSection = 'security'"
           >
             <el-icon :size="15"><Lock /></el-icon>
-            安全设置
+            修改密码
           </button>
         </nav>
 
         <section class="settings-content">
           <template v-if="activeSection === 'profile'">
             <div class="settings-content__header">
-              <h3>基本资料</h3>
+              <h3>联系信息</h3>
               <p>园区将通过以下信息与您联系</p>
             </div>
             <el-form label-width="80px" class="settings-form">
@@ -183,8 +196,8 @@ onMounted(() => {
 
           <template v-else>
             <div class="settings-content__header">
-              <h3>安全设置</h3>
-              <p>定期更换密码可以保障账号安全</p>
+              <h3>修改密码</h3>
+              <p>输入原密码和新密码，保存修改</p>
             </div>
             <el-form label-width="80px" class="settings-form">
               <el-form-item label="原密码" required>
@@ -210,61 +223,45 @@ onMounted(() => {
 .profile {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  gap: 10px;
-  min-height: 0;
-  overflow: auto;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
   box-sizing: border-box;
 }
 
-/* 页面标题（与报修/反馈等页面一致的卡片头） */
-.profile-header {
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  flex-shrink: 0;
-}
-
-.profile-header h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.profile-header p {
-  margin: 2px 0 0;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-
 /* 档案头 */
+.hero-wrapper {
+  min-height: 0;
+}
+
+.hero-wrapper--loading {
+  /* 资料加载前保留遮罩的可见高度，加载完成后由卡片自身撑开 */
+  min-height: 160px;
+}
+
 .hero {
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 20px 22px;
-  border-radius: 12px;
-  background:
-    radial-gradient(600px 140px at 100% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent),
-    var(--bg-card);
-  border: 1px solid var(--border);
+  gap: 14px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--border);
 }
 
 .hero__avatar {
-  width: 60px;
-  height: 60px;
-  border-radius: 16px;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
   color: #fff;
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
 }
 
 .hero__main {
@@ -306,7 +303,7 @@ onMounted(() => {
   margin: 0;
   padding: 0;
   display: flex;
-  gap: 28px;
+  gap: 8px 20px;
   flex-wrap: wrap;
 }
 
@@ -336,64 +333,53 @@ onMounted(() => {
 /* 设置区 */
 .settings-body {
   display: flex;
+  flex-direction: column;
   gap: 14px;
-  align-items: flex-start;
+  min-width: 0;
 }
 
 .settings-nav {
-  width: 200px;
-  flex-shrink: 0;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  padding: 8px;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-wrap: wrap;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
 }
 
 .settings-nav__item {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  padding: 10px 12px;
+  padding: 8px 2px;
   border: none;
-  border-radius: 8px;
+  border-bottom: 2px solid transparent;
   background: transparent;
   font-size: 13px;
   color: var(--text-secondary);
   cursor: pointer;
   text-align: left;
-  transition: all 0.15s var(--ease-out);
+  transition: color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
 }
 
 .settings-nav__item:hover {
-  background: var(--bg-secondary);
-  color: var(--text-primary);
+  color: var(--accent);
 }
 
 .settings-nav__item.is-active {
-  background: var(--accent-soft);
+  border-bottom-color: var(--accent);
   color: var(--accent);
   font-weight: 600;
 }
 
 .settings-content {
-  flex: 1;
+  width: 100%;
   min-width: 0;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  padding: 18px 22px 14px;
 }
 
 .settings-content__header {
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border);
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .settings-content__header h3 {
@@ -410,7 +396,23 @@ onMounted(() => {
 }
 
 .settings-form {
-  padding-top: 18px;
-  max-width: 440px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 18px;
+  align-items: start;
+  padding-top: 16px;
+  max-width: 880px;
+}
+
+.settings-form :deep(.el-form-item:last-child) {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+
+@media (max-width: 900px) {
+  .settings-form {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 100%;
+  }
 }
 </style>

@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import {
+  ElButton,
+  ElIcon,
+} from 'element-plus'
+
+import {
   Bell,
   DataBoard,
   Document,
@@ -33,37 +38,37 @@ const router = useRouter()
 const portalCards: PortalCard[] = [
   {
     key: 'settlement',
-    title: '企业入驻服务平台',
-    roleTag: '企业办事入口',
-    description: '在线提交入驻申请，实时跟踪审批进度，掌握园区通知动态',
-    actionText: '进入平台',
-    secondaryText: '申请入驻',
+    title: '企业服务',
+    roleTag: '企业办事',
+    description: '申请入驻，查看合同和园区服务',
+    actionText: '企业登录',
+    secondaryText: '注册账号',
     path: '/settlement/login',
     secondaryPath: '/settlement/register',
     icon: OfficeBuilding,
     accent: 'is-service',
     tags: ['入驻申请', '进度跟踪', '消息通知'],
     capabilities: [
-      { text: '在线填写与提交入驻资料', icon: Document },
-      { text: '实时查看审批状态与结果', icon: Histogram },
-      { text: '及时接收审核进度通知', icon: Bell },
+      { text: '填写并提交入驻申请', icon: Document },
+      { text: '查看申请状态和审核结果', icon: Histogram },
+      { text: '查看园区发布的公告', icon: Bell },
     ],
   },
   {
     key: 'park',
-    title: '园区运营管理平台',
-    roleTag: '园区管理入口',
-    description: '集中管理园区企业、合同、报修、车位与公告发布等事务',
-    actionText: '管理员登录',
+    title: '园区管理',
+    roleTag: '园区管理',
+    description: '处理园区日常事务',
+    actionText: '管理登录',
     secondaryText: undefined,
     path: '/park/login',
     icon: DataBoard,
     accent: 'is-manage',
-    tags: ['企业管理', '协同处置', '运营发布'],
+    tags: ['园区企业', '报修处理', '园区公告'],
     capabilities: [
       { text: '入驻企业与合同统一管理', icon: OfficeBuilding },
-      { text: '报修请求与车位协同调度', icon: Setting },
-      { text: '园区公告信息发布管理', icon: Bell },
+      { text: '处理报修，登记车位信息', icon: Setting },
+      { text: '编写和发布园区公告', icon: Bell },
     ],
   },
 ]
@@ -94,8 +99,8 @@ const navigateTo = (path: string) => {
 
     <main class="portal-main">
       <section class="hero">
-        <h2 class="hero__title">选择业务入口</h2>
-        <p class="hero__subtitle">请选择要进入的业务系统，开始办理相关事务</p>
+        <h2 class="hero__title">选择入口</h2>
+        <p class="hero__subtitle">请选择企业服务或园区管理</p>
       </section>
 
       <section class="portal-grid">
@@ -156,7 +161,7 @@ const navigateTo = (path: string) => {
     </main>
 
     <footer class="portal-footer">
-      <p>© 2026 医疗智谷产业园综合管理平台 &nbsp;·&nbsp; <router-link to="/help">帮助中心</router-link></p>
+      <p>© 2026 医疗智谷产业园综合管理平台 &nbsp;·&nbsp; <router-link to="/help">使用帮助</router-link></p>
     </footer>
   </div>
 </template>

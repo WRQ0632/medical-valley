@@ -6,6 +6,8 @@ import com.medicalvalley.server.modules.settlement.SettlementContractItem;
 import com.medicalvalley.server.modules.settlement.SettlementRepairItem;
 import com.medicalvalley.server.service.SettlementService;
 import dev.langchain4j.agent.tool.Tool;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 企业端 AI 工具集。
@@ -14,6 +16,9 @@ import dev.langchain4j.agent.tool.Tool;
  * 数据隔离由 SettlementService 保证（enterprise_id 为主、名称兜底），只能查本企业数据。
  */
 public class SettlementTools {
+
+    /** 工具异常细节只落日志；返回给模型的失败文案固定，避免泄露内部实现（如 SQL 异常） */
+    private static final Logger log = LoggerFactory.getLogger(SettlementTools.class);
 
     /** 每次工具调用返回的最大条数 */
     private static final int TOOL_PAGE_SIZE = 5;
@@ -46,7 +51,8 @@ public class SettlementTools {
             }
             return sb.toString();
         } catch (Exception e) {
-            return "查询申请记录失败：" + e.getMessage();
+            log.warn("查询申请记录失败", e);
+            return "查询申请记录失败，请稍后重试";
         }
     }
 
@@ -72,7 +78,8 @@ public class SettlementTools {
             }
             return sb.toString();
         } catch (Exception e) {
-            return "查询合同记录失败：" + e.getMessage();
+            log.warn("查询合同记录失败", e);
+            return "查询合同记录失败，请稍后重试";
         }
     }
 
@@ -98,7 +105,8 @@ public class SettlementTools {
             }
             return sb.toString();
         } catch (Exception e) {
-            return "查询报修工单失败：" + e.getMessage();
+            log.warn("查询报修工单失败", e);
+            return "查询报修工单失败，请稍后重试";
         }
     }
 

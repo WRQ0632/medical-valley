@@ -1,48 +1,40 @@
 # medical-valley-web
 
-This template should help get you started developing with Vue 3 in Vite.
+园区管理平台 Vue 3 + TypeScript 前端，包含 `/park/**` 管理端与 `/settlement/**` 企业端。依赖版本与脚本以 `package.json`、锁文件为准，Node 要求 `^20.19.0 || >=22.12.0`。
 
-## Recommended IDE Setup
+## 启动与构建
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+在本目录执行：
 
-## Recommended Browser Setup
-
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Type Support for `.vue` Imports in TS
-
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
-
-```sh
-npm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
+```bash
+npm ci
 npm run dev
-```
-
-### Type-Check, Compile and Minify for Production
-
-```sh
 npm run build
+npm run preview
 ```
 
-### Lint with [ESLint](https://eslint.org/)
+开发默认地址 `http://localhost:5173`，构建输出 `dist/`。`build` 同时执行 vue-tsc 类型检查和 Vite 构建。复制 `.env.example` 并配置 `VITE_API_BASE_URL`，默认后端地址为 `http://localhost:8080`；该配置在构建时写入，生产部署需重新构建。当前无 Vite API 代理。
 
-```sh
+## 代码检查
+
+```bash
+npm run type-check
 npm run lint
 ```
+
+`npm run lint` / `npm run lint:check` 只检查，不改写源码；需要自动修复时显式运行 `npm run lint:fix`。`npm run format` 会格式化并写入 `src/`。
+
+## 主要入口
+
+- 管理端登录 `/park/login`；AI 设置 `/park/ai-setting`、知识库 `/park/knowledge` 仅 super。
+- 企业账号核验 `/park/enterprise-accounts`，super / park 可操作、property 只读。
+- 企业端注册与登录 `/settlement/register`、`/settlement/login`。注册不按企业名称自动授权，企业资料页显示核验状态。
+- 双端布局挂载 AI 聊天组件，支持 SSE、检索参考资料预览和企业端报修草稿确认；企业工作台还支持保存申请任务与材料并确认提交。聊天问答仍依赖模型或 mock，真实模型/RAG 质量和申请办理的目标环境浏览器流程尚未验收。前端显示 429 或超时错误，不自动重试聊天。
+
+菜单和路由显隐用于界面交互，实际授权以服务端校验为准。真实模型联调当前暂缓，mock 不执行真实 RAG。
+
+架构见 [前端架构](../docs/06-frontend-architecture.md)，启动与升级见 [部署配置](../docs/07-deployment-and-configuration.md)，全项目状态见 [根 README](../README.md)。
+
+## 分页回归测试
+
+在本目录运行 `npm test`。测试使用已有 Vue/TypeScript 依赖和 Node 内置测试器，无额外依赖；包括超过 500 条记录分页、远程筛选、旧响应、末页删除、统计错误、申请任务与会话行为。具体测试数以当前执行结果为准；分页与统计口径见 [分页与统计](../docs/14-server-pagination.md)，当前目标环境状态见 [项目说明](../README.md)。

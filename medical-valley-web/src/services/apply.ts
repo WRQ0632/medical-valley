@@ -1,8 +1,9 @@
+import { listQueryString, type ListQuery } from '@/composables/useServerList'
 /**
  * 入驻申请服务模块
  * 提供入驻申请单的增删改查操作
  */
-import { requestData } from '@/api/http'
+import { downloadParkFile, requestData } from '@/api/http'
 
 /**
  * 入驻申请记录结构
@@ -28,7 +29,7 @@ interface ApplyPageResponse {
  * 获取入驻申请列表
  * @returns 申请分页数据
  */
-export const getApplyList = () => requestData<ApplyPageResponse>('/api/applies')
+export const getApplyList = (query: ListQuery = {}) => requestData<ApplyPageResponse>(`/api/applies${listQueryString(query)}`)
 
 /**
  * 入驻申请创建/更新请求载荷
@@ -73,3 +74,29 @@ export const deleteApply = (id: number) =>
   requestData<null>(`/api/applies/${id}`, {
     method: 'DELETE',
   })
+
+// ==================== 申请材料 ====================
+
+/**
+ * 入驻申请材料记录（与企业端同结构）
+ */
+export interface ApplyMaterialItem {
+  id: number                              // 材料ID
+  applyId: number                         // 申请ID
+  fileName: string                        // 原始文件名
+  mimeType: string                        // 文件类型
+  sizeBytes: number                       // 文件大小（字节）
+  createdAt: string                       // 上传时间
+}
+
+/**
+ * 获取入驻申请材料列表（管理端）
+ * @param id - 申请ID
+ * @returns 材料列表
+ */
+export const listApplyMaterialsAdmin = (id: number) =>
+  requestData<ApplyMaterialItem[]>(`/api/applies/${id}/materials`)
+
+/** 下载申请材料原件，始终携带管理端认证头。 */
+export const downloadApplyMaterialAdmin = (id: number, material: ApplyMaterialItem) =>
+  downloadParkFile(`/api/applies/${id}/materials/${material.id}/download`, material.fileName)

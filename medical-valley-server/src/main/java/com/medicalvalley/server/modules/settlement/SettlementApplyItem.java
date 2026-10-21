@@ -12,6 +12,7 @@ package com.medicalvalley.server.modules.settlement;
  * @param address 地址
  * @param description 描述
  * @param status 状态
+ * @param reason 审核原因（驳回时展示给申请企业，无则为 null）
  * @param submitTime 提交时间
  */
 public record SettlementApplyItem(
@@ -25,6 +26,7 @@ public record SettlementApplyItem(
     String address,
     String description,
     String status,
+    String reason,
     String submitTime
 ) {
 }

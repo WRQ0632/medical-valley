@@ -1,11 +1,33 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, reactive } from 'vue'
+import {
+  ElAlert,
+  ElButton,
+  ElDialog,
+  ElMessage,
+  ElMessageBox,
+  ElForm,
+  ElFormItem,
+  ElIcon,
+  ElInput,
+  ElInputNumber,
+  ElOption,
+  ElPagination,
+  ElSelect,
+} from 'element-plus'
+
+import RepairHistoryDialog from '@/components/common/RepairHistoryDialog.vue'
+import { formatRepairMinutes, createHistoryLoader } from '@/utils/repairHistory'
+import { createManagedRepairSubmission } from '@/utils/repairSubmission'
+import { ApiError } from '@/api/http'
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
+import { ref, computed, onMounted, onBeforeUnmount, reactive, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import type { Component } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import VChart from 'vue-echarts'
 import {
   Plus,
-  Search,
   Download,
   View,
   Edit,
@@ -15,23 +37,25 @@ import {
   Warning,
 } from '@element-plus/icons-vue'
 
-import { useEcharts } from '@/composables/useEcharts'
+import { REPAIR_BRAND_COLORS as BRAND_COLORS, useRepairChartOptions } from '@/composables/useRepairChartOptions'
 import { usePermission } from '@/composables/usePermission'
+import { ParkSearchInput } from '@/components/common'
 import { createRepair, deleteRepair, getRepairList, getRepairStats, updateRepair, type RepairItem, type RepairPayload, type RepairStats } from '@/services/repair'
 import { getDictLabel, getDictOptions } from '@/services/dict'
+import { exportCsv } from '@/utils/exportCsv'
+import { confirmAndFetchAllPages } from '@/utils/exportConfirmation'
 
-const { isDark } = useEcharts()
 const { hasPermission } = usePermission()
 
 const searchQuery = ref('')
 const statusFilter = ref<string>('all')
 const typeFilter = ref<string>('all')
-const repairs = ref<RepairItem[]>([])
 const dialogVisible = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
 const currentRepair = ref<RepairItem | null>(null)
 const submitting = ref(false)
 const repairForm = reactive<RepairPayload>({
+  expectedRevision: 0,
   type: 'water',
   content: '',
   reporter: '',
@@ -42,101 +66,42 @@ const repairForm = reactive<RepairPayload>({
   progress: 0,
 })
 
-const statusOptions = [
+const statusOptions = computed(() => [
   { label: '全部状态', value: 'all' },
   ...getDictOptions('repair_status').map(d => ({ label: d.label, value: d.code })),
-]
-
-const typeOptions = [
-  { label: '全部类型', value: 'all' },
-  ...getDictOptions('repair_type').map(d => ({ label: d.label, value: d.code })),
-]
-
-const stats = computed(() => [
-  { label: getDictLabel('repair_status', 'pending'), value: repairs.value.filter(r => r.status === 'pending').length, gradient: 'orange' },
-  { label: getDictLabel('repair_status', 'processing'), value: repairs.value.filter(r => r.status === 'processing').length, gradient: 'blue' },
-  { label: getDictLabel('repair_status', 'completed'), value: repairs.value.filter(r => r.status === 'completed').length, gradient: 'cyan' },
-  { label: getDictLabel('repair_status', 'timeout'), value: repairs.value.filter(r => r.status === 'timeout').length, gradient: 'red' },
 ])
 
-const BRAND_COLORS = {
-  blue: '#3b82f6',
-  cyan: '#06b6d4',
-  purple: '#8b5cf6',
-  orange: '#f97316',
-  red: '#ef4444',
-}
+const typeOptions = computed(() => [
+  { label: '全部类型', value: 'all' },
+  ...getDictOptions('repair_type').map(d => ({ label: d.label, value: d.code })),
+  ...(getDictOptions('repair_type').some(d => d.code === 'other') ? [] : [{ label: '其他', value: 'other' }]),
+])
+
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('repair')
+const { records: repairs, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<RepairItem>(getRepairList, () => ({ keyword: searchQuery.value, status: statusFilter.value, type: typeFilter.value }), 10)
+
+const stats = computed(() => [
+  { label: getDictLabel('repair_status', 'pending'), value: (summary.value.byStatus['pending'] ?? 0), gradient: 'orange' },
+  { label: getDictLabel('repair_status', 'processing'), value: (summary.value.byStatus['processing'] ?? 0), gradient: 'blue' },
+  { label: getDictLabel('repair_status', 'completed'), value: (summary.value.byStatus['completed'] ?? 0), gradient: 'cyan' },
+  { label: getDictLabel('repair_status', 'timeout'), value: (summary.value.byStatus['timeout'] ?? 0), gradient: 'red' },
+])
 
 const typeColors = {
   water: { bg: '#dbeafe', color: '#2563eb' },
   ac: { bg: '#dcfce7', color: '#16a34a' },
   fire: { bg: '#fee2e2', color: '#dc2626' },
   access: { bg: '#fef3c7', color: '#d97706' },
+  other: { bg: '#f1f5f9', color: '#64748b' },
 }
 
-const typeChartColors = ['#2563eb', '#16a34a', '#dc2626', '#d97706']
+const filteredRepairs = computed(() => repairs.value)
 
-const filteredRepairs = computed(() => {
-  return repairs.value.filter((r) => {
-    const matchesSearch =
-      r.repairNo.includes(searchQuery.value) ||
-      r.content.includes(searchQuery.value) ||
-      r.reporter.includes(searchQuery.value)
-    const matchesStatus = statusFilter.value === 'all' || r.status === statusFilter.value
-    const matchesType = typeFilter.value === 'all' || r.type === typeFilter.value
-    return matchesSearch && matchesStatus && matchesType
-  })
-})
+const paginatedRepairs = computed(() => repairs.value)
 
-// 报修类型分布数据
-const typeDistribution = computed(() => {
-  const counts = { water: 0, ac: 0, fire: 0, access: 0 }
-  repairs.value.forEach(r => counts[r.type]++)
-  return [
-    { name: '水电维修', value: counts.water },
-    { name: '空调维护', value: counts.ac },
-    { name: '消防设施', value: counts.fire },
-    { name: '门禁系统', value: counts.access },
-  ]
-})
 
-// 报修类型分布饼图配置
-const pieOption = computed(() => ({
-  backgroundColor: 'transparent',
-  tooltip: {
-    trigger: 'item',
-    backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-    borderColor: 'var(--border)',
-    textStyle: { color: 'var(--text-primary)' },
-  },
-  legend: {
-    orient: 'vertical',
-    right: '5%',
-    top: 'center',
-    textStyle: { color: 'var(--text-secondary)', fontSize: 11 },
-  },
-  series: [{
-    type: 'pie',
-    radius: ['45%', '70%'],
-    center: ['35%', '50%'],
-    avoidLabelOverlap: false,
-    itemStyle: {
-      borderRadius: 6,
-      borderColor: isDark.value ? '#1e293b' : '#fff',
-      borderWidth: 2,
-    },
-    label: { show: false },
-    emphasis: {
-      label: { show: false },
-    },
-    data: typeDistribution.value.map((item, index) => ({
-      ...item,
-      itemStyle: { color: typeChartColors[index] },
-    })),
-  }],
-}))
-
-// 工单统计数据（工单无完成时间字段，以平均进度和完成率作为真实指标）
+// 时效来自服务端接收、首次处理及完成时间；只统计有效样本。
 const repairStats = ref<RepairStats>({
   pendingCount: 0,
   processingCount: 0,
@@ -145,59 +110,7 @@ const repairStats = ref<RepairStats>({
   avgProgress: 0,
   completionRate: 0,
 })
-
-// 各状态工单数量柱状图配置
-const statusStatsOption = computed(() => ({
-  backgroundColor: 'transparent',
-  tooltip: {
-    trigger: 'axis',
-    backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-    borderColor: 'var(--border)',
-    textStyle: { color: 'var(--text-primary)' },
-    formatter: '{b}: {c} 单'
-  },
-  grid: { left: '3%', right: '4%', bottom: '3%', top: '15%', containLabel: true },
-  xAxis: {
-    type: 'category',
-    data: [
-      getDictLabel('repair_status', 'pending'),
-      getDictLabel('repair_status', 'processing'),
-      getDictLabel('repair_status', 'completed'),
-      getDictLabel('repair_status', 'timeout'),
-    ],
-    axisLine: { show: false },
-    axisTick: { show: false },
-    axisLabel: { color: 'var(--text-secondary)', fontSize: 11 },
-  },
-  yAxis: {
-    type: 'value',
-    minInterval: 1,
-    axisLine: { show: false },
-    axisTick: { show: false },
-    axisLabel: { color: 'var(--text-muted)', fontSize: 10 },
-    splitLine: { lineStyle: { color: 'var(--border)', type: 'dashed' } },
-  },
-  series: [
-    {
-      type: 'bar',
-      data: [
-        { value: repairStats.value.pendingCount, itemStyle: { color: BRAND_COLORS.orange, borderRadius: [4, 4, 0, 0] } },
-        { value: repairStats.value.processingCount, itemStyle: { color: BRAND_COLORS.blue, borderRadius: [4, 4, 0, 0] } },
-        { value: repairStats.value.completedCount, itemStyle: { color: BRAND_COLORS.cyan, borderRadius: [4, 4, 0, 0] } },
-        { value: repairStats.value.timeoutCount, itemStyle: { color: BRAND_COLORS.red, borderRadius: [4, 4, 0, 0] } },
-      ],
-      barWidth: '40%',
-      label: {
-        show: true,
-        position: 'top',
-        formatter: '{c}',
-        color: 'var(--text-primary)',
-        fontSize: 12,
-        fontWeight: 'bold',
-      },
-    },
-  ],
-}))
+const { pieOption, statusStatsOption } = useRepairChartOptions(summary, repairStats)
 
 const getTypeLabel = (type: RepairItem['type']) => {
   return getDictLabel('repair_type', type)
@@ -223,31 +136,71 @@ const getStatusInfo = (status: RepairItem['status']) => {
   }
 }
 
-const loadRepairs = async () => {
+const loadRepairs = async () => { await Promise.all([reload(), loadSummary(), loadRepairStats()]) }
+
+/** 导出当前筛选条件下的全部工单记录为 CSV */
+const exporting = ref(false)
+const handleExport = async () => {
+  if (exporting.value) {
+    return
+  }
+  exporting.value = true
   try {
-    const data = await getRepairList()
-    repairs.value = data.records
+    const filters = {
+      keyword: searchQuery.value,
+      status: statusFilter.value,
+      type: typeFilter.value,
+    }
+    const all = await confirmAndFetchAllPages(getRepairList, filters, {
+      resource: '报修工单',
+      scope: '当前工单列表筛选结果（关键词、状态、类型）',
+      sensitiveFields: '报修内容、报修人姓名、联系电话和处理记录',
+    })
+    if (all === null) return
+    exportCsv(
+      `报修工单_${new Date().toISOString().slice(0, 10)}.csv`,
+      ['报修编号', '类型', '报修内容', '报修人', '联系电话', '提交时间', '状态', '处理人', '进度（%）'],
+      all.map((item) => [
+        item.repairNo, getTypeLabel(item.type), item.content, item.reporter, item.phone,
+        item.submitTime, getStatusInfo(item.status).label, item.handler ?? '', item.progress ?? 0,
+      ]),
+    )
+    ElMessage({ message: `已导出 ${all.length} 条工单记录`, type: 'success', plain: true })
   } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载报修数据失败', type: 'error', plain: true })
+    ElMessage({ message: error instanceof Error ? error.message : '导出失败', type: 'error', plain: true })
+  } finally {
+    exporting.value = false
   }
 }
 
+const timingError = ref(false)
+const timingLoading = ref(false)
+const statsLoader = createHistoryLoader<RepairStats>(() => localStorage.getItem('park-token'))
 const loadRepairStats = async () => {
-  try {
-    repairStats.value = await getRepairStats()
-  } catch (error) {
-    console.error(error)
-  }
+  timingLoading.value = true
+  timingError.value = false
+  await statsLoader.load(getRepairStats,
+    value => { repairStats.value = value },
+    () => { timingError.value = true },
+    () => { timingLoading.value = false })
+}
+onBeforeUnmount(() => statsLoader.cancel())
+
+/** 本地时区的当前时间，格式 YYYY-MM-DD HH:mm（toISOString 是 UTC，会偏 8 小时） */
+const localNowMinute = () => {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`
 }
 
 const resetRepairForm = () => {
+  repairForm.expectedRevision = 0
   currentRepair.value = null
   repairForm.type = 'water'
   repairForm.content = ''
   repairForm.reporter = ''
   repairForm.phone = ''
-  repairForm.submitTime = new Date().toISOString().slice(0, 16).replace('T', ' ')
+  repairForm.submitTime = localNowMinute()
   repairForm.status = 'pending'
   repairForm.handler = ''
   repairForm.progress = 0
@@ -259,6 +212,7 @@ const openRepairDialog = (mode: 'create' | 'edit', row?: RepairItem) => {
     resetRepairForm()
   } else {
     currentRepair.value = row
+    repairForm.expectedRevision = row.revision
     repairForm.type = row.type
     repairForm.content = row.content
     repairForm.reporter = row.reporter
@@ -266,12 +220,28 @@ const openRepairDialog = (mode: 'create' | 'edit', row?: RepairItem) => {
     repairForm.submitTime = row.submitTime
     repairForm.status = row.status
     repairForm.handler = row.handler ?? ''
-    repairForm.progress = row.progress ?? 0
+    repairForm.progress = row.status === 'completed' ? 100 : row.progress ?? 0
   }
   dialogVisible.value = true
 }
 
+const editableStatusOptions = computed(() => {
+  if (dialogMode.value === 'create') return statusOptions.value.filter(option => option.value === 'pending')
+  const allowed: Record<string, string[]> = {
+    pending: ['pending', 'processing', 'completed'], processing: ['processing', 'completed'],
+    timeout: ['timeout', 'processing', 'completed'], completed: ['completed'],
+  }
+  return statusOptions.value.filter(option => (allowed[currentRepair.value?.status ?? 'pending'] ?? []).includes(option.value))
+})
+watch(() => repairForm.status, status => {
+  if (status === 'completed') repairForm.progress = 100
+  else if (status === 'pending') repairForm.progress = 0
+  else if (status === 'processing' && (repairForm.progress ?? 0) >= 100) repairForm.progress = 99
+}, { flush: 'sync' })
+
+const managedSubmission = createManagedRepairSubmission()
 const submitRepair = async () => {
+  if (submitting.value) return
   if (!repairForm.content.trim() || !repairForm.reporter.trim()) {
     ElMessage({ message: '报修内容和报修人不能为空', type: 'warning', plain: true })
     return
@@ -284,30 +254,39 @@ const submitRepair = async () => {
   submitting.value = true
   try {
     if (dialogMode.value === 'create') {
-      await createRepair({ ...repairForm })
-      ElMessage({ message: '报修创建成功', type: 'success', plain: true })
+      await createRepair(managedSubmission.prepare({ ...repairForm }))
+      managedSubmission.reset()
+      ElMessage({ message: '报修已添加', type: 'success', plain: true })
     } else if (currentRepair.value) {
       await updateRepair(currentRepair.value.id, { ...repairForm })
-      ElMessage({ message: '报修更新成功', type: 'success', plain: true })
+      ElMessage({ message: '报修已保存', type: 'success', plain: true })
     }
     dialogVisible.value = false
     await loadRepairs()
-    void loadRepairStats()
   } catch (error) {
+    if (error instanceof ApiError && error.status === 409) await loadRepairs()
     ElMessage({ message: error instanceof Error ? error.message : '报修保存失败', type: 'error', plain: true })
   } finally {
     submitting.value = false
   }
 }
 
+/** 报修详情对话框 */
+const detailVisible = ref(false)
+const detailRepairId = ref<number | null>(null)
+const openDetail = (row: RepairItem) => {
+  detailRepairId.value = row.id
+  detailVisible.value = true
+}
+
 const handleAction = async (action: string, row?: RepairItem) => {
-  if (action === '新增报修') {
+  if (action === '添加报修') {
     openRepairDialog('create')
     return
   }
   if (!row) return
   if (action === '查看详情') {
-    ElMessage({ message: `${row.repairNo} · ${row.content}`, type: 'info', plain: true })
+    openDetail(row)
     return
   }
   if (action === '编辑') {
@@ -322,9 +301,8 @@ const handleAction = async (action: string, row?: RepairItem) => {
         cancelButtonText: '取消',
       })
       await deleteRepair(row.id)
-      ElMessage({ message: '报修删除成功', type: 'success', plain: true })
+      ElMessage({ message: '报修已删除', type: 'success', plain: true })
       await loadRepairs()
-      void loadRepairStats()
     } catch (error) {
       if (error === 'cancel') return
       ElMessage({ message: error instanceof Error ? error.message : '报修删除失败', type: 'error', plain: true })
@@ -332,11 +310,27 @@ const handleAction = async (action: string, row?: RepairItem) => {
   }
 }
 
+// 顶栏「新建」快捷入口带 create=1 跳转进来时，有权限则直接打开新建对话框
+const route = useRoute()
+const router = useRouter()
+const maybeOpenCreate = () => {
+  if (route.query.create !== '1') {
+    return
+  }
+  void router.replace({ query: {} })
+  if (hasPermission('repair:create')) {
+    openRepairDialog('create')
+  }
+}
+watch(() => route.query.create, maybeOpenCreate)
+
 onMounted(() => {
   resetRepairForm()
   void loadRepairs()
-  void loadRepairStats()
+  maybeOpenCreate()
 })
+
+
 </script>
 
 <template>
@@ -344,23 +338,24 @@ onMounted(() => {
     <!-- 页面头部 -->
     <header class="repair-header">
       <div class="repair-header__left">
-        <h1>报修管理</h1>
-        <p>管理园区设施报修信息，实时跟踪处理进度。</p>
+        <h1>报修处理</h1>
+        <p>查看报修，更新处理进度</p>
       </div>
       <div class="repair-header__actions">
-        <button class="btn btn--secondary">
+        <button class="btn park-button--secondary" :disabled="exporting" @click="handleExport">
           <el-icon :size="14"><Download /></el-icon>
-          导出数据
+          {{ exporting ? '导出中...' : '导出列表' }}
         </button>
-        <button v-if="hasPermission('repair:create')" class="btn btn--primary" @click="handleAction('新增报修')">
+        <button v-if="hasPermission('repair:create')" class="btn park-button--primary" @click="handleAction('添加报修')">
           <el-icon :size="14"><Plus /></el-icon>
-          新增报修
+          添加报修
         </button>
       </div>
     </header>
 
     <!-- 统计卡片 - 左侧竖条样式 -->
-    <section class="stats-row">
+    <p style="color: var(--text-secondary); font-size: 12px">统计包含全部记录，不受筛选影响</p>
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <div
         v-for="(stat, idx) in stats"
         :key="stat.label"
@@ -387,20 +382,20 @@ onMounted(() => {
     <section class="main-content">
       <!-- 左侧图表区域 -->
       <aside class="charts-panel">
-        <!-- 报修类型分布饼图 -->
+        <!-- 类型分布饼图 -->
         <div class="chart-card">
           <div class="chart-card__header">
-            <h3>报修类型分布</h3>
+            <h3>类型分布</h3>
           </div>
           <div class="chart-card__body">
             <v-chart class="pie-chart" :option="pieOption" autoresize />
           </div>
         </div>
 
-        <!-- 工单处理统计 -->
+        <!-- 处理统计 -->
         <div class="chart-card">
           <div class="chart-card__header">
-            <h3>工单处理统计</h3>
+            <h3>处理统计</h3>
           </div>
           <div class="chart-card__body">
             <div class="efficiency-stats">
@@ -410,7 +405,7 @@ onMounted(() => {
                 </div>
                 <div class="efficiency-item__info">
                   <span class="efficiency-item__value">{{ repairStats.avgProgress }}<small>%</small></span>
-                  <span class="efficiency-item__label">处理中平均进度</span>
+                  <span class="efficiency-item__label" title="处理中报修的平均进度">平均进度</span>
                 </div>
               </div>
               <div class="efficiency-item">
@@ -419,9 +414,16 @@ onMounted(() => {
                 </div>
                 <div class="efficiency-item__info">
                   <span class="efficiency-item__value">{{ repairStats.completionRate }}<small>%</small></span>
-                  <span class="efficiency-item__label">工单完成率</span>
+                  <span class="efficiency-item__label" title="全部报修中已完成的比例">完成比例</span>
                 </div>
               </div>
+            </div>
+            <p v-if="timingLoading" role="status">正在读取时效统计…</p>
+            <p v-else-if="timingError">时效统计读取失败 <el-button link type="primary" @click="loadRepairStats">重试</el-button></p>
+            <div v-else class="repair-timing" aria-label="真实时效统计">
+              <p>平均首次响应：{{ formatRepairMinutes(repairStats.timing?.avgResponseMinutes, repairStats.timing?.responseSampleCount) }}<small> · {{ repairStats.timing?.responseSampleCount ?? 0 }} 个样本</small></p>
+              <p>平均完成耗时：{{ formatRepairMinutes(repairStats.timing?.avgCompletionMinutes, repairStats.timing?.completionSampleCount) }}<small> · {{ repairStats.timing?.completionSampleCount ?? 0 }} 个样本</small></p>
+              <small>全量工单有效样本；从系统接收起算，历史缺失时间不计入。</small>
             </div>
             <v-chart class="bar-chart" :option="statusStatsOption" autoresize />
           </div>
@@ -432,14 +434,11 @@ onMounted(() => {
       <div class="repair-panel">
         <!-- 筛选栏 -->
         <div class="filter-bar">
-          <div class="search-box">
-            <el-icon :size="16"><Search /></el-icon>
-            <input
-              v-model="searchQuery"
-              type="text"
-              placeholder="搜索报修编号、内容、报修人..."
-            />
-          </div>
+          <ParkSearchInput
+            v-model="searchQuery"
+            class="search-box"
+            placeholder="搜索报修编号、内容、报修人..."
+          />
           <div class="filter-controls">
             <el-select v-model="typeFilter" class="type-select">
               <el-option v-for="opt in typeOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
@@ -453,7 +452,7 @@ onMounted(() => {
         <!-- 报修卡片列表 -->
         <div class="repair-list">
           <div
-            v-for="item in filteredRepairs"
+            v-for="item in paginatedRepairs"
             :key="item.id"
             class="repair-card"
             :class="{ 'repair-card--timeout': item.status === 'timeout' }"
@@ -501,7 +500,7 @@ onMounted(() => {
               <button class="action-btn" title="查看详情" @click="handleAction('查看详情', item)">
                 <el-icon :size="14"><View /></el-icon>
               </button>
-              <button v-if="hasPermission('repair:update')" class="action-btn" title="编辑" @click="handleAction('编辑', item)">
+              <button v-if="hasPermission('repair:update') || hasPermission('repair:process')" class="action-btn" title="编辑" @click="handleAction('编辑', item)">
                 <el-icon :size="14"><Edit /></el-icon>
               </button>
               <button v-if="hasPermission('repair:delete')" class="action-btn action-btn--danger" title="删除" @click="handleAction('删除', item)">
@@ -516,53 +515,43 @@ onMounted(() => {
           </div>
         </div>
 
-        <!-- 分页 -->
-        <div class="pagination-bar">
-          <span class="pagination-info">共 {{ filteredRepairs.length }} 条数据</span>
-          <div class="pagination">
-            <button class="pagination-btn" disabled>&lt;</button>
-            <button class="pagination-btn is-active">1</button>
-            <button class="pagination-btn">2</button>
-            <button class="pagination-btn">&gt;</button>
-          </div>
-        </div>
       </div>
     </section>
 
     <el-dialog
       v-model="dialogVisible"
-      :title="dialogMode === 'create' ? '新增报修' : '编辑报修'"
+      :title="dialogMode === 'create' ? '添加报修' : '编辑报修'"
       width="560px"
       destroy-on-close
-    >
-      <el-form label-width="88px">
-        <el-form-item label="报修类型">
+     align-center append-to-body>
+      <el-form label-position="top" class="dialog-form-grid">
+        <el-form-item label="报修类型" label-position="top">
           <el-select v-model="repairForm.type" style="width: 100%">
             <el-option v-for="item in typeOptions.slice(1)" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="报修内容">
+        <el-form-item label="报修内容" label-position="top">
           <el-input v-model="repairForm.content" type="textarea" :rows="3" />
         </el-form-item>
-        <el-form-item label="报修人">
+        <el-form-item label="报修人" label-position="top">
           <el-input v-model="repairForm.reporter" />
         </el-form-item>
-        <el-form-item label="联系电话">
+        <el-form-item label="联系电话" label-position="top">
           <el-input v-model="repairForm.phone" />
         </el-form-item>
-        <el-form-item label="提交时间">
-          <el-input v-model="repairForm.submitTime" placeholder="YYYY-MM-DD HH:mm" />
+        <el-form-item label="提交时间" label-position="top">
+          <el-input :disabled="dialogMode === 'edit'" v-model="repairForm.submitTime" placeholder="YYYY-MM-DD HH:mm" />
         </el-form-item>
-        <el-form-item label="处理状态">
+        <el-form-item label="处理状态" label-position="top">
           <el-select v-model="repairForm.status" style="width: 100%">
-            <el-option v-for="item in statusOptions.slice(1)" :key="item.value" :label="item.label" :value="item.value" />
+            <el-option v-for="item in editableStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="处理人">
+        <el-form-item label="处理人" label-position="top">
           <el-input v-model="repairForm.handler" />
         </el-form-item>
-        <el-form-item label="处理进度">
-          <el-input-number v-model="repairForm.progress" :min="0" :max="100" style="width: 100%" />
+        <el-form-item label="处理进度（%）" label-position="top">
+          <el-input-number :controls="false" v-model="repairForm.progress" :disabled="repairForm.status === 'pending' || repairForm.status === 'completed'" :min="0" :max="repairForm.status === 'processing' ? 99 : 100" style="width: 100%" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -570,550 +559,14 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitRepair">保存</el-button>
       </template>
     </el-dialog>
+    <RepairHistoryDialog v-model="detailVisible" :repair-id="detailRepairId" scope="park" />
+    <el-alert v-if="summaryError" :title="'暂时无法获取统计：' + summaryError" type="error" :closable="false" show-icon />
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
+    <div v-loading="loading" style="min-height: 36px; margin-top: 16px">
+      <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+        :disabled="loading" layout="total, prev, pager, next, jumper" />
+    </div>
   </div>
 </template>
 
-<style scoped>
-.repair {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  gap: 8px;
-  min-height: 0;
-  box-sizing: border-box;
-}
-
-/* 页面头部 */
-.repair-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  flex-shrink: 0;
-}
-
-.repair-header__left h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.repair-header__left p {
-  margin: 2px 0 0;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-
-.repair-header__actions {
-  display: flex;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-/* 按钮 */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s var(--ease-out);
-}
-
-.btn--secondary {
-  border: 1px solid var(--border);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-}
-
-.btn--secondary:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.btn--primary {
-  border: none;
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
-  color: #fff;
-  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.3);
-}
-
-.btn--primary:hover {
-  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
-}
-
-/* 统计卡片 - 左侧竖条样式 */
-.stats-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.stat-card {
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  position: relative;
-  overflow: hidden;
-}
-
-.stat-card__bar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 4px;
-  height: 100%;
-  background: var(--stat-color);
-  border-radius: 12px 0 0 12px;
-}
-
-.stat-card__icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--stat-color) 15%, transparent);
-  color: var(--stat-color);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: 4px;
-}
-
-.stat-card__content {
-  display: flex;
-  flex-direction: column;
-}
-
-.stat-card__value {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.stat-card__label {
-  font-size: 11px;
-  color: var(--text-secondary);
-  margin-top: 2px;
-}
-
-/* 主体区域 */
-.main-content {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  gap: 8px;
-}
-
-/* 左侧图表面板 */
-.charts-panel {
-  width: 280px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.chart-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
-}
-
-.chart-card__header {
-  padding: 12px 14px 8px;
-  border-bottom: 1px solid var(--border);
-}
-
-.chart-card__header h3 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.chart-card__body {
-  padding: 12px;
-  flex: 1;
-  min-height: 0;
-}
-
-.pie-chart {
-  height: 160px;
-}
-
-.bar-chart {
-  height: 100px;
-}
-
-/* 时效统计 */
-.efficiency-stats {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.efficiency-item {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  background: var(--bg-secondary);
-  border-radius: 8px;
-}
-
-.efficiency-item__icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.efficiency-item__info {
-  display: flex;
-  flex-direction: column;
-}
-
-.efficiency-item__value {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.2;
-}
-
-.efficiency-item__value small {
-  font-size: 10px;
-  font-weight: 400;
-  color: var(--text-secondary);
-  margin-left: 2px;
-}
-
-.efficiency-item__label {
-  font-size: 10px;
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-
-/* 右侧报修面板 */
-.repair-panel {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/* 筛选栏 */
-.filter-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  flex-shrink: 0;
-}
-
-.search-box {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  max-width: 280px;
-  padding: 0 12px;
-  height: 34px;
-  border-radius: 8px;
-  background: var(--bg-secondary);
-  color: var(--text-muted);
-}
-
-.search-box input {
-  flex: 1;
-  border: none;
-  background: transparent;
-  font-size: 13px;
-  color: var(--text-primary);
-  outline: none;
-}
-
-.search-box input::placeholder {
-  color: var(--text-muted);
-}
-
-.filter-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.type-select,
-.status-select {
-  width: 110px;
-}
-
-/* 报修卡片列表 */
-.repair-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-  padding-right: 4px;
-}
-
-.repair-card {
-  display: flex;
-  flex-direction: column;
-  padding: 14px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  transition: all 0.2s var(--ease-out);
-  position: relative;
-}
-
-.repair-card:hover {
-  border-color: var(--accent);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-
-.repair-card--timeout {
-  border-color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 3%, var(--bg-card));
-}
-
-.repair-card__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.repair-card__type {
-  padding: 3px 10px;
-  border-radius: 20px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.repair-card__status {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.repair-card__no {
-  margin-bottom: 6px;
-}
-
-.repair-no {
-  font-family: monospace;
-  font-size: 12px;
-  padding: 2px 8px;
-  background: var(--bg-secondary);
-  border-radius: 4px;
-  color: var(--text-secondary);
-}
-
-.repair-card__content {
-  margin: 0 0 10px;
-  font-size: 13px;
-  color: var(--text-primary);
-  line-height: 1.5;
-}
-
-.repair-card__info {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.repair-card__info span {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-/* 进度条 */
-.repair-card__progress {
-  margin-top: 12px;
-  padding: 10px;
-  background: var(--bg-secondary);
-  border-radius: 8px;
-}
-
-.progress-header {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: var(--text-secondary);
-  margin-bottom: 6px;
-}
-
-.progress-bar {
-  height: 6px;
-  background: var(--border);
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  background: var(--accent);
-  border-radius: 3px;
-  transition: width 0.3s ease;
-}
-
-.progress-handler {
-  margin-top: 6px;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.repair-card__complete {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 12px;
-  padding: 8px 12px;
-  background: var(--success-bg);
-  color: var(--success);
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.repair-card__actions {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  display: flex;
-  gap: 4px;
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-
-.repair-card:hover .repair-card__actions {
-  opacity: 1;
-}
-
-.action-btn {
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: 6px;
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s var(--ease-out);
-}
-
-.action-btn:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.action-btn--danger:hover {
-  background: var(--danger-bg);
-  color: var(--danger);
-}
-
-/* 空状态 */
-.empty-state {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  color: var(--text-muted);
-  padding: 40px;
-}
-
-.empty-state p {
-  margin: 0;
-  font-size: 14px;
-}
-
-/* 分页 */
-.pagination-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  flex-shrink: 0;
-}
-
-.pagination-info {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.pagination {
-  display: flex;
-  gap: 4px;
-}
-
-.pagination-btn {
-  min-width: 32px;
-  height: 32px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 13px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s var(--ease-out);
-}
-
-.pagination-btn:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.pagination-btn.is-active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-
-.pagination-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-</style>
+<style scoped src="./index.css"></style>

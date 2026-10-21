@@ -1,6 +1,25 @@
 <script setup lang="ts">
+import {
+  ElAlert,
+  ElButton,
+  ElDatePicker,
+  ElDialog,
+  ElDrawer,
+  ElMessage,
+  ElMessageBox,
+  ElForm,
+  ElFormItem,
+  ElIcon,
+  ElInput,
+  ElOption,
+  ElPagination,
+  ElSelect,
+} from 'element-plus'
+
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
 import { ref, computed, onMounted, reactive } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Plus,
   Download,
@@ -14,11 +33,17 @@ import {
   deleteApply,
   getApplyList,
   updateApply,
+  downloadApplyMaterialAdmin,
+  listApplyMaterialsAdmin,
   type ApplyItem,
+  type ApplyMaterialItem,
   type ApplyPayload,
 } from '@/services/apply'
 import { usePermission } from '@/composables/usePermission'
 import { getDictLabel } from '@/services/dict'
+import { exportCsv } from '@/utils/exportCsv'
+import { confirmAndFetchAllPages } from '@/utils/exportConfirmation'
+import { getLocalToday } from '@/utils/date'
 
 const { hasPermission } = usePermission()
 
@@ -32,7 +57,6 @@ interface KanbanColumn {
 
 const drawerVisible = ref(false)
 const currentRecord = ref<ApplyItem | null>(null)
-const applyRecords = ref<ApplyItem[]>([])
 const dialogVisible = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
 const submitting = ref(false)
@@ -46,11 +70,15 @@ const applyForm = reactive<ApplyPayload>({
 })
 
 // 统计卡片数据
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('apply')
+const { records: applyRecords, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<ApplyItem>(getApplyList, () => ({  }), 20)
+
 const stats = computed(() => [
-  { label: '待审核', value: applyRecords.value.filter(r => r.status === 'pending').length, color: '#f97316' },
-  { label: '审核中', value: applyRecords.value.filter(r => r.status === 'processing').length, color: '#3b82f6' },
-  { label: '已通过', value: applyRecords.value.filter(r => r.status === 'approved').length, color: '#22c55e' },
-  { label: '已拒绝', value: applyRecords.value.filter(r => r.status === 'rejected').length, color: '#ef4444' },
+  { label: '待审核', value: (summary.value.byStatus['pending'] ?? 0), color: '#f97316' },
+  { label: '审核中', value: (summary.value.byStatus['processing'] ?? 0), color: '#3b82f6' },
+  { label: '已通过', value: (summary.value.byStatus['approved'] ?? 0), color: '#22c55e' },
+  { label: '已拒绝', value: (summary.value.byStatus['rejected'] ?? 0), color: '#ef4444' },
 ])
 
 // 看板列配置
@@ -103,13 +131,60 @@ const getStatusColor = (status: ApplyItem['status']) => {
 const handleViewDetail = (record: ApplyItem) => {
   currentRecord.value = record
   drawerVisible.value = true
+  void loadMaterials(record.id)
+}
+
+// ==================== 申请材料 ====================
+
+const materials = ref<ApplyMaterialItem[]>([])
+const materialsLoading = ref(false)
+const materialsError = ref('')
+const downloadingMaterialId = ref<number | null>(null)
+let materialsSequence = 0
+
+/** 进入详情时加载申请材料；失败行内提示，不阻塞详情展示 */
+const loadMaterials = async (id: number) => {
+  const sequence = ++materialsSequence
+  materials.value = []
+  materialsError.value = ''
+  materialsLoading.value = true
+  try {
+    const result = await listApplyMaterialsAdmin(id)
+    if (sequence === materialsSequence) materials.value = result
+  } catch (error) {
+    if (sequence === materialsSequence) materialsError.value = error instanceof Error ? error.message : '材料加载失败'
+  } finally {
+    if (sequence === materialsSequence) materialsLoading.value = false
+  }
+}
+
+const downloadMaterial = async (material: ApplyMaterialItem) => {
+  if (!currentRecord.value || downloadingMaterialId.value !== null) return
+  const applyId = currentRecord.value.id
+  downloadingMaterialId.value = material.id
+  materialsError.value = ''
+  try { await downloadApplyMaterialAdmin(applyId, material) }
+  catch (error) {
+    if (currentRecord.value?.id === applyId) materialsError.value = error instanceof Error ? error.message : '材料下载失败'
+  } finally { downloadingMaterialId.value = null }
+}
+
+/** 格式化文件大小展示 */
+const formatMaterialSize = (bytes: number) => {
+  if (bytes < 1024) {
+    return `${bytes} B`
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`
+  }
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
 const resetApplyForm = () => {
   applyForm.name = ''
   applyForm.contact = ''
   applyForm.phone = ''
-  applyForm.applyDate = new Date().toISOString().slice(0, 10)
+  applyForm.applyDate = getLocalToday()
   applyForm.status = 'pending'
   applyForm.reason = ''
 }
@@ -129,24 +204,41 @@ const openApplyDialog = (mode: 'create' | 'edit', record?: ApplyItem) => {
   dialogVisible.value = true
 }
 
-const loadApplies = async () => {
-  try {
-    const data = await getApplyList()
-    applyRecords.value = data.records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载入驻申请失败', type: 'error', plain: true })
-  }
-}
+const loadApplies = async () => { await Promise.all([reload(), loadSummary()]) }
 
 // 处理新增
 const handleAdd = () => {
   openApplyDialog('create')
 }
 
-// 处理导出
-const handleExport = () => {
-  ElMessage({ message: '导出数据', type: 'info', plain: true })
+// 处理导出：导出当前筛选条件下的全部申请记录为 CSV
+const exporting = ref(false)
+const handleExport = async () => {
+  if (exporting.value) {
+    return
+  }
+  exporting.value = true
+  try {
+    const all = await confirmAndFetchAllPages(getApplyList, {}, {
+      resource: '入驻申请',
+      scope: '全部入驻申请记录',
+      sensitiveFields: '企业/申请人名称、联系人、联系电话、申请理由和拒绝原因',
+    })
+    if (all === null) return
+    exportCsv(
+      `入驻申请_${new Date().toISOString().slice(0, 10)}.csv`,
+      ['申请编号', '企业/申请人名称', '联系人', '联系电话', '申请日期', '状态', '理由或拒绝原因'],
+      all.map((item) => [
+        item.applyNo, item.name, item.contact, item.phone,
+        item.applyDate, getStatusLabel(item.status), item.reason ?? '',
+      ]),
+    )
+    ElMessage({ message: `已导出 ${all.length} 条申请记录`, type: 'success', plain: true })
+  } catch (error) {
+    ElMessage({ message: error instanceof Error ? error.message : '导出失败', type: 'error', plain: true })
+  } finally {
+    exporting.value = false
+  }
 }
 
 const submitApply = async () => {
@@ -159,15 +251,21 @@ const submitApply = async () => {
     return
   }
 
+  if (applyForm.status === 'approved' && dialogMode.value === 'edit') {
+    try {
+      const { value } = await ElMessageBox.prompt('通过后，账号可查看所属企业数据。管理员请核实企业身份及联系人授权，并填写 1～255 字核验依据。', '身份核验', { confirmButtonText: '通过申请', cancelButtonText: '取消', inputType: 'textarea', inputValidator: (value: string) => value.trim().length > 0 && value.trim().length <= 255 || '请填写 1～255 字核验依据' })
+      applyForm.reason = value.trim()
+    } catch { return }
+  }
   submitting.value = true
 
   try {
     if (dialogMode.value === 'create') {
       await createApply({ ...applyForm })
-      ElMessage({ message: '申请创建成功', type: 'success', plain: true })
+      ElMessage({ message: '申请已添加', type: 'success', plain: true })
     } else if (currentRecord.value) {
       await updateApply(currentRecord.value.id, { ...applyForm })
-      ElMessage({ message: '申请更新成功', type: 'success', plain: true })
+      ElMessage({ message: '申请已保存', type: 'success', plain: true })
     }
     dialogVisible.value = false
     await loadApplies()
@@ -184,6 +282,18 @@ const submitApply = async () => {
 
 const updateApplyStatus = async (status: ApplyItem['status'], reason = '') => {
   if (!currentRecord.value) return
+  if (status === 'approved') {
+    try {
+      const { value } = await ElMessageBox.prompt('通过后，账号可查看所属企业数据。管理员请核实企业身份及联系人授权，并填写 1～255 字核验依据。', '身份核验', { confirmButtonText: '通过申请', cancelButtonText: '取消', inputType: 'textarea', inputValidator: (value: string) => value.trim().length > 0 && value.trim().length <= 255 || '请填写 1～255 字核验依据' })
+      reason = value.trim()
+    } catch { return }
+  }
+  if (status === 'rejected') {
+    try {
+      const { value } = await ElMessageBox.prompt('拒绝后，原因将展示给申请企业。管理员请填写 1～255 字拒绝原因。', '拒绝申请', { confirmButtonText: '拒绝申请', cancelButtonText: '取消', inputType: 'textarea', inputValidator: (value: string) => value.trim().length > 0 && value.trim().length <= 255 || '请填写 1～255 字拒绝原因' })
+      reason = value.trim()
+    } catch { return }
+  }
 
   try {
     await updateApply(currentRecord.value.id, {
@@ -222,7 +332,7 @@ const handleDeleteCurrent = async () => {
     })
 
     await deleteApply(currentRecord.value.id)
-    ElMessage({ message: '申请删除成功', type: 'success', plain: true })
+    ElMessage({ message: '申请已删除', type: 'success', plain: true })
     drawerVisible.value = false
     await loadApplies()
   } catch (error) {
@@ -247,16 +357,16 @@ onMounted(() => {
     <header class="apply-header">
       <div class="apply-header__left">
         <h1>入驻申请</h1>
-        <p>管理园区入驻申请，支持审核状态跟踪和申请流程管理。</p>
+        <p>查看申请，记录审核结果</p>
       </div>
       <div class="apply-header__actions">
-        <button class="btn btn--secondary" @click="handleExport">
+        <button class="btn park-button--secondary" :disabled="exporting" @click="handleExport">
           <el-icon :size="14"><Download /></el-icon>
-          导出数据
+          {{ exporting ? '导出中...' : '导出列表' }}
         </button>
-        <button v-if="hasPermission('apply:create')" class="btn btn--primary" @click="handleAdd">
+        <button v-if="hasPermission('apply:create')" class="btn park-button--primary" @click="handleAdd">
           <el-icon :size="14"><Plus /></el-icon>
-          新增申请
+          添加申请
         </button>
       </div>
     </header>
@@ -264,7 +374,7 @@ onMounted(() => {
     <!-- 主体内容区：左侧统计卡片 + 右侧看板 -->
     <div class="apply-content">
       <!-- 左侧统计卡片 -->
-      <aside class="stats-panel">
+      <aside v-if="!summaryLoading && !summaryError" class="stats-panel">
         <div
           v-for="stat in stats"
           :key="stat.label"
@@ -289,7 +399,7 @@ onMounted(() => {
           <div class="kanban-column__header">
             <span class="kanban-column__title">{{ column.title }}</span>
             <span class="kanban-column__count" :style="{ backgroundColor: column.color + '20', color: column.color }">
-              {{ getRecordsByColumn(column.key).length }}
+              本页 {{ getRecordsByColumn(column.key).length }}
             </span>
           </div>
           <div class="kanban-column__body">
@@ -339,6 +449,7 @@ onMounted(() => {
       :title="currentRecord?.name"
       size="400px"
       :before-close="() => drawerVisible = false"
+      append-to-body
     >
       <div v-if="currentRecord" class="detail-content">
         <div class="detail-section">
@@ -383,30 +494,47 @@ onMounted(() => {
             <span class="detail-value danger">{{ currentRecord.reason }}</span>
           </div>
         </div>
+        <!-- 申请材料：无材料不渲染该区；加载失败行内提示不阻塞详情 -->
+        <div v-if="materials.length > 0 || materialsLoading || materialsError" class="detail-section">
+          <h4 class="detail-section__title">材料</h4>
+          <p v-if="materialsLoading" class="material-hint">材料加载中...</p>
+          <p v-if="materialsError" class="material-hint material-hint--error">{{ materialsError }}</p>
+          <div v-for="material in materials" :key="material.id" class="detail-row">
+            <span class="detail-label material-name" :title="material.fileName">{{ material.fileName }}</span>
+            <button
+              type="button"
+              class="detail-value material-download"
+              :disabled="downloadingMaterialId !== null"
+              @click="downloadMaterial(material)"
+            >
+              {{ downloadingMaterialId === material.id ? '下载中…' : `下载（${formatMaterialSize(material.sizeBytes)}）` }}
+            </button>
+          </div>
+        </div>
         <div class="detail-actions">
-          <button class="btn btn--secondary" @click="drawerVisible = false">关闭</button>
-          <button v-if="hasPermission('apply:update')" class="btn btn--secondary" @click="handleEditCurrent">编辑</button>
-          <button v-if="hasPermission('apply:delete')" class="btn btn--secondary" @click="handleDeleteCurrent">删除</button>
+          <button class="btn park-button--secondary" @click="drawerVisible = false">关闭</button>
+          <button v-if="hasPermission('apply:update')" class="btn park-button--secondary" @click="handleEditCurrent">编辑</button>
+          <button v-if="hasPermission('apply:delete')" class="btn btn--danger" @click="handleDeleteCurrent">删除</button>
           <button
             v-if="hasPermission('apply:update') && (currentRecord.status === 'pending' || currentRecord.status === 'processing')"
-            class="btn btn--secondary"
+            class="btn park-button--secondary"
             @click="updateApplyStatus('processing')"
           >
-            标记审核中
+            开始审核
           </button>
           <button
             v-if="hasPermission('apply:update') && currentRecord.status !== 'approved'"
-            class="btn btn--secondary"
+            class="btn park-button--primary"
             @click="updateApplyStatus('approved')"
           >
-            通过
+            通过申请
           </button>
           <button
-            v-if="hasPermission('apply:delete') && currentRecord.status !== 'rejected'"
-            class="btn btn--primary"
-            @click="updateApplyStatus('rejected', '人工审核拒绝')"
+            v-if="hasPermission('apply:update') && currentRecord.status !== 'rejected'"
+            class="btn park-button--secondary"
+            @click="updateApplyStatus('rejected')"
           >
-            拒绝
+            拒绝申请
           </button>
         </div>
       </div>
@@ -414,29 +542,29 @@ onMounted(() => {
 
     <el-dialog
       v-model="dialogVisible"
-      :title="dialogMode === 'create' ? '新增申请' : '编辑申请'"
+      :title="dialogMode === 'create' ? '添加申请' : '编辑申请'"
       width="520px"
       destroy-on-close
-    >
-      <el-form label-width="88px">
-        <el-form-item label="企业名称">
+     align-center append-to-body>
+      <el-form label-position="top" class="dialog-form-grid">
+        <el-form-item label="企业名称" label-position="top">
           <el-input v-model="applyForm.name" />
         </el-form-item>
-        <el-form-item label="联系人">
+        <el-form-item label="联系人" label-position="top">
           <el-input v-model="applyForm.contact" />
         </el-form-item>
-        <el-form-item label="联系电话">
+        <el-form-item label="联系电话" label-position="top">
           <el-input v-model="applyForm.phone" />
         </el-form-item>
-        <el-form-item label="申请日期">
+        <el-form-item label="申请日期" label-position="top">
           <el-date-picker v-model="applyForm.applyDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
         </el-form-item>
-        <el-form-item label="审核状态">
+        <el-form-item label="审核状态" label-position="top">
           <el-select v-model="applyForm.status" style="width: 100%">
             <el-option v-for="item in kanbanColumns" :key="item.key" :label="item.title" :value="item.key" />
           </el-select>
         </el-form-item>
-        <el-form-item label="拒绝原因">
+        <el-form-item label="拒绝原因" label-position="top">
           <el-input v-model="applyForm.reason" type="textarea" :rows="3" />
         </el-form-item>
       </el-form>
@@ -446,325 +574,13 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitApply">保存</el-button>
       </template>
     </el-dialog>
+    <el-alert v-if="summaryError" :title="'暂时无法获取统计：' + summaryError" type="error" :closable="false" show-icon />
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
+    <div v-loading="loading" style="min-height: 36px; margin-top: 16px">
+      <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+        :disabled="loading" layout="total, prev, pager, next, jumper" />
+    </div>
   </div>
 </template>
 
-<style scoped>
-.apply {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  gap: 12px;
-  min-height: 0;
-  box-sizing: border-box;
-}
-
-/* 页面头部 */
-.apply-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  flex-shrink: 0;
-}
-
-.apply-header__left h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.apply-header__left p {
-  margin: 2px 0 0;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-
-.apply-header__actions {
-  display: flex;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-/* 主体内容区 */
-.apply-content {
-  display: flex;
-  gap: 12px;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-
-/* 左侧统计面板 */
-.stats-panel {
-  width: 180px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.stat-card {
-  display: flex;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  overflow: hidden;
-  transition: all 0.2s var(--ease-out);
-}
-
-.stat-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  transform: translateY(-2px);
-}
-
-.stat-card__bar {
-  width: 4px;
-  background: var(--stat-color);
-  flex-shrink: 0;
-}
-
-.stat-card__content {
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.stat-card__value {
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.2;
-}
-
-.stat-card__label {
-  font-size: 12px;
-  color: var(--text-secondary);
-  margin-top: 2px;
-}
-
-/* 右侧看板 */
-.kanban-board {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.kanban-column {
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-secondary);
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-.kanban-column__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 14px;
-  background: var(--bg-card);
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
-}
-
-.kanban-column__title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.kanban-column__count {
-  padding: 2px 8px;
-  border-radius: 10px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.kanban-column__body {
-  flex: 1;
-  padding: 10px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/* 看板卡片 */
-.kanban-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--card-accent);
-  border-radius: 10px;
-  padding: 12px;
-  cursor: pointer;
-  transition: all 0.2s var(--ease-out);
-}
-
-.kanban-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  transform: translateY(-2px);
-  border-color: var(--card-accent);
-}
-
-.kanban-card__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.kanban-card__name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.kanban-card__status {
-  font-size: 10px;
-  font-weight: 600;
-  flex-shrink: 0;
-  margin-left: 8px;
-}
-
-.kanban-card__body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.kanban-card__row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-
-.kanban-card__row .el-icon {
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.apply-no {
-  font-family: monospace;
-  font-size: 10px;
-}
-
-.kanban-empty {
-  text-align: center;
-  padding: 24px 0;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-/* 详情抽屉 */
-.detail-content {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.detail-section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.detail-section__title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
-}
-
-.detail-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.detail-label {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.detail-value {
-  font-size: 12px;
-  color: var(--text-primary);
-  font-weight: 500;
-}
-
-.detail-value.danger {
-  color: var(--danger);
-}
-
-.status-badge {
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.detail-actions {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-
-/* 按钮 */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s var(--ease-out);
-}
-
-.btn--secondary {
-  border: 1px solid var(--border);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-}
-
-.btn--secondary:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.btn--primary {
-  border: none;
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
-  color: #fff;
-  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.3);
-}
-
-.btn--primary:hover {
-  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
-}
-</style>
+<style scoped src="./index.css"></style>

@@ -1,7 +1,12 @@
 <script setup lang="ts">
+import {
+  ElMessage,
+  ElForm,
+  ElIcon,
+} from 'element-plus'
+
 import { ArrowLeft, House, Lock, OfficeBuilding, User } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
-import { reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -15,12 +20,23 @@ const form = reactive({
 })
 
 const loading = ref(false)
-const capabilityList = ['企业管理', '合同与资产协同', '报修与运营处理']
+const capabilityList = ['园区企业', '合同与资产协同', '报修与运营处理']
+
+// 「记住我」只持久化登录账号（不存密码、不延长会话），下次打开登录页自动回填
+const REMEMBER_ACCOUNT_KEY = 'park-remember-account'
+
+onMounted(() => {
+  const savedAccount = localStorage.getItem(REMEMBER_ACCOUNT_KEY)
+  if (savedAccount) {
+    form.username = savedAccount
+    form.remember = true
+  }
+})
 
 const handleLogin = async () => {
   if (!form.username || !form.password) {
     ElMessage({
-      message: '请输入用户名和密码',
+      message: '请输入登录账号和密码',
       type: 'warning',
       plain: true,
     })
@@ -32,6 +48,11 @@ const handleLogin = async () => {
   try {
     const result = await authStore.login(form.username, form.password)
     if (result.success) {
+      if (form.remember) {
+        localStorage.setItem(REMEMBER_ACCOUNT_KEY, form.username)
+      } else {
+        localStorage.removeItem(REMEMBER_ACCOUNT_KEY)
+      }
       ElMessage({
         message: '登录成功',
         type: 'success',
@@ -70,11 +91,11 @@ const handleLogin = async () => {
     <!-- 品牌区域 -->
     <section class="login-brand">
       <div class="login-brand__inner">
-        <!-- Logo -->
+      <!-- 标识 -->
         <div class="login-brand__logo">
           <router-link to="/" class="back-link">
             <el-icon :size="14"><ArrowLeft /></el-icon>
-            <span>返回选择门户</span>
+            <span>返回首页</span>
           </router-link>
           <div class="logo-container">
             <div class="logo-ring"></div>
@@ -108,13 +129,13 @@ const handleLogin = async () => {
 
         <div class="login-brand__text">
           <h1>医疗智谷产业园</h1>
-          <p>园区运营管理平台</p>
+          <p>园区管理</p>
         </div>
 
         <!-- 介绍 -->
         <div class="login-brand__intro">
-          <h2>统一支撑园区日常运营管理工作</h2>
-          <p>面向园区管理人员，提供企业、合同、报修、车位与公告等园区运营管理能力。</p>
+          <h2>处理园区日常事务</h2>
+          <p>管理企业、合同、车位和园区服务</p>
         </div>
 
         <!-- 功能列表 -->
@@ -147,20 +168,20 @@ const handleLogin = async () => {
 
         <div class="login-card__content">
           <div class="login-card__header">
-            <span class="login-card__tag">授权登录</span>
+            <span class="login-card__tag">管理登录</span>
             <h2>欢迎回来</h2>
-            <p>请输入账号信息后进入系统</p>
+            <p>输入账号和密码，进入园区管理</p>
           </div>
 
           <el-form class="login-form" @submit.prevent="handleLogin">
             <div class="form-item">
-              <label>用户名</label>
+              <label>登录账号</label>
               <div class="form-input" :class="{ 'has-value': form.username }">
                 <el-icon :size="18"><User /></el-icon>
                 <input
                   v-model="form.username"
                   type="text"
-                  placeholder="请输入用户名"
+                  placeholder="请输入登录账号"
                   autocomplete="username"
                 />
               </div>
@@ -186,18 +207,18 @@ const handleLogin = async () => {
                 <span class="checkbox__mark"></span>
                 <span class="checkbox__label">记住我</span>
               </label>
-              <button type="button" class="link-btn">忘记密码？</button>
+              <button type="button" class="link-btn" @click="router.push('/help')">忘记密码？</button>
             </div>
 
             <button type="submit" class="submit-btn" :class="{ 'is-loading': loading }">
               <span v-if="!loading">登 录</span>
-              <span v-else class="loading-spinner"></span>
+              <span v-else class="loading-spinner" role="status" aria-label="正在登录"></span>
             </button>
           </el-form>
 
           <div class="login-card__footer">
             <p>仅限授权园区管理人员使用</p>
-            <button type="button" class="link-btn">联系系统管理员</button>
+            <button type="button" class="link-btn" @click="router.push('/help')">联系系统管理员</button>
           </div>
         </div>
       </div>
@@ -236,7 +257,6 @@ const handleLogin = async () => {
   width: 600px;
   height: 600px;
   background: radial-gradient(circle, rgba(59, 130, 246, 0.15) 0%, transparent 70%);
-  animation: float1 20s ease-in-out infinite;
 }
 
 .shape-2 {
@@ -245,7 +265,6 @@ const handleLogin = async () => {
   width: 500px;
   height: 500px;
   background: radial-gradient(circle, rgba(139, 92, 246, 0.12) 0%, transparent 70%);
-  animation: float2 18s ease-in-out infinite;
 }
 
 .shape-3 {
@@ -255,7 +274,6 @@ const handleLogin = async () => {
   width: 800px;
   height: 800px;
   background: radial-gradient(circle, rgba(34, 211, 238, 0.08) 0%, transparent 70%);
-  animation: float3 25s ease-in-out infinite;
 }
 
 .login-page__bg-grid {
@@ -265,21 +283,6 @@ const handleLogin = async () => {
     linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
     linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
   background-size: 40px 40px;
-}
-
-@keyframes float1 {
-  0%, 100% { transform: translate(0, 0); }
-  50% { transform: translate(50px, 30px); }
-}
-
-@keyframes float2 {
-  0%, 100% { transform: translate(0, 0); }
-  50% { transform: translate(-30px, -50px); }
-}
-
-@keyframes float3 {
-  0%, 100% { transform: translate(-50%, -50%) scale(1); }
-  50% { transform: translate(-50%, -50%) scale(1.1); }
 }
 
 /* 品牌区域 */
@@ -308,7 +311,7 @@ const handleLogin = async () => {
   color: #64748b;
   font-size: 13px;
   text-decoration: none;
-  transition: color 0.2s ease;
+  transition: color var(--motion-fast) var(--ease-out);
 }
 
 .back-link:hover {
@@ -325,18 +328,8 @@ const handleLogin = async () => {
   position: absolute;
   inset: 0;
   border-radius: 20px;
-  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
   box-shadow: 0 16px 40px rgba(59, 130, 246, 0.35);
-  animation: logoPulse 3s ease-in-out infinite;
-}
-
-@keyframes logoPulse {
-  0%, 100% {
-    box-shadow: 0 16px 40px rgba(59, 130, 246, 0.35);
-  }
-  50% {
-    box-shadow: 0 20px 50px rgba(59, 130, 246, 0.5);
-  }
 }
 
 .logo-core {
@@ -443,13 +436,11 @@ const handleLogin = async () => {
   position: relative;
   width: 100%;
   max-width: 420px;
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.9);
+  border-radius: 16px;
+  background: #fff;
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  box-shadow:
-    0 25px 50px rgba(0, 0, 0, 0.1),
-    0 0 0 1px rgba(0, 0, 0, 0.02);
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 12px 32px -16px rgba(15, 23, 42, 0.2);
   overflow: hidden;
 }
 
@@ -465,7 +456,7 @@ const handleLogin = async () => {
 
 .login-card__content {
   position: relative;
-  padding: 36px;
+  padding: 32px;
 }
 
 .login-card__header {
@@ -487,7 +478,7 @@ const handleLogin = async () => {
 
 .login-card__header h2 {
   margin: 16px 0 8px;
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 700;
   color: #1e293b;
 }
@@ -521,12 +512,15 @@ const handleLogin = async () => {
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 50px;
+  height: 44px;
   padding: 0 16px;
-  border-radius: 14px;
+  border-radius: 10px;
   background: #f8fafc;
-  border: 1.5px solid #e2e8f0;
-  transition: all 0.2s ease;
+  border: 1px solid #e2e8f0;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out);
 }
 
 .form-input:focus-within {
@@ -575,7 +569,7 @@ const handleLogin = async () => {
   height: 18px;
   border-radius: 5px;
   border: 1.5px solid #cbd5e1;
-  transition: all 0.2s ease;
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
 }
 
 .checkbox input:checked + .checkbox__mark {
@@ -605,7 +599,7 @@ const handleLogin = async () => {
   color: #3b82f6;
   font-size: 13px;
   cursor: pointer;
-  transition: color 0.2s ease;
+  transition: color var(--motion-fast) var(--ease-out);
 }
 
 .link-btn:hover {
@@ -613,21 +607,21 @@ const handleLogin = async () => {
 }
 
 .submit-btn {
-  height: 52px;
+  height: 44px;
   border: none;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  border-radius: 10px;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
   color: #fff;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(59, 130, 246, 0.35);
-  transition: all 0.2s ease;
+  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.25);
+  transition: transform var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
 }
 
 .submit-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 32px rgba(59, 130, 246, 0.45);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.3);
 }
 
 .submit-btn:active {

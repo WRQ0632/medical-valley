@@ -1,6 +1,26 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import '@/styles/park-management.css'
+import {
+  ElAlert,
+  ElButton,
+  ElDatePicker,
+  ElDialog,
+  ElMessage,
+  ElMessageBox,
+  ElForm,
+  ElFormItem,
+  ElIcon,
+  ElInput,
+  ElOption,
+  ElPagination,
+  ElSelect,
+} from 'element-plus'
+
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   Bell,
   Plus,
@@ -12,29 +32,46 @@ import {
 } from '@element-plus/icons-vue'
 import { createNotice, deleteNotice, getNoticeList, updateNotice, type NoticeItem } from '@/services/notice'
 import { getDictLabel } from '@/services/dict'
+import { DetailDialog } from '@/components/common'
 import { usePermission } from '@/composables/usePermission'
+import { getLocalToday } from '@/utils/date'
 
 const { hasPermission } = usePermission()
 
-const notices = ref<NoticeItem[]>([])
 const dialogVisible = ref(false)
 const submitting = ref(false)
 const editingId = ref<number | null>(null)
+
 const noticeForm = ref({
   title: '',
   type: 'park' as NoticeItem['type'],
   content: '',
   status: 'published' as NoticeItem['status'],
-  publishDate: new Date().toISOString().slice(0, 10),
+  publishDate: getLocalToday(),
   publisher: '园区运营中心',
   views: 0,
 })
 
+type FilterType = 'all' | 'week' | 'month' | 'older'
+const activeFilter = ref<FilterType>('all')
+// 状态筛选：管理端需要看到草稿与已下线公告（缺省仅已发布由后端保证，供通知铃铛等默认视图）
+const statusFilter = ref<'all' | NoticeItem['status']>('all')
+const statusFilterOptions = [
+  { label: '全部状态', value: 'all' },
+  { label: '已发布', value: 'published' },
+  { label: '草稿', value: 'draft' },
+  { label: '已下线', value: 'offline' },
+] as const
+
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('notice')
+const { records: notices, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<NoticeItem>(getNoticeList, () => ({ range: activeFilter.value, status: statusFilter.value }), 20)
+
 const stats = computed(() => [
-  { label: '全部公告', value: notices.value.length, gradient: 'blue', icon: Bell },
-  { label: '园区通知', value: notices.value.filter(n => n.type === 'park').length, gradient: 'cyan', icon: Calendar },
-  { label: '活动公告', value: notices.value.filter(n => n.type === 'activity').length, gradient: 'green', icon: Calendar },
-  { label: '系统公告', value: notices.value.filter(n => n.type === 'system').length, gradient: 'purple', icon: Calendar },
+  { label: '全部公告', value: summary.value.total, gradient: 'blue', icon: Bell },
+  { label: '园区通知', value: (summary.value.byType['park'] ?? 0), gradient: 'cyan', icon: Calendar },
+  { label: '活动公告', value: (summary.value.byType['activity'] ?? 0), gradient: 'green', icon: Calendar },
+  { label: '系统公告', value: (summary.value.byType['system'] ?? 0), gradient: 'purple', icon: Calendar },
 ])
 
 const BRAND_COLORS = {
@@ -45,35 +82,9 @@ const BRAND_COLORS = {
 }
 
 // 快捷筛选
-type FilterType = 'all' | 'week' | 'month' | 'older'
-const activeFilter = ref<FilterType>('all')
 
-const getWeekRange = () => {
-  const now = new Date()
-  const weekStart = new Date(now)
-  weekStart.setDate(now.getDate() - 7)
-  return weekStart
-}
 
-const filteredNotices = computed(() => {
-  let list = [...notices.value]
-
-  if (activeFilter.value === 'week') {
-    const weekStart = getWeekRange()
-    list = list.filter(n => new Date(n.publishDate) >= weekStart)
-  } else if (activeFilter.value === 'month') {
-    const now = new Date()
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
-    list = list.filter(n => new Date(n.publishDate) >= monthStart)
-  } else if (activeFilter.value === 'older') {
-    const monthStart = new Date()
-    monthStart.setMonth(monthStart.getMonth() - 1)
-    list = list.filter(n => new Date(n.publishDate) < monthStart)
-  }
-
-  // 按时间倒序
-  return list.sort((a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime())
-})
+const filteredNotices = computed(() => notices.value)
 
 const filterLabels: Record<FilterType, string> = {
   all: '全部',
@@ -99,15 +110,7 @@ const getStatusLabel = (status: NoticeItem['status']) => {
   return getDictLabel('notice_status', status)
 }
 
-const loadNotices = async () => {
-  try {
-    const data = await getNoticeList()
-    notices.value = data.records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载公告数据失败', type: 'error', plain: true })
-  }
-}
+const loadNotices = async () => { await Promise.all([reload(), loadSummary()]) }
 
 const resetForm = () => {
   noticeForm.value = {
@@ -115,10 +118,26 @@ const resetForm = () => {
     type: 'park',
     content: '',
     status: 'published',
-    publishDate: new Date().toISOString().slice(0, 10),
+    publishDate: getLocalToday(),
     publisher: '园区运营中心',
     views: 0,
   }
+}
+
+/** 公告详情对话框 */
+const detailVisible = ref(false)
+const detailFields = ref<{ label: string; value: string | number | undefined }[]>([])
+const openDetail = (row: NoticeItem) => {
+  detailFields.value = [
+    { label: '标题', value: row.title },
+    { label: '类型', value: getDictLabel('notice_type', row.type) },
+    { label: '状态', value: getStatusLabel(row.status) },
+    { label: '内容', value: row.content },
+    { label: '发布时间', value: row.publishTime || row.publishDate },
+    { label: '发布人', value: row.publisher },
+    { label: '浏览次数', value: row.views },
+  ]
+  detailVisible.value = true
 }
 
 const openCreateDialog = () => {
@@ -157,10 +176,10 @@ const submitNotice = async () => {
     }
     if (editingId.value === null) {
       await createNotice(payload)
-      ElMessage({ message: '公告创建成功', type: 'success', plain: true })
+      ElMessage({ message: '公告已添加', type: 'success', plain: true })
     } else {
       await updateNotice(editingId.value, payload)
-      ElMessage({ message: '公告更新成功', type: 'success', plain: true })
+      ElMessage({ message: '公告已保存', type: 'success', plain: true })
     }
     dialogVisible.value = false
     await loadNotices()
@@ -173,7 +192,7 @@ const submitNotice = async () => {
 }
 
 const handleAction = async (action: string, row?: NoticeItem) => {
-  if (action === '发布公告') {
+  if (action === '编写公告') {
     openCreateDialog()
     return
   }
@@ -181,7 +200,7 @@ const handleAction = async (action: string, row?: NoticeItem) => {
     return
   }
   if (action === '查看详情') {
-    ElMessage({ message: `${row.title} · ${getStatusLabel(row.status)}`, type: 'info', plain: true })
+    openDetail(row)
     return
   }
   if (action === '编辑') {
@@ -196,7 +215,7 @@ const handleAction = async (action: string, row?: NoticeItem) => {
         cancelButtonText: '取消',
       })
       await deleteNotice(row.id)
-      ElMessage({ message: '公告删除成功', type: 'success', plain: true })
+      ElMessage({ message: '公告已删除', type: 'success', plain: true })
       await loadNotices()
     } catch (error) {
       if (error === 'cancel' || error === 'close') {
@@ -219,54 +238,45 @@ const formatDate = (dateStr: string) => {
   return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
 }
 
+// 顶栏「新建」快捷入口带 create=1 跳转进来时，有权限则直接打开发布对话框
+const route = useRoute()
+const router = useRouter()
+const maybeOpenCreate = () => {
+  if (route.query.create !== '1') {
+    return
+  }
+  void router.replace({ query: {} })
+  if (hasPermission('notice:create')) {
+    openCreateDialog()
+  }
+}
+watch(() => route.query.create, maybeOpenCreate)
+
 onMounted(() => {
   void loadNotices()
+  maybeOpenCreate()
 })
 </script>
 
 <template>
-  <div class="notice">
+  <div class="notice park-management-page">
     <!-- 页面头部 -->
-    <header class="notice-header">
+    <header class="notice-header management-header">
       <div class="notice-header__left">
-        <h1>公告通知</h1>
-        <p>查看园区公告通知信息，快速筛选不同时间范围的公告</p>
+        <h1>园区公告</h1>
+        <p>编写公告，设置发布状态</p>
       </div>
       <div class="notice-header__actions">
-        <button v-if="hasPermission('notice:create')" class="btn btn--primary" @click="handleAction('发布公告')">
+        <button v-if="hasPermission('notice:create')" class="btn park-button--primary" @click="handleAction('编写公告')">
           <el-icon :size="14"><Plus /></el-icon>
-          发布公告
+          编写公告
         </button>
       </div>
     </header>
 
-    <!-- 快捷筛选栏 -->
-    <div class="filter-bar">
-      <div class="filter-bar__left">
-        <button
-          v-for="(label, key) in filterLabels"
-          :key="key"
-          class="filter-btn"
-          :class="{ 'filter-btn--active': activeFilter === key }"
-          @click="activeFilter = key"
-        >
-          {{ label }}
-          <span class="filter-btn__count">
-            {{ key === 'all' ? notices.length :
-               key === 'week' ? notices.filter(n => new Date(n.publishDate) >= getWeekRange()).length :
-               key === 'month' ? notices.filter(n => { const m = new Date(); m.setDate(1); m.setHours(0,0,0,0); return new Date(n.publishDate) >= m }).length :
-               notices.filter(n => { const m = new Date(); m.setMonth(m.getMonth() - 1); return new Date(n.publishDate) < m }).length }}
-          </span>
-        </button>
-      </div>
-      <div class="filter-bar__right">
-        <el-icon :size="14"><Calendar /></el-icon>
-        <span class="filter-date">{{ new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long' }) }}</span>
-      </div>
-    </div>
-
-    <!-- 统计卡片 -->
-    <section class="stats-row">
+    <!-- 全量统计摘要 -->
+    <p class="summary-note">统计包含全部记录，不受筛选影响</p>
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <div
         v-for="stat in stats"
         :key="stat.label"
@@ -283,11 +293,34 @@ onMounted(() => {
       </div>
     </section>
 
+    <!-- 快捷筛选栏 -->
+    <div class="filter-bar">
+      <div class="filter-bar__left">
+        <button
+          v-for="(label, key) in filterLabels"
+          :key="key"
+          class="filter-btn"
+          :class="{ 'filter-btn--active': activeFilter === key }"
+          @click="activeFilter = key"
+        >
+          {{ label }}
+
+        </button>
+        <el-select v-model="statusFilter" class="status-filter" style="width: 120px">
+          <el-option v-for="opt in statusFilterOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+        </el-select>
+      </div>
+      <div class="filter-bar__right">
+        <el-icon :size="14"><Calendar /></el-icon>
+        <span class="filter-date">{{ new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long' }) }}</span>
+      </div>
+    </div>
+
     <!-- 公告列表 -->
     <section class="notice-list-section">
       <div class="notice-list-header">
         <h2>{{ filterLabels[activeFilter] }}公告</h2>
-        <span class="notice-total">共 {{ filteredNotices.length }} 条</span>
+        <span class="notice-total">共 {{ total }} 条</span>
       </div>
 
       <div class="notice-list">
@@ -341,15 +374,15 @@ onMounted(() => {
 
     <el-dialog
       v-model="dialogVisible"
-      :title="editingId === null ? '发布公告' : '编辑公告'"
+      :title="editingId === null ? '编写公告' : '编辑公告'"
       width="560px"
       destroy-on-close
-    >
-      <el-form label-width="88px">
-        <el-form-item label="公告标题">
+     align-center append-to-body>
+      <el-form label-position="top" class="dialog-form-grid">
+        <el-form-item label="公告标题" label-position="top">
           <el-input v-model="noticeForm.title" maxlength="80" />
         </el-form-item>
-        <el-form-item label="公告类型">
+        <el-form-item label="公告类型" label-position="top">
           <el-select v-model="noticeForm.type" class="dialog-select">
             <el-option label="园区通知" value="park" />
             <el-option label="活动公告" value="activity" />
@@ -357,23 +390,20 @@ onMounted(() => {
             <el-option label="温馨提示" value="tips" />
           </el-select>
         </el-form-item>
-        <el-form-item label="公告状态">
+        <el-form-item label="公告状态" label-position="top">
           <el-select v-model="noticeForm.status" class="dialog-select">
             <el-option label="已发布" value="published" />
             <el-option label="草稿" value="draft" />
             <el-option label="已下线" value="offline" />
           </el-select>
         </el-form-item>
-        <el-form-item label="发布日期">
+        <el-form-item label="发布日期" label-position="top">
           <el-date-picker v-model="noticeForm.publishDate" type="date" value-format="YYYY-MM-DD" class="dialog-select" />
         </el-form-item>
-        <el-form-item label="发布人">
+        <el-form-item label="发布人" label-position="top">
           <el-input v-model="noticeForm.publisher" maxlength="32" />
         </el-form-item>
-        <el-form-item label="浏览量">
-          <el-input-number v-model="noticeForm.views" :min="0" :step="10" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="公告内容">
+        <el-form-item label="公告内容" label-position="top">
           <el-input v-model="noticeForm.content" type="textarea" :rows="5" maxlength="300" show-word-limit />
         </el-form-item>
       </el-form>
@@ -382,28 +412,26 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitNotice">保存</el-button>
       </template>
     </el-dialog>
+    <DetailDialog v-model="detailVisible" title="公告详情" :fields="detailFields" />
+    <el-alert v-if="summaryError" :title="'暂时无法获取统计：' + summaryError" type="error" :closable="false" show-icon />
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
+    <div v-loading="loading" style="min-height: 36px; margin-top: 16px">
+      <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+        :disabled="loading" layout="total, prev, pager, next, jumper" />
+    </div>
   </div>
 </template>
 
 <style scoped>
 .notice {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex-shrink: 0;
+  gap: 0;
   min-height: 0;
   box-sizing: border-box;
 }
 
 /* 页面头部 */
 .notice-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
   flex-shrink: 0;
 }
 
@@ -437,18 +465,7 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
-}
-
-.btn--primary {
-  border: none;
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
-  color: #fff;
-  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.3);
-}
-
-.btn--primary:hover {
-  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 /* 快捷筛选栏 */
@@ -456,15 +473,17 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
 
 .filter-bar__left {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -478,7 +497,7 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
   border: 1px solid var(--border);
   background: var(--bg-secondary);
   color: var(--text-secondary);
@@ -516,39 +535,23 @@ onMounted(() => {
 
 /* 统计卡片 */
 .stats-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 8px 0 12px;
   flex-shrink: 0;
 }
 
 .stat-card {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  position: relative;
-  overflow: hidden;
+  gap: 8px;
 }
 
-.stat-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 4px;
-  height: 100%;
-  background: var(--stat-color);
-}
 
 .stat-card__icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--stat-color) 15%, transparent);
+  width: 24px;
+  height: 24px;
   color: var(--stat-color);
   display: flex;
   align-items: center;
@@ -557,37 +560,34 @@ onMounted(() => {
 }
 
 .stat-card__value {
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 600;
   color: var(--text-primary);
-  line-height: 1.2;
+  line-height: 1.5;
 }
 
 .stat-card__label {
-  font-size: 11px;
+  order: -1;
+  font-size: 12px;
   color: var(--text-secondary);
-  margin-top: 2px;
 }
+
+.stat-card__content { display: flex; align-items: baseline; gap: 6px; }
+.summary-note { margin: 0; font-size: 11px; color: var(--text-muted); }
 
 /* 公告列表区域 */
 .notice-list-section {
-  flex: 1;
-  min-height: 0;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 
 .notice-list-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
+  gap: 12px;
+  padding: 12px 0 4px;
 }
 
 .notice-list-header h2 {
@@ -603,31 +603,23 @@ onMounted(() => {
 }
 
 .notice-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
 .notice-card {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  padding: 14px;
-  border-radius: 10px;
-  background: var(--bg-secondary);
+  gap: 12px;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--border);
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
-  border: 1px solid transparent;
+  transition: background-color var(--motion-fast) var(--ease-out);
 }
 
 .notice-card:hover {
-  background: var(--bg-card);
-  border-color: var(--accent);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  background: var(--accent-soft);
 }
 
 .notice-card__left {
@@ -643,7 +635,6 @@ onMounted(() => {
   font-weight: 600;
   background: color-mix(in srgb, var(--type-color) 15%, transparent);
   color: var(--type-color);
-  margin-bottom: 8px;
 }
 
 .notice-card__tags {
@@ -736,28 +727,26 @@ onMounted(() => {
 
 .notice-card__date {
   flex-shrink: 0;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: var(--bg-primary);
   font-size: 11px;
   color: var(--text-muted);
-  margin-left: 12px;
+  white-space: nowrap;
 }
 
 /* 空状态 */
 .empty-state {
-  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
   color: var(--text-muted);
-  padding: 40px;
+  min-height: 180px;
+  padding: 24px;
 }
 
 .empty-state p {
   margin: 0;
   font-size: 14px;
 }
+@media (max-width: 760px) { .notice-header__actions { flex-wrap: wrap; } .notice-card { flex-wrap: wrap; } .notice-card__left { flex-basis: 100%; } }
 </style>

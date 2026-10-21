@@ -1,49 +1,48 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import {
+  ElAlert,
+  ElIcon,
+  ElPagination,
+} from 'element-plus'
+
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
+import { computed, onMounted } from 'vue'
 import {
   OfficeBuilding,
-  View,
   Clock,
   CircleCheck,
   Warning,
 } from '@element-plus/icons-vue'
 import { getSettlementContractList, type SettlementContractItem } from '@/services/settlement'
+import { getDictLabel } from '@/services/dict'
 
-const contractRecords = ref<SettlementContractItem[]>([])
-const loading = ref(false)
+const { records: contractRecords, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<SettlementContractItem>(getSettlementContractList, () => ({}), 20)
 
-const statusMap: Record<string, { label: string; color: string; icon: typeof Clock }> = {
-  active: { label: '生效中', color: 'var(--success)', icon: CircleCheck },
-  expiring: { label: '即将到期', color: 'var(--warning)', icon: Clock },
-  expired: { label: '已到期', color: 'var(--danger)', icon: Warning },
+// 颜色/图标为展示属性保留在前端；文案统一走字典，与管理端同源
+const statusMeta: Record<string, { color: string; icon: typeof Clock }> = {
+  active: { color: 'var(--success)', icon: CircleCheck },
+  expiring: { color: 'var(--warning)', icon: Clock },
+  expired: { color: 'var(--danger)', icon: Warning },
 }
+const statusColor = (status: string) => statusMeta[status]?.color
+const statusIcon = (status: string) => statusMeta[status]?.icon
+const statusLabel = (status: string) => getDictLabel('contract_status', status)
+
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('contract', 'settlement')
 
 const stats = computed(() => [
-  { label: '全部合同', value: contractRecords.value.length, color: 'var(--accent)' },
-  { label: '生效中', value: contractRecords.value.filter(c => c.status === 'active').length, color: 'var(--success)' },
-  { label: '即将到期', value: contractRecords.value.filter(c => c.status === 'expiring').length, color: 'var(--warning)' },
-  { label: '已到期', value: contractRecords.value.filter(c => c.status === 'expired').length, color: 'var(--danger)' },
+  { label: '全部合同', value: summary.value.total, color: 'var(--accent)' },
+  { label: getDictLabel('contract_status', 'active'), value: (summary.value.byStatus['active'] ?? 0), color: 'var(--success)' },
+  { label: getDictLabel('contract_status', 'expiring'), value: (summary.value.byStatus['expiring'] ?? 0), color: 'var(--warning)' },
+  { label: getDictLabel('contract_status', 'expired'), value: (summary.value.byStatus['expired'] ?? 0), color: 'var(--danger)' },
 ])
 
-const contractTypeMap: Record<string, string> = {
-  lease: '租赁合同',
-  service: '服务合同',
-  management: '管理合同',
-  other: '其他合同',
-}
+const contractTypeLabel = (type: string) => getDictLabel('contract_type', type)
 
-const loadContracts = async () => {
-  loading.value = true
-  try {
-    contractRecords.value = (await getSettlementContractList()).records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载合同数据失败', type: 'error', plain: true })
-  } finally {
-    loading.value = false
-  }
-}
+const loadContracts = async () => { await Promise.all([reload(), loadSummary()]) }
 
 onMounted(() => {
   void loadContracts()
@@ -54,12 +53,11 @@ onMounted(() => {
   <div class="apply">
     <header class="apply-header">
       <div class="apply-header__left">
-        <h1>我的合同</h1>
-        <p>查看已签署的合同及状态</p>
+        <p>查看合同金额和到期时间</p>
       </div>
     </header>
 
-    <section class="stats-row">
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <div
         v-for="stat in stats"
         :key="stat.label"
@@ -71,7 +69,7 @@ onMounted(() => {
       </div>
     </section>
 
-    <section class="apply-list">
+    <section class="apply-list" v-loading="loading">
       <div class="list-header">
         <h3>合同记录</h3>
       </div>
@@ -87,7 +85,6 @@ onMounted(() => {
               <th>到期日期</th>
               <th>合同金额</th>
               <th>状态</th>
-              <th>操作</th>
             </tr>
           </thead>
           <tbody>
@@ -96,20 +93,15 @@ onMounted(() => {
                 <span class="apply-no">{{ item.contractNo }}</span>
               </td>
               <td>{{ item.enterpriseName }}</td>
-              <td>{{ contractTypeMap[item.contractType] || item.contractType }}</td>
+              <td>{{ contractTypeLabel(item.contractType) }}</td>
               <td>{{ item.signingDate }}</td>
               <td>{{ item.expireDate }}</td>
               <td>¥{{ item.amount?.toLocaleString() }}</td>
               <td>
-                <span class="status-tag" :style="{ '--tag-color': statusMap[item.status]?.color }">
-                  <el-icon :size="12"><component :is="statusMap[item.status]?.icon" /></el-icon>
-                  {{ statusMap[item.status]?.label || item.status }}
+                <span class="status-tag" :style="{ '--tag-color': statusColor(item.status) }">
+                  <el-icon :size="12"><component :is="statusIcon(item.status)" /></el-icon>
+                  {{ statusLabel(item.status) }}
                 </span>
-              </td>
-              <td>
-                <button class="action-btn" title="查看">
-                  <el-icon :size="14"><View /></el-icon>
-                </button>
               </td>
             </tr>
           </tbody>
@@ -121,6 +113,11 @@ onMounted(() => {
         </div>
       </div>
     </section>
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" />
+    <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+      :disabled="loading" layout="total, prev, pager, next, jumper" />
+    <el-alert v-if="summaryError" :title="summaryError" type="error" :closable="false" />
+
   </div>
 </template>
 
@@ -134,22 +131,13 @@ onMounted(() => {
   box-sizing: border-box;
 }
 
+/* slim 工具行：页面标题由顶栏 route.meta.title 提供，此处仅保留副标题与操作区 */
 .apply-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  padding: 4px 2px 12px;
   flex-shrink: 0;
-}
-
-.apply-header__left h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
 }
 
 .apply-header__left p {
@@ -286,7 +274,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
 
 .action-btn:hover {

@@ -3,10 +3,15 @@ spring:
     name: medical-valley-server
   jackson:
     default-property-inclusion: non_null
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   datasource:
-    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/medical_valley?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
-    username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:123456}
+    # 无默认连接目标；启动早期校验会在创建连接池前拒绝缺失配置。
+    url: ${DB_URL:}
+    username: ${DB_USERNAME:}
+    password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
 mybatis:
@@ -24,16 +29,24 @@ app:
     # 生产环境请替换为实际域名，如:
     # - https://medical-valley.example.com
   jobs:
+    enabled: ${APP_JOBS_ENABLED:false}
+    run-on-startup: ${APP_JOBS_RUN_ON_STARTUP:false}
     # 合同到期日前多少天内标记为「即将到期（expiring）」
     contract-expiring-days: 30
     # 工单提交超过多少小时未完成标记为「超时（timeout）」
     repair-timeout-hours: 48
   ai:
-    # AI 功能总开关：false 时聊天接口直接返回未启用错误事件
-    enabled: true
+    # false 时禁止聊天、向量调用、模型目录与连通性测试的外部访问。
+    enabled: ${APP_AI_ENABLED:false}
     # mock 模式：无模型 Key 环境下置 true（或环境变量 APP_AI_MOCK=true），
     # 无论有无模型配置都返回逐字 mock 流式回复，供前端联调；生产环境必须为 false
-    mock: false
+    mock: ${APP_AI_MOCK:false}
     # 向量库序列化文件路径（避免每次重启重算 embedding）
     store-file: data/ai-embedding-store.ser
+    traffic:
+      requests-per-window: 10
+      window-seconds: 60
+      per-account-concurrency: 1
+      global-concurrency: 8
+      max-tracked-accounts: 10000
 

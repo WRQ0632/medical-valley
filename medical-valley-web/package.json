@@ -9,10 +9,16 @@
     "preview": "vite preview",
     "build-only": "vite build",
     "type-check": "vue-tsc --build",
-    "lint": "run-s lint:*",
-    "lint:oxlint": "oxlint . --fix",
-    "lint:eslint": "eslint . --fix --cache",
-    "format": "prettier --write --experimental-cli src/"
+    "lint": "run-s lint:check:oxlint lint:check:eslint",
+    "lint:check": "run-s lint:check:oxlint lint:check:eslint",
+    "lint:check:oxlint": "oxlint .",
+    "lint:check:eslint": "eslint .",
+    "lint:fix": "run-s lint:fix:oxlint lint:fix:eslint",
+    "lint:fix:oxlint": "oxlint . --fix",
+    "lint:fix:eslint": "eslint . --fix --cache",
+    "format": "prettier --write --experimental-cli src/",
+    "test": "node --test tests/*.test.mjs",
+    "review:ui": "node tests/browser/review-server.mjs"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.1",

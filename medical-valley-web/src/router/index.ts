@@ -6,6 +6,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { routes } from './routes'
 import type { RoleCode } from './routes'
 import { useAuthStore } from '@/stores/auth'
+import { useSettlementAuthStore } from '@/stores/settlementAuth'
 
 /**
  * 创建路由实例
@@ -22,6 +23,8 @@ const router = createRouter({
  */
 router.beforeEach((to, from, next) => {
   const authStore = useAuthStore()
+  const settlementAuth = useSettlementAuthStore()
+  settlementAuth.initAuth()
 
   // 初始化认证状态（从 localStorage 恢复会话）
   // 注意：store 创建时 token 已从 localStorage 恢复但 userInfo 为 null，
@@ -39,7 +42,7 @@ router.beforeEach((to, from, next) => {
     !to.path.startsWith('/settlement/register')
 
   // 根据路由类型进行相应的认证检查
-  if (requiresSettlementAuth && !localStorage.getItem('settlement-token')) {
+  if (requiresSettlementAuth && !settlementAuth.isLoggedIn) {
     // 企业端路由未登录，跳转至企业端登录页
     next('/settlement/login')
   } else if (requiresParkAuth && !authStore.isLoggedIn) {

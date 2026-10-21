@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import {
+  ElMessage,
+  ElIcon,
+} from 'element-plus'
+
 import { ref, computed, inject, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
 import VChart from 'vue-echarts'
 import {
   OfficeBuilding,
@@ -15,15 +19,29 @@ import {
 
 import { StatCard, ChartCard } from '@/components/common'
 import { useEcharts } from '@/composables/useEcharts'
+import { registerDashboardCharts } from '@/composables/echarts/registerDashboardCharts'
+import { useMediaQuery } from '@/composables/useMediaQuery'
+import { getChartTheme } from '@/utils/chartTheme'
 import { useRouter } from 'vue-router'
+import { usePermission } from '@/composables/usePermission'
+import { exportCsv } from '@/utils/exportCsv'
+import { confirmCsvExport } from '@/utils/exportConfirmation'
 import { getDashboardOverview, getDashboardChartData } from '@/services/dashboard'
 
-// ECharts 注册（只在首次调用时注册）
+// 初始化 ECharts 公共组件和本页使用的图表类型
 const { isDark } = useEcharts()
+registerDashboardCharts()
+const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+const chartMotion = computed(() => prefersReducedMotion.value
+  ? { animation: false, animationDuration: 0, animationDurationUpdate: 0 }
+  : { animation: true, animationDuration: 220, animationDurationUpdate: 140 })
+// 图表主题色（canvas 无法解析 CSS 变量，需按主题取实色）
+const chartTheme = computed(() => getChartTheme(isDark.value))
 const router = useRouter()
+const { hasPermission } = usePermission()
 
 // 注入用户信息
-const currentUser = inject<{ name: string }>('currentUser', { name: '超级管理员' })
+const currentUser = inject<{ name: string }>('currentUser', { name: '总管理员' })
 
 type GradientType = 'blue' | 'cyan' | 'purple' | 'orange'
 type ReminderType = 'warning' | 'info' | 'danger'
@@ -41,6 +59,7 @@ interface QuickAction {
   title: string
   icon: typeof OfficeBuilding
   color: string
+  permission: string
 }
 
 interface ReminderItem {
@@ -52,30 +71,30 @@ interface ReminderItem {
 
 const stats = ref<StatItem[]>([
   { title: '入驻企业', value: 0, suffix: '家', trend: 0, trendLabel: '家', gradient: 'blue' },
-  { title: '场地使用率', value: 0, suffix: '%', trend: 0, trendLabel: '%', gradient: 'cyan' },
-  { title: '停车位使用', value: 0, suffix: '%', trend: 0, trendLabel: '%', gradient: 'purple' },
-  { title: '待处理报修', value: 0, suffix: '项', trend: 0, trendLabel: '项', gradient: 'orange' },
+  { title: '场地使用', value: 0, suffix: '%', trend: 0, trendLabel: '%', gradient: 'cyan' },
+  { title: '车位占用', value: 0, suffix: '%', trend: 0, trendLabel: '%', gradient: 'purple' },
+  { title: '待办报修', value: 0, suffix: '项', trend: 0, trendLabel: '项', gradient: 'orange' },
 ])
 const statsLoading = ref(false)
 
 // 图表数据
-const spaceTrendData = ref<number[]>([0, 0, 0, 0, 0, 0])
+const contractTrendData = ref<number[]>([0, 0, 0, 0, 0, 0])
 const enterpriseGrowthData = ref<number[]>([0, 0, 0, 0, 0, 0])
 const repairTypeDistribution = ref<number[]>([0, 0, 0, 0, 0])
 const parkingUsageRate = ref(0)
 
-const quickActions: QuickAction[] = [
-  { title: '新增企业', icon: OfficeBuilding, color: 'var(--accent)' },
-  { title: '场地分配', icon: House, color: 'var(--cyan)' },
-  { title: '报修处理', icon: TrendCharts, color: 'var(--orange)' },
-  { title: '数据报表', icon: DataAnalysis, color: 'var(--purple)' },
+const quickActionItems: QuickAction[] = [
+  { title: '添加企业', icon: OfficeBuilding, color: 'var(--accent)', permission: 'enterprise:create' },
+  { title: '查看场地', icon: House, color: 'var(--cyan)', permission: 'space:allocate' },
+  { title: '处理报修', icon: TrendCharts, color: 'var(--orange)', permission: 'repair:process' },
 ]
+const quickActions = computed(() => quickActionItems.filter(action => hasPermission(action.permission)))
 
-const reminders = ref<ReminderItem[]>([
-  { type: 'warning', title: '即将到期合同', count: 4, desc: '3天内需续签' },
-  { type: 'info', title: '待审核入驻申请', count: 6, desc: '新企业申请' },
-  { type: 'danger', title: '超时未处理报修', count: 3, desc: '超过24小时' },
-])
+// 运营提醒初始为空，由接口结果填充；请求失败时保持空态。
+const reminders = ref<ReminderItem[]>([])
+
+// 月份由服务端提供，避免本地日期与聚合范围不一致。
+const monthAxisLabels = ref<string[]>([])
 
 // 品牌色常量
 const BRAND_COLORS = {
@@ -91,16 +110,17 @@ const baseGrid = { left: '3%', right: '4%', bottom: '3%', top: '8%', containLabe
 const getBaseAxis = () => ({
   axisLine: { show: false },
   axisTick: { show: false },
-  axisLabel: { color: 'var(--text-muted)', fontSize: 11 },
+  axisLabel: { color: chartTheme.value.textMuted, fontSize: 11 },
 })
 
 const tooltipStyle = computed(() => ({
-  backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-  borderColor: 'var(--border)',
-  textStyle: { color: 'var(--text-primary)' },
+  backgroundColor: chartTheme.value.tooltipBg,
+  borderColor: chartTheme.value.tooltipBorder,
+  textStyle: { color: chartTheme.value.tooltipText },
 }))
 
-const spaceTrendOption = computed(() => ({
+const contractTrendOption = computed(() => ({
+  ...chartMotion.value,
   backgroundColor: 'transparent',
   tooltip: { trigger: 'axis', ...tooltipStyle.value },
   grid: baseGrid,
@@ -108,21 +128,19 @@ const spaceTrendOption = computed(() => ({
     ...getBaseAxis(),
     type: 'category',
     boundaryGap: false,
-    data: ['1月', '2月', '3月', '4月', '5月', '6月'],
+    data: monthAxisLabels.value,
   },
   yAxis: {
     ...getBaseAxis(),
     type: 'value',
-    min: 50,
-    max: 100,
-    splitNumber: 5,
-    splitLine: { lineStyle: { color: 'var(--border)' } },
-    axisLabel: { color: 'var(--text-muted)', fontSize: 11, formatter: '{value}%' },
+    minInterval: 1,
+    splitLine: { lineStyle: { color: chartTheme.value.splitLine } },
+    axisLabel: { color: chartTheme.value.textMuted, fontSize: 11 },
   },
   series: [{
-    name: '使用率', type: 'line', smooth: true, symbol: 'circle', symbolSize: 6,
+    name: '签订数量', type: 'line', smooth: true, symbol: 'circle', symbolSize: 6,
     lineStyle: { color: BRAND_COLORS.blue, width: 2.5 },
-    itemStyle: { color: BRAND_COLORS.blue, borderWidth: 2, borderColor: 'var(--bg-card)' },
+    itemStyle: { color: BRAND_COLORS.blue, borderWidth: 2, borderColor: chartTheme.value.cardBg },
     areaStyle: {
       color: {
         type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
@@ -132,23 +150,24 @@ const spaceTrendOption = computed(() => ({
         ],
       },
     },
-    data: spaceTrendData.value,
+    data: contractTrendData.value,
   }],
 }))
 
 const enterpriseBarOption = computed(() => ({
+  ...chartMotion.value,
   backgroundColor: 'transparent',
   tooltip: { trigger: 'axis', ...tooltipStyle.value },
   grid: baseGrid,
   xAxis: {
     ...getBaseAxis(),
     type: 'category',
-    data: ['1月', '2月', '3月', '4月', '5月', '6月'],
+    data: monthAxisLabels.value,
   },
   yAxis: {
     ...getBaseAxis(),
     type: 'value',
-    splitLine: { lineStyle: { color: 'var(--border)' } },
+    splitLine: { lineStyle: { color: chartTheme.value.splitLine } },
   },
   series: [{
     type: 'bar', barWidth: '45%',
@@ -158,49 +177,54 @@ const enterpriseBarOption = computed(() => ({
 }))
 
 const repairPieOption = computed(() => ({
+  ...chartMotion.value,
   backgroundColor: 'transparent',
   tooltip: { trigger: 'item', ...tooltipStyle.value, formatter: '{b}: {c} ({d}%)' },
-  legend: { orient: 'vertical', right: '2%', top: 'center', itemWidth: 10, itemHeight: 10, itemGap: 8, textStyle: { color: 'var(--text-secondary)', fontSize: 12 } },
+  legend: { orient: 'vertical', right: '2%', top: 'center', itemWidth: 10, itemHeight: 10, itemGap: 8, textStyle: { color: chartTheme.value.textSecondary, fontSize: 12 } },
   series: [{
     type: 'pie', radius: ['40%', '65%'], center: ['28%', '50%'], avoidLabelOverlap: true,
-    itemStyle: { borderRadius: 6, borderColor: 'var(--bg-card)', borderWidth: 2 },
+    itemStyle: { borderRadius: 6, borderColor: chartTheme.value.cardBg, borderWidth: 2 },
     label: { show: false },
     emphasis: { scale: true, scaleSize: 8, label: { show: false } },
     data: [
       { value: repairTypeDistribution.value[0] || 0, name: '水电维修', itemStyle: { color: BRAND_COLORS.blue } },
-      { value: repairTypeDistribution.value[1] || 0, name: '空调维护', itemStyle: { color: BRAND_COLORS.cyan } },
-      { value: repairTypeDistribution.value[2] || 0, name: '消防设施', itemStyle: { color: BRAND_COLORS.purple } },
-      { value: repairTypeDistribution.value[3] || 0, name: '门禁系统', itemStyle: { color: BRAND_COLORS.orange } },
+      { value: repairTypeDistribution.value[1] || 0, name: '空调维修', itemStyle: { color: BRAND_COLORS.cyan } },
+      { value: repairTypeDistribution.value[2] || 0, name: '消防维修', itemStyle: { color: BRAND_COLORS.purple } },
+      { value: repairTypeDistribution.value[3] || 0, name: '门禁维修', itemStyle: { color: BRAND_COLORS.orange } },
       { value: repairTypeDistribution.value[4] || 0, name: '其他', itemStyle: { color: '#94a3b8' } },
     ],
   }],
 }))
 
 const parkingGaugeOption = computed(() => ({
+  ...chartMotion.value,
   backgroundColor: 'transparent',
   series: [{
     type: 'gauge', startAngle: 200, endAngle: -20, min: 0, max: 100, splitNumber: 5, radius: '80%', center: ['50%', '55%'],
-    axisLine: { lineStyle: { width: 10, color: [[0.6, '#cbd5e1'], [0.75, BRAND_COLORS.blue], [0.85, BRAND_COLORS.cyan], [1, '#ef4444']] } },
+    axisLine: { lineStyle: { width: 10, color: [[0.6, isDark.value ? '#334155' : '#cbd5e1'], [0.75, BRAND_COLORS.blue], [0.85, BRAND_COLORS.cyan], [1, '#ef4444']] } },
     pointer: { icon: 'path://M12.8,0.7l12,40.1H0.7L12.8,0.7z', length: '50%', width: 6, offsetCenter: [0, '-10%'], itemStyle: { color: BRAND_COLORS.blue } },
     axisTick: { show: false },
     splitLine: { show: false },
     axisLabel: { show: false },
-    title: { offsetCenter: [0, '70%'], fontSize: 12, color: '#64748b', fontWeight: 400 },
-    detail: { valueAnimation: true, offsetCenter: [0, '30%'], fontSize: 28, fontWeight: 700, formatter: '{value}%', color: '#1e293b' },
+    title: { offsetCenter: [0, '70%'], fontSize: 12, color: chartTheme.value.textSecondary, fontWeight: 400 },
+    detail: { valueAnimation: !prefersReducedMotion.value, offsetCenter: [0, '30%'], fontSize: 28, fontWeight: 700, formatter: '{value}%', color: chartTheme.value.text },
     data: [{ value: parkingUsageRate.value, name: '使用率' }],
   }],
 }))
 
 // 事件处理
 const handleAction = (title: string, action: string) => {
+  // 添加企业直达园区企业页并自动打开新建对话框（目标页处理 create=1 参数）
+  if (title === '添加企业') {
+    void router.push({ path: '/park/enterprise', query: { create: '1' } })
+    return
+  }
   const routeMap: Record<string, string> = {
-    '新增企业': '/park/enterprise',
-    '场地分配': '/park/space',
-    '报修处理': '/park/repair',
-    '数据报表': '/park/dashboard',
-    '即将到期合同': '/park/contract',
-    '待审核入驻申请': '/park/apply',
-    '待处理反馈': '/park/feedback',
+    '查看场地': '/park/space',
+    '处理报修': '/park/repair',
+    '到期合同': '/park/contract',
+    '待审申请': '/park/apply',
+    '待办反馈': '/park/feedback',
   }
   const path = routeMap[title]
   if (path) {
@@ -220,23 +244,24 @@ const loadOverview = async () => {
     ])
     stats.value = [
       { title: '入驻企业', value: overview.enterpriseCount, suffix: '家', trend: 0, trendLabel: '家', gradient: 'blue' },
-      { title: '场地使用率', value: overview.spaceUsageRate, suffix: '%', trend: 0, trendLabel: '%', gradient: 'cyan' },
-      { title: '停车位使用', value: overview.parkingUsageRate, suffix: '%', trend: 0, trendLabel: '%', gradient: 'purple' },
-      { title: '待处理报修', value: overview.pendingRepairCount, suffix: '项', trend: 0, trendLabel: '项', gradient: 'orange' },
+      { title: '场地使用', value: overview.spaceUsageRate, suffix: '%', trend: 0, trendLabel: '%', gradient: 'cyan' },
+      { title: '车位占用', value: overview.parkingUsageRate, suffix: '%', trend: 0, trendLabel: '%', gradient: 'purple' },
+      { title: '待办报修', value: overview.pendingRepairCount, suffix: '项', trend: 0, trendLabel: '项', gradient: 'orange' },
     ]
     reminders.value = [
-      { type: 'warning', title: '即将到期合同', count: overview.expiringContractCount, desc: '近期需关注续签' },
-      { type: 'info', title: '待审核入驻申请', count: overview.pendingApplyCount, desc: '新企业申请' },
-      { type: 'danger', title: '待处理反馈', count: overview.unreadFeedbackCount, desc: '待回复意见建议' },
+      { type: 'warning', title: '到期合同', count: overview.expiringContractCount, desc: '近期需关注续签' },
+      { type: 'info', title: '待审申请', count: overview.pendingApplyCount, desc: '新企业申请' },
+      { type: 'danger', title: '待办反馈', count: overview.unreadFeedbackCount, desc: '待回复意见建议' },
     ]
     // 图表数据
-    spaceTrendData.value = chartData.spaceTrendData
+    monthAxisLabels.value = chartData.months
+    contractTrendData.value = chartData.contractTrendData
     enterpriseGrowthData.value = chartData.enterpriseGrowthData
     repairTypeDistribution.value = chartData.repairTypeDistribution
     parkingUsageRate.value = chartData.parkingUsageRate
   } catch (error) {
     ElMessage({
-      message: error instanceof Error ? error.message : '仪表盘数据加载失败',
+      message: error instanceof Error ? error.message : '园区概况数据加载失败',
       type: 'error',
       plain: true,
     })
@@ -248,6 +273,30 @@ const loadOverview = async () => {
 onMounted(() => {
   void loadOverview()
 })
+
+/** 导出当前运营概览指标为 CSV */
+const exportingReport = ref(false)
+const handleExportReport = async () => {
+  if (exportingReport.value) return
+  exportingReport.value = true
+  const rows = [
+    ...stats.value.map((item) => [item.title, `${item.value}${item.suffix}`] as (string | number)[]),
+    ...reminders.value.map((item) => [item.title, `${item.count} 项（${item.desc}）`] as (string | number)[]),
+  ]
+  try {
+    const confirmed = await confirmCsvExport({
+      resource: '运营概览指标',
+      scope: '当前已加载的园区指标和提醒数量',
+      sensitiveFields: '仅汇总数据，不包含联系人或个人联系方式',
+      recordCount: rows.length,
+    })
+    if (!confirmed) return
+    exportCsv(`运营概览_${new Date().toISOString().slice(0, 10)}.csv`, ['指标', '数值'], rows)
+    ElMessage({ message: '已导出运营概览', type: 'success', plain: true })
+  } finally {
+    exportingReport.value = false
+  }
+}
 </script>
 
 <template>
@@ -255,17 +304,17 @@ onMounted(() => {
     <!-- 页面头部 -->
     <header class="dashboard-header">
       <div class="dashboard-header__left">
-        <h1>系统仪表盘</h1>
-        <p>欢迎回来，{{ currentUser.name }}。这里汇总了当前园区运营的核心指标与关键提醒。</p>
+        <h1>园区概况</h1>
+        <p>欢迎回来，{{ currentUser.name }}。查看园区数据和待办事项。</p>
       </div>
       <div class="dashboard-header__actions">
-        <button class="btn btn--secondary">
+        <button class="btn park-button--secondary" :disabled="exportingReport" @click="handleExportReport">
           <el-icon :size="14"><DataAnalysis /></el-icon>
-          导出报表
+          导出概况
         </button>
-        <button class="btn btn--primary">
+        <button v-if="hasPermission('enterprise:create')" class="btn park-button--primary" @click="handleAction('添加企业', '打开')">
           <el-icon :size="14"><OfficeBuilding /></el-icon>
-          新增企业
+          添加企业
         </button>
       </div>
     </header>
@@ -287,21 +336,21 @@ onMounted(() => {
 
     <!-- 图表区域 -->
     <section class="charts-row">
-      <ChartCard title="场地使用趋势" subtitle="近6个月场地使用率变化" class="chart-flex-1">
-        <v-chart :option="spaceTrendOption" autoresize style="height: 100%" />
+      <ChartCard title="签约趋势" subtitle="近6个月签订合同数量" class="chart-flex-1">
+        <v-chart :option="contractTrendOption" autoresize style="height: 100%" />
       </ChartCard>
-      <ChartCard title="企业入驻统计" subtitle="近6个月新增企业数量" class="chart-flex-1">
+      <ChartCard title="入驻统计" subtitle="近6个月添加企业数量" class="chart-flex-1">
         <v-chart :option="enterpriseBarOption" autoresize style="height: 100%" />
       </ChartCard>
     </section>
 
     <!-- 下方区域 -->
     <section class="bottom-row">
-      <ChartCard title="报修类型分布" subtitle="本月报修占比" class="chart-col">
+      <ChartCard title="类型分布" subtitle="本月报修占比" class="chart-col">
         <v-chart :option="repairPieOption" autoresize style="height: 100%" />
       </ChartCard>
 
-      <ChartCard title="车位使用情况" subtitle="实时使用率" class="chart-col">
+      <ChartCard title="车位使用" subtitle="当前车位占用比例" class="chart-col">
         <v-chart :option="parkingGaugeOption" autoresize style="height: 100%" />
       </ChartCard>
 
@@ -311,6 +360,9 @@ onMounted(() => {
           <span class="badge badge--danger">待处理</span>
         </div>
         <div class="reminder-list">
+          <div v-if="reminders.length === 0" class="reminder-empty">
+            {{ statsLoading ? '加载中...' : '暂无运营提醒数据' }}
+          </div>
           <div
             v-for="item in reminders"
             :key="item.title"
@@ -376,7 +428,7 @@ onMounted(() => {
   background: var(--bg-card);
   border: 1px solid var(--border);
   flex-shrink: 0;
-  transition: all 0.25s var(--ease-out);
+  transition: border-color var(--motion-normal) var(--ease-out);
   box-sizing: border-box;
 }
 
@@ -414,30 +466,12 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
-}
-
-.btn--secondary {
-  border: 1px solid var(--border);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-}
-
-.btn--secondary:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.btn--primary {
-  border: none;
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
-  color: #fff;
-  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.3);
-}
-
-.btn--primary:hover {
-  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
 }
 
 /* 统计卡片行 */
@@ -482,7 +516,9 @@ onMounted(() => {
   background: var(--bg-card);
   border: 1px solid var(--border);
   overflow: hidden;
-  transition: all 0.25s var(--ease-out);
+  transition:
+    border-color var(--motion-normal) var(--ease-out),
+    box-shadow var(--motion-normal) var(--ease-out);
 }
 
 .panel:hover {
@@ -528,6 +564,15 @@ onMounted(() => {
   flex: 1;
 }
 
+.reminder-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 .reminder-item {
   display: flex;
   align-items: center;
@@ -536,7 +581,10 @@ onMounted(() => {
   border-radius: 8px;
   background: var(--bg-secondary);
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
   border: 1px solid transparent;
 }
 
@@ -600,7 +648,7 @@ onMounted(() => {
 
 .reminder-item__arrow {
   color: var(--text-muted);
-  transition: all 0.2s var(--ease-out);
+  transition: color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 .reminder-item:hover .reminder-item__arrow {
@@ -627,7 +675,7 @@ onMounted(() => {
   border-radius: 10px;
   background: var(--bg-secondary);
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 .quick-item:hover {
@@ -648,7 +696,7 @@ onMounted(() => {
   justify-content: center;
   color: #fff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
-  transition: all 0.2s var(--ease-spring);
+  transition: transform var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
 }
 
 .quick-item strong {

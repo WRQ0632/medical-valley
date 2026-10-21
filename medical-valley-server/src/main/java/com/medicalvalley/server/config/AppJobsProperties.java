@@ -9,6 +9,13 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties(prefix = "app.jobs")
 public class AppJobsProperties {
+    private boolean enabled = false;
+    private boolean runOnStartup = false;
+
+    public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public boolean isRunOnStartup() { return runOnStartup; }
+    public void setRunOnStartup(boolean runOnStartup) { this.runOnStartup = runOnStartup; }
 
     /** 合同到期日前多少天内标记为「即将到期（expiring）」 */
     private int contractExpiringDays = 30;

@@ -1,6 +1,22 @@
 <script setup lang="ts">
+import {
+  ElAlert,
+  ElButton,
+  ElDialog,
+  ElMessage,
+  ElForm,
+  ElFormItem,
+  ElIcon,
+  ElInput,
+  ElOption,
+  ElPagination,
+  ElSelect,
+} from 'element-plus'
+
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
 import {
   Plus,
   Clock,
@@ -9,56 +25,43 @@ import {
   CircleClose,
 } from '@element-plus/icons-vue'
 import { getSettlementFeedbackList, submitSettlementFeedback, type SettlementFeedbackItem } from '@/services/settlement'
+import { getDictLabel, getDictOptions } from '@/services/dict'
 
-const feedbackRecords = ref<SettlementFeedbackItem[]>([])
+const { records: feedbackRecords, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<SettlementFeedbackItem>(getSettlementFeedbackList, () => ({}), 20)
 const dialogVisible = ref(false)
 const submitting = ref(false)
-const loading = ref(false)
 
 const feedbackForm = ref({
   feedbackType: '',
   content: '',
 })
 
-const statusMap: Record<string, { label: string; color: string; icon: typeof Clock }> = {
-  pending: { label: '待处理', color: 'var(--warning)', icon: Clock },
-  processing: { label: '处理中', color: 'var(--accent)', icon: Clock },
-  replied: { label: '已回复', color: 'var(--success)', icon: CircleCheck },
-  closed: { label: '已关闭', color: 'var(--text-muted)', icon: CircleClose },
+// 颜色/图标为展示属性保留在前端；文案统一走字典，与管理端同源
+const statusMeta: Record<string, { color: string; icon: typeof Clock }> = {
+  pending: { color: 'var(--warning)', icon: Clock },
+  processing: { color: 'var(--accent)', icon: Clock },
+  replied: { color: 'var(--success)', icon: CircleCheck },
+  closed: { color: 'var(--text-muted)', icon: CircleClose },
 }
+const statusColor = (status: string) => statusMeta[status]?.color
+const statusIcon = (status: string) => statusMeta[status]?.icon
+const statusLabel = (status: string) => getDictLabel('feedback_status', status)
 
-const typeOptions = [
-  { label: '设施环境', value: 'facility' },
-  { label: '园区服务', value: 'service' },
-  { label: '功能建议', value: 'feature' },
-  { label: '其他', value: 'other' },
-]
+const typeOptions = computed(() => getDictOptions('feedback_type').map(d => ({ label: d.label, value: d.code })))
+
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('feedback', 'settlement')
 
 const stats = computed(() => [
-  { label: '全部反馈', value: feedbackRecords.value.length, color: 'var(--accent)' },
-  { label: '待处理', value: feedbackRecords.value.filter(r => r.status === 'pending').length, color: 'var(--warning)' },
-  { label: '处理中', value: feedbackRecords.value.filter(r => r.status === 'processing').length, color: 'var(--accent)' },
-  { label: '已回复', value: feedbackRecords.value.filter(r => r.status === 'replied').length, color: 'var(--success)' },
+  { label: '全部反馈', value: summary.value.total, color: 'var(--accent)' },
+  { label: getDictLabel('feedback_status', 'pending'), value: (summary.value.byStatus['pending'] ?? 0), color: 'var(--warning)' },
+  { label: getDictLabel('feedback_status', 'processing'), value: (summary.value.byStatus['processing'] ?? 0), color: 'var(--accent)' },
+  { label: getDictLabel('feedback_status', 'replied'), value: (summary.value.byStatus['replied'] ?? 0), color: 'var(--success)' },
 ])
 
-const typeMap: Record<string, string> = {
-  facility: '设施环境',
-  service: '园区服务',
-  feature: '功能建议',
-  other: '其他',
-}
+const typeLabel = (type: string) => getDictLabel('feedback_type', type)
 
-const loadFeedbacks = async () => {
-  loading.value = true
-  try {
-    feedbackRecords.value = (await getSettlementFeedbackList()).records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载反馈数据失败', type: 'error', plain: true })
-  } finally {
-    loading.value = false
-  }
-}
+const loadFeedbacks = async () => { await Promise.all([reload(), loadSummary()]) }
 
 const openFeedbackDialog = () => {
   feedbackForm.value = {
@@ -99,8 +102,7 @@ onMounted(() => {
   <div class="apply">
     <header class="apply-header">
       <div class="apply-header__left">
-        <h1>意见反馈</h1>
-        <p>提交意见与建议，查看园区处理回复</p>
+        <p>提交意见，查看园区回复</p>
       </div>
       <div class="apply-header__actions">
         <button class="btn btn--primary" @click="openFeedbackDialog">
@@ -110,7 +112,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <section class="stats-row">
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <div
         v-for="stat in stats"
         :key="stat.label"
@@ -122,7 +124,7 @@ onMounted(() => {
       </div>
     </section>
 
-    <section class="apply-list">
+    <section class="apply-list" v-loading="loading">
       <div class="list-header">
         <h3>反馈记录</h3>
       </div>
@@ -134,6 +136,7 @@ onMounted(() => {
               <th>反馈编号</th>
               <th>反馈类型</th>
               <th>反馈内容</th>
+              <th>园区回复</th>
               <th>提交时间</th>
               <th>状态</th>
               <th>处理时长</th>
@@ -144,13 +147,14 @@ onMounted(() => {
               <td>
                 <span class="apply-no">{{ item.id }}</span>
               </td>
-              <td>{{ typeMap[item.type] || item.type }}</td>
+              <td>{{ typeLabel(item.type) }}</td>
               <td>{{ item.content }}</td>
+              <td>{{ item.replyContent || (item.status === 'replied' ? '暂无回复内容' : '-') }}</td>
               <td>{{ item.submitTime }}</td>
               <td>
-                <span class="status-tag" :style="{ '--tag-color': statusMap[item.status]?.color }">
-                  <el-icon :size="12"><component :is="statusMap[item.status]?.icon" /></el-icon>
-                  {{ statusMap[item.status]?.label || item.status }}
+                <span class="status-tag" :style="{ '--tag-color': statusColor(item.status) }">
+                  <el-icon :size="12"><component :is="statusIcon(item.status)" /></el-icon>
+                  {{ statusLabel(item.status) }}
                 </span>
               </td>
               <td>{{ item.status === 'pending' ? '-' : `${item.processTime} 小时` }}</td>
@@ -170,14 +174,14 @@ onMounted(() => {
       title="提交反馈"
       width="560px"
       destroy-on-close
-    >
-      <el-form label-width="100px">
-        <el-form-item label="反馈类型" required>
+     align-center append-to-body>
+      <el-form label-position="top">
+        <el-form-item label="反馈类型" required label-position="top">
           <el-select v-model="feedbackForm.feedbackType" style="width: 100%">
             <el-option v-for="t in typeOptions" :key="t.value" :label="t.label" :value="t.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="反馈内容" required>
+        <el-form-item label="反馈内容" required label-position="top">
           <el-input v-model="feedbackForm.content" type="textarea" :rows="4" placeholder="请描述您的意见或建议" />
         </el-form-item>
       </el-form>
@@ -186,6 +190,11 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitFeedback">提交反馈</el-button>
       </template>
     </el-dialog>
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" />
+    <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+      :disabled="loading" layout="total, prev, pager, next, jumper" />
+    <el-alert v-if="summaryError" :title="summaryError" type="error" :closable="false" />
+
   </div>
 </template>
 
@@ -199,22 +208,13 @@ onMounted(() => {
   box-sizing: border-box;
 }
 
+/* slim 工具行：页面标题由顶栏 route.meta.title 提供，此处仅保留副标题与操作区 */
 .apply-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  padding: 4px 2px 12px;
   flex-shrink: 0;
-}
-
-.apply-header__left h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
 }
 
 .apply-header__left p {
@@ -238,7 +238,7 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 .btn--primary {

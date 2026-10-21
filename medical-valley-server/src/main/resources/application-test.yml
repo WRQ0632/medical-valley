@@ -1,0 +1,8 @@
+# 数据库测试仍须另行提供已核实的隔离数据源。早期检查拒绝覆盖为真实 AI 或状态作业。
+app:
+  ai:
+    enabled: false
+    mock: false
+  jobs:
+    enabled: false
+    run-on-startup: false

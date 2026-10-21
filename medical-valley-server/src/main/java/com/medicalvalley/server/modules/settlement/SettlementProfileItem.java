@@ -15,6 +15,7 @@ public record SettlementProfileItem(
     String contactName,
     String phone,
     String status,
-    String lastLogin
+    String lastLogin,
+    boolean enterpriseVerified
 ) {
 }

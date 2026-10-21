@@ -6,11 +6,15 @@
 .DS_Store
 Thumbs.db
 
+# Local IntelliJ IDEA project settings
+.idea/
+
 # Logs
 *.log
 logs/
 
 # Local config overrides (don't commit local settings)
+.env
 *.local
 *.local.yml
 
@@ -18,3 +22,6 @@ logs/
 *.tmp
 *.bak
 *.swp
+
+# Database backups (contain full data dump, never commit)
+backups/

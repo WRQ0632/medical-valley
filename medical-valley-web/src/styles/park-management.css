@@ -1,0 +1,137 @@
+/* 企业账号、助手设置、助手资料、公告与搜索的单面板结构；按页面导入。 */
+.park-management-page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+.park-management-page .management-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.park-management-page .management-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.park-management-page .management-header h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.park-management-page .management-header p {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.park-management-page .management-action {
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 10px;
+}
+
+.park-management-page .management-panel {
+  min-width: 0;
+}
+
+.park-management-page .management-count {
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.park-management-page .management-table {
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.park-management-page .management-table th.el-table__cell {
+  font-size: 11px;
+}
+
+.park-management-page .management-table .el-table__cell {
+  padding: 10px 0;
+}
+
+.park-management-page .management-table .el-button.is-link {
+  font-size: 12px;
+}
+
+.park-management-page .management-pagination {
+  justify-content: flex-end;
+  margin-top: 12px;
+  overflow-x: auto;
+}
+
+.park-management-page .management-error {
+  margin-bottom: 12px;
+}
+
+.park-management-page .management-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  padding: 24px 16px;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.park-management-page .management-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.park-management-page .management-empty h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.park-management-page .management-empty p {
+  max-width: 360px;
+  margin: 6px 0 16px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+@media (max-width: 760px) {
+  .park-management-page {
+    padding: 12px;
+  }
+
+  .park-management-page .management-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+}

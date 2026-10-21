@@ -1,20 +1,37 @@
 <script setup lang="ts">
+import {
+  ElAlert,
+  ElButton,
+  ElDatePicker,
+  ElDialog,
+  ElMessage,
+  ElMessageBox,
+  ElForm,
+  ElFormItem,
+  ElIcon,
+  ElInput,
+  ElOption,
+  ElSelect,
+} from 'element-plus'
+
 import { ref, computed, onMounted, watch, reactive } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { useRoute, useRouter } from 'vue-router'
 import VChart from 'vue-echarts'
 import {
   OfficeBuilding,
   Plus,
-  Search,
   Download,
   Edit,
   Delete,
   View,
 } from '@element-plus/icons-vue'
 
-import { StatCard, ChartCard } from '@/components/common'
+import { StatCard, ChartCard, ParkSearchInput } from '@/components/common'
 import { useEcharts } from '@/composables/useEcharts'
+import { registerBarPieCharts } from '@/composables/echarts/registerBarPieCharts'
+import { getChartTheme } from '@/utils/chartTheme'
 import { usePermission } from '@/composables/usePermission'
+import { useServerList } from '@/composables/useServerList'
 import {
   createEnterprise,
   deleteEnterprise,
@@ -26,29 +43,39 @@ import {
   type EnterprisePayload,
 } from '@/services/enterprise'
 import { getDictLabel, getDictOptions } from '@/services/dict'
+import { exportCsv } from '@/utils/exportCsv'
+import { confirmAndFetchAllPages } from '@/utils/exportConfirmation'
+import { getLocalToday } from '@/utils/date'
 
 // 权限控制
 const { hasPermission } = usePermission()
 
-// ECharts 注册
+// 注册本页使用的柱状图和饼图类型
 const { isDark } = useEcharts()
+registerBarPieCharts()
+// 图表主题色（canvas 无法解析 CSS 变量，需按主题取实色）
+const chartTheme = computed(() => getChartTheme(isDark.value))
 
 const searchQuery = ref('')
+// 回车或筛选变化时才生效的关键词，避免输入过程逐键触发请求
+const appliedKeyword = ref('')
 const statusFilter = ref<string>('all')
-const loading = ref(false)
 const dialogVisible = ref(false)
 const dialogMode = ref<'create' | 'edit' | 'view'>('create')
 const currentEnterpriseId = ref<number | null>(null)
 const submitting = ref(false)
 
-const statusOptions = [
+const statusOptions = computed(() => [
   { label: '全部状态', value: 'all' },
   ...getDictOptions('enterprise_status').map(d => ({ label: d.label, value: d.code })),
-]
+])
 
-const enterprises = ref<EnterpriseItem[]>([])
-// 分布统计数据（全量聚合，供图表使用，不受列表分页影响）
-const distribution = ref<EnterpriseDistribution>({ industries: [], scales: [] })
+// 服务端分页列表（useServerList 内置请求序号保护，旧响应不会覆盖新筛选结果）
+const { records: enterprises, total, currentPage, totalPages, loading, error: listError, reload: reloadEnterprises } =
+  useServerList<EnterpriseItem>(getEnterpriseList, () => ({ keyword: appliedKeyword.value, status: statusFilter.value }), 10)
+
+// 分布统计数据（全量聚合，供图表与统计卡片使用，不受列表分页影响）
+const distribution = ref<EnterpriseDistribution>({ industries: [], scales: [], statuses: [] })
 const enterpriseForm = reactive<EnterprisePayload>({
   name: '',
   industry: '',
@@ -67,11 +94,24 @@ const scaleOptions = [
   { label: '500人以上', value: '500人以上', scaleValue: 4 },
 ]
 
+// 状态统计（全量聚合，来自统计接口，不受列表分页影响）
+const statusCounts = computed(() => {
+  const map: Record<string, number> = {}
+  distribution.value.statuses.forEach(item => {
+    map[item.status] = item.count
+  })
+  return map
+})
+
+const totalEnterprises = computed(() =>
+  distribution.value.statuses.reduce((sum, item) => sum + item.count, 0)
+)
+
 const stats = computed(() => [
-  { label: '入驻企业', value: enterprises.value.length, suffix: '家', trend: 0, trendLabel: '家', gradient: 'blue' as const },
-  { label: getDictLabel('enterprise_status', 'active'), value: enterprises.value.filter((item) => item.status === 'active').length, suffix: '家', trend: 0, trendLabel: '家', gradient: 'cyan' as const },
-  { label: getDictLabel('enterprise_status', 'pending'), value: enterprises.value.filter((item) => item.status === 'pending').length, suffix: '家', trend: 0, trendLabel: '家', gradient: 'orange' as const },
-  { label: getDictLabel('enterprise_status', 'expired'), value: enterprises.value.filter((item) => item.status === 'expired').length, suffix: '家', trend: 0, trendLabel: '家', gradient: 'purple' as const },
+  { label: '入驻企业', value: totalEnterprises.value, suffix: '家', trend: 0, trendLabel: '家', gradient: 'blue' as const },
+  { label: getDictLabel('enterprise_status', 'active'), value: statusCounts.value['active'] ?? 0, suffix: '家', trend: 0, trendLabel: '家', gradient: 'cyan' as const },
+  { label: getDictLabel('enterprise_status', 'pending'), value: statusCounts.value['pending'] ?? 0, suffix: '家', trend: 0, trendLabel: '家', gradient: 'orange' as const },
+  { label: getDictLabel('enterprise_status', 'expired'), value: statusCounts.value['expired'] ?? 0, suffix: '家', trend: 0, trendLabel: '家', gradient: 'purple' as const },
 ])
 
 // 品牌色常量
@@ -118,9 +158,9 @@ const industryPieOption = computed(() => ({
   backgroundColor: 'transparent',
   tooltip: {
     trigger: 'item',
-    backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-    borderColor: 'var(--border)',
-    textStyle: { color: 'var(--text-primary)', fontSize: 12 },
+    backgroundColor: chartTheme.value.tooltipBg,
+    borderColor: chartTheme.value.tooltipBorder,
+    textStyle: { color: chartTheme.value.tooltipText, fontSize: 12 },
     formatter: '{b}: {c} ({d}%)'
   },
   legend: {
@@ -130,7 +170,7 @@ const industryPieOption = computed(() => ({
     itemWidth: 10,
     itemHeight: 10,
     itemGap: 10,
-    textStyle: { color: 'var(--text-secondary)', fontSize: 11 },
+    textStyle: { color: chartTheme.value.textSecondary, fontSize: 11 },
   },
   series: [{
     type: 'pie',
@@ -139,7 +179,7 @@ const industryPieOption = computed(() => ({
     avoidLabelOverlap: true,
     itemStyle: {
       borderRadius: 6,
-      borderColor: 'var(--bg-card)',
+      borderColor: chartTheme.value.cardBg,
       borderWidth: 2
     },
     label: { show: false },
@@ -159,9 +199,9 @@ const scaleBarOption = computed(() => {
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
-      backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-      borderColor: 'var(--border)',
-      textStyle: { color: 'var(--text-primary)', fontSize: 12 },
+      backgroundColor: chartTheme.value.tooltipBg,
+      borderColor: chartTheme.value.tooltipBorder,
+      textStyle: { color: chartTheme.value.tooltipText, fontSize: 12 },
       axisPointer: { type: 'shadow' }
     },
     grid: { left: '3%', right: '8%', bottom: '3%', top: '8%', containLabel: true },
@@ -170,14 +210,14 @@ const scaleBarOption = computed(() => {
       data: labels,
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: 'var(--text-muted)', fontSize: 10, interval: 0 },
+      axisLabel: { color: chartTheme.value.textMuted, fontSize: 10, interval: 0 },
     },
     yAxis: {
       type: 'value',
       axisLine: { show: false },
       axisTick: { show: false },
-      splitLine: { lineStyle: { color: 'var(--border)', type: 'dashed' } },
-      axisLabel: { color: 'var(--text-muted)', fontSize: 10 },
+      splitLine: { lineStyle: { color: chartTheme.value.splitLine, type: 'dashed' } },
+      axisLabel: { color: chartTheme.value.textMuted, fontSize: 10 },
     },
     series: [{
       type: 'bar',
@@ -198,16 +238,18 @@ const scaleBarOption = computed(() => {
   }
 })
 
-const filteredEnterprises = computed(() => {
-  return enterprises.value.filter((e) => {
-    const matchesSearch =
-      e.name.includes(searchQuery.value) ||
-      e.contact.includes(searchQuery.value) ||
-      e.phone.includes(searchQuery.value)
-    const matchesStatus = statusFilter.value === 'all' || e.status === statusFilter.value
-    return matchesSearch && matchesStatus
-  })
-})
+// 服务端分页：总数来自接口，列表不再前端切片（筛选/搜索均走后端参数）
+const goToPage = (page: number) => {
+  if (page < 1 || page > totalPages.value) {
+    return
+  }
+  currentPage.value = page
+}
+
+/** 搜索：应用关键词，筛选变化由 useServerList 负责回第一页并重新加载 */
+const handleSearch = () => {
+  appliedKeyword.value = searchQuery.value.trim()
+}
 
 const getStatusLabel = (status: EnterpriseItem['status']) => {
   return getDictLabel('enterprise_status', status)
@@ -221,7 +263,7 @@ const resetEnterpriseForm = () => {
   enterpriseForm.contact = ''
   enterpriseForm.phone = ''
   enterpriseForm.status = 'active'
-  enterpriseForm.entryDate = new Date().toISOString().slice(0, 10)
+  enterpriseForm.entryDate = getLocalToday()
   currentEnterpriseId.value = null
 }
 
@@ -273,14 +315,14 @@ const submitEnterprise = async () => {
 
     if (dialogMode.value === 'create') {
       await createEnterprise({ ...enterpriseForm })
-      ElMessage({ message: '企业创建成功', type: 'success', plain: true })
+      ElMessage({ message: '企业已添加', type: 'success', plain: true })
     } else if (currentEnterpriseId.value != null) {
       await updateEnterprise(currentEnterpriseId.value, { ...enterpriseForm })
-      ElMessage({ message: '企业更新成功', type: 'success', plain: true })
+      ElMessage({ message: '企业已保存', type: 'success', plain: true })
     }
 
     dialogVisible.value = false
-    await loadEnterprises()
+    await reloadEnterprises()
     await loadDistribution()
   } catch (error) {
     ElMessage({
@@ -294,7 +336,7 @@ const submitEnterprise = async () => {
 }
 
 const handleAction = async (action: string, row?: EnterpriseItem) => {
-  if (action === '新增企业') {
+  if (action === '添加企业') {
     openEnterpriseDialog('create')
     return
   }
@@ -322,8 +364,8 @@ const handleAction = async (action: string, row?: EnterpriseItem) => {
       })
 
       await deleteEnterprise(row.id)
-      ElMessage({ message: '企业删除成功', type: 'success', plain: true })
-      await loadEnterprises()
+      ElMessage({ message: '企业已删除', type: 'success', plain: true })
+      await reloadEnterprises()
       await loadDistribution()
     } catch (error) {
       if (error === 'cancel') {
@@ -338,26 +380,6 @@ const handleAction = async (action: string, row?: EnterpriseItem) => {
   }
 }
 
-const loadEnterprises = async () => {
-  loading.value = true
-
-  try {
-    const response = await getEnterpriseList({
-      keyword: searchQuery.value.trim(),
-      status: statusFilter.value,
-    })
-    enterprises.value = response.records
-  } catch (error) {
-    ElMessage({
-      message: error instanceof Error ? error.message : '企业数据加载失败',
-      type: 'error',
-      plain: true,
-    })
-  } finally {
-    loading.value = false
-  }
-}
-
 const loadDistribution = async () => {
   try {
     distribution.value = await getEnterpriseDistribution()
@@ -366,14 +388,59 @@ const loadDistribution = async () => {
   }
 }
 
-watch(statusFilter, () => {
-  void loadEnterprises()
-})
+/** 导出当前筛选条件下的全部企业记录为 CSV */
+const exporting = ref(false)
+const handleExport = async () => {
+  if (exporting.value) {
+    return
+  }
+  exporting.value = true
+  try {
+    const filters = {
+      keyword: appliedKeyword.value,
+      status: statusFilter.value,
+    }
+    const all = await confirmAndFetchAllPages(getEnterpriseList, filters, {
+      resource: '企业记录',
+      scope: '当前企业列表筛选结果（关键词、运营状态）',
+      sensitiveFields: '企业名称、联系人和联系电话',
+    })
+    if (all === null) return
+    exportCsv(
+      `企业列表_${new Date().toISOString().slice(0, 10)}.csv`,
+      ['企业名称', '所属行业', '员工人数', '联系人', '联系电话', '运营状态', '入驻日期'],
+      all.map((item) => [
+        item.name, item.industry, item.scale, item.contact, item.phone,
+        getStatusLabel(item.status), item.entryDate,
+      ]),
+    )
+    ElMessage({ message: `已导出 ${all.length} 条企业记录`, type: 'success', plain: true })
+  } catch (error) {
+    ElMessage({ message: error instanceof Error ? error.message : '导出失败', type: 'error', plain: true })
+  } finally {
+    exporting.value = false
+  }
+}
+
+// 顶栏「新建」快捷入口带 create=1 跳转进来时，有权限则直接打开新建对话框
+const route = useRoute()
+const router = useRouter()
+const maybeOpenCreate = () => {
+  if (route.query.create !== '1') {
+    return
+  }
+  void router.replace({ query: {} })
+  if (hasPermission('enterprise:create')) {
+    openEnterpriseDialog('create')
+  }
+}
+watch(() => route.query.create, maybeOpenCreate)
 
 onMounted(() => {
   resetEnterpriseForm()
-  void loadEnterprises()
+  void reloadEnterprises()
   void loadDistribution()
+  maybeOpenCreate()
 })
 </script>
 
@@ -382,17 +449,17 @@ onMounted(() => {
     <!-- 页面头部 -->
     <header class="enterprise-header">
       <div class="enterprise-header__left">
-        <h1>企业管理</h1>
-        <p>管理园区入驻企业信息，支持新增、编辑和状态跟踪。</p>
+        <h1>园区企业</h1>
+        <p>查看和维护企业资料</p>
       </div>
       <div class="enterprise-header__actions">
-        <button class="btn btn--secondary">
+        <button class="btn park-button--secondary" :disabled="exporting" @click="handleExport">
           <el-icon :size="14"><Download /></el-icon>
-          导出数据
+          {{ exporting ? '导出中...' : '导出列表' }}
         </button>
-        <button v-if="hasPermission('enterprise:create')" class="btn btn--primary" @click="handleAction('新增企业')">
+        <button v-if="hasPermission('enterprise:create')" class="btn park-button--primary" @click="handleAction('添加企业')">
           <el-icon :size="14"><Plus /></el-icon>
-          新增企业
+          添加企业
         </button>
       </div>
     </header>
@@ -416,10 +483,10 @@ onMounted(() => {
     <section class="main-content">
       <!-- 左侧图表区域 -->
       <div class="charts-panel">
-        <ChartCard title="企业行业分布" subtitle="各行业企业数量占比">
+        <ChartCard title="行业分布" subtitle="各行业企业数量占比">
           <v-chart :option="industryPieOption" autoresize style="height: 100%" />
         </ChartCard>
-        <ChartCard title="企业规模分布" subtitle="按员工人数统计">
+        <ChartCard title="人数分布" subtitle="按员工人数统计">
           <v-chart :option="scaleBarOption" autoresize style="height: 100%" />
         </ChartCard>
       </div>
@@ -428,15 +495,12 @@ onMounted(() => {
       <div class="table-panel">
         <!-- 搜索筛选 -->
         <div class="filter-bar">
-          <div class="search-box">
-            <el-icon :size="16"><Search /></el-icon>
-            <input
-              v-model="searchQuery"
-              type="text"
-              placeholder="搜索企业名称、联系人、电话..."
-              @keyup.enter="loadEnterprises"
-            />
-          </div>
+          <ParkSearchInput
+            v-model="searchQuery"
+            class="search-box"
+            placeholder="搜索企业名称、联系人、电话..."
+            @enter="handleSearch"
+          />
           <div class="filter-controls">
             <el-select v-model="statusFilter" class="status-select">
               <el-option
@@ -466,7 +530,7 @@ onMounted(() => {
             </thead>
             <tbody>
               <tr
-                v-for="item in filteredEnterprises"
+                v-for="item in enterprises"
                 :key="item.id"
                 @click="handleAction('查看详情', item)"
                 class="table-row--clickable"
@@ -503,19 +567,26 @@ onMounted(() => {
                   </div>
                 </td>
               </tr>
+              <tr v-if="!loading && !listError && enterprises.length === 0" class="table-empty-row">
+                <td colspan="8">暂无匹配的企业记录，可调整筛选条件后重试</td>
+              </tr>
             </tbody>
           </table>
         </div>
 
         <!-- 分页 -->
-        <div class="pagination-bar">
-          <span class="pagination-info">共 {{ filteredEnterprises.length }} 条数据</span>
+        <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon />
+        <div v-loading="loading" class="pagination-bar">
+          <span class="pagination-info">共 {{ total }} 条数据</span>
           <div class="pagination">
-            <button class="pagination-btn" disabled>&lt;</button>
-            <button class="pagination-btn is-active">1</button>
-            <button class="pagination-btn">2</button>
-            <button class="pagination-btn">3</button>
-            <button class="pagination-btn">&gt;</button>
+            <button class="pagination-btn" :disabled="currentPage === 1" @click="goToPage(currentPage - 1)">
+              &lt;
+            </button>
+            <button class="pagination-btn is-active">{{ currentPage }}</button>
+            <span class="pagination-summary">/ {{ totalPages }}</span>
+            <button class="pagination-btn" :disabled="currentPage === totalPages" @click="goToPage(currentPage + 1)">
+              &gt;
+            </button>
           </div>
         </div>
       </div>
@@ -523,18 +594,18 @@ onMounted(() => {
 
     <el-dialog
       v-model="dialogVisible"
-      :title="dialogMode === 'create' ? '新增企业' : dialogMode === 'edit' ? '编辑企业' : '企业详情'"
+      :title="dialogMode === 'create' ? '添加企业' : dialogMode === 'edit' ? '编辑企业' : '企业详情'"
       width="560px"
       destroy-on-close
-    >
-      <el-form label-width="88px">
-        <el-form-item label="企业名称">
+     align-center append-to-body>
+      <el-form label-position="top" class="dialog-form-grid">
+        <el-form-item label="企业名称" label-position="top">
           <el-input v-model="enterpriseForm.name" :disabled="dialogMode === 'view'" />
         </el-form-item>
-        <el-form-item label="所属行业">
+        <el-form-item label="所属行业" label-position="top">
           <el-input v-model="enterpriseForm.industry" :disabled="dialogMode === 'view'" />
         </el-form-item>
-        <el-form-item label="企业规模">
+        <el-form-item label="员工人数" label-position="top">
           <el-select
             v-model="enterpriseForm.scale"
             style="width: 100%"
@@ -549,18 +620,18 @@ onMounted(() => {
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="联系人">
+        <el-form-item label="联系人" label-position="top">
           <el-input v-model="enterpriseForm.contact" :disabled="dialogMode === 'view'" />
         </el-form-item>
-        <el-form-item label="联系电话">
+        <el-form-item label="联系电话" label-position="top">
           <el-input v-model="enterpriseForm.phone" :disabled="dialogMode === 'view'" />
         </el-form-item>
-        <el-form-item label="运营状态">
+        <el-form-item label="运营状态" label-position="top">
           <el-select v-model="enterpriseForm.status" style="width: 100%" :disabled="dialogMode === 'view'">
             <el-option v-for="item in statusOptions.slice(1)" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="入驻日期">
+        <el-form-item label="入驻日期" label-position="top">
           <el-date-picker
             v-model="enterpriseForm.entryDate"
             type="date"
@@ -581,361 +652,4 @@ onMounted(() => {
   </div>
 </template>
 
-<style scoped>
-.enterprise {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  gap: 8px;
-  min-height: 0;
-  box-sizing: border-box;
-}
-
-/* 页面头部 */
-.enterprise-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  flex-shrink: 0;
-}
-
-.enterprise-header__left h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.enterprise-header__left p {
-  margin: 2px 0 0;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-
-.enterprise-header__actions {
-  display: flex;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-/* 按钮 */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s var(--ease-out);
-}
-
-.btn--secondary {
-  border: 1px solid var(--border);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-}
-
-.btn--secondary:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.btn--primary {
-  border: none;
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
-  color: #fff;
-  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.3);
-}
-
-.btn--primary:hover {
-  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
-}
-
-/* 统计卡片行 */
-.stats-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-/* 主体内容区域 */
-.main-content {
-  display: grid;
-  grid-template-columns: 40% 60%;
-  gap: 8px;
-  flex: 1;
-  min-height: 0;
-}
-
-/* 图表面板 */
-.charts-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-}
-
-.charts-panel > :deep(.chart-card) {
-  flex: 1;
-  min-height: 0;
-}
-
-/* 表格面板 */
-.table-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 12px 14px;
-}
-
-/* 筛选栏 */
-.filter-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-shrink: 0;
-}
-
-.search-box {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  max-width: 280px;
-  padding: 0 12px;
-  height: 36px;
-  border-radius: 8px;
-  background: var(--bg-secondary);
-  color: var(--text-muted);
-}
-
-.search-box input {
-  flex: 1;
-  border: none;
-  background: transparent;
-  font-size: 13px;
-  color: var(--text-primary);
-  outline: none;
-}
-
-.search-box input::placeholder {
-  color: var(--text-muted);
-}
-
-.filter-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.status-select {
-  width: 120px;
-}
-
-/* 表格 */
-.table-container {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  border-radius: 8px;
-  background: var(--bg-secondary);
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-hover) transparent;
-}
-
-.table-container::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.table-container::-webkit-scrollbar-track {
-  background: transparent;
-  border-radius: 3px;
-}
-
-.table-container::-webkit-scrollbar-thumb {
-  background: var(--border-hover);
-  border-radius: 3px;
-}
-
-.table-container::-webkit-scrollbar-thumb:hover {
-  background: var(--text-muted);
-}
-
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-
-.data-table th,
-.data-table td {
-  padding: 10px 12px;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.data-table th {
-  font-weight: 600;
-  color: var(--text-secondary);
-  font-size: 11px;
-  background: var(--bg-card);
-  border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
-  z-index: 1;
-}
-
-.data-table td {
-  color: var(--text-primary);
-  border-bottom: 1px solid var(--border);
-}
-
-.data-table tr:last-child td {
-  border-bottom: none;
-}
-
-.table-row--clickable {
-  cursor: pointer;
-  transition: background 0.15s var(--ease-out);
-}
-
-.table-row--clickable:hover td {
-  background: var(--accent-soft);
-}
-
-.enterprise-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 500;
-}
-
-.enterprise-icon {
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.status-tag {
-  display: inline-block;
-  padding: 3px 10px;
-  border-radius: 20px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.status-tag--active {
-  background: var(--success-bg);
-  color: var(--success);
-}
-
-.status-tag--pending {
-  background: var(--warning-bg);
-  color: var(--warning);
-}
-
-.status-tag--expired {
-  background: var(--bg-secondary);
-  color: var(--text-muted);
-}
-
-.action-buttons {
-  display: flex;
-  gap: 4px;
-}
-
-.action-btn {
-  width: 26px;
-  height: 26px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s var(--ease-out);
-}
-
-.action-btn:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.action-btn--danger:hover {
-  background: var(--danger-bg);
-  color: var(--danger);
-}
-
-/* 分页 */
-.pagination-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-shrink: 0;
-  padding-top: 8px;
-}
-
-.pagination-info {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.pagination {
-  display: flex;
-  gap: 4px;
-}
-
-.pagination-btn {
-  min-width: 30px;
-  height: 30px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 12px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s var(--ease-out);
-}
-
-.pagination-btn:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.pagination-btn.is-active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-
-.pagination-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-</style>
+<style scoped src="./index.css"></style>

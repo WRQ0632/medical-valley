@@ -42,7 +42,7 @@ public class RepairController {
      * @param status 报修状态筛选条件，可选（如：待处理、处理中、已完成）
      * @param type 报修类型筛选条件，可选（如：水电维修、设施损坏）
      * @param page 页码，默认第1页
-     * @param pageSize 每页记录数，默认500条（对齐前端全量展示现状）
+     * @param pageSize 每页记录数，未传时服务端默认500条
      * @return ApiResponse 包含报修分页列表数据
      */
     @GetMapping
@@ -60,7 +60,7 @@ public class RepairController {
     /**
      * 获取报修工单统计
      * 返回各状态工单数量、处理中平均进度和完成率
-     * （工单表无完成时间字段，不提供完成时效指标）
+     * 同时返回有效时间样本的实际响应/完成时效。
      *
      * @return ApiResponse 包含报修工单统计数据
      */
@@ -83,6 +83,12 @@ public class RepairController {
         return ApiResponse.success(repairService.getRepair(id));
     }
 
+    @GetMapping("/{id}/history")
+    @RequirePermission("repair:view")
+    public ApiResponse<com.medicalvalley.server.modules.repair.RepairHistory> history(@PathVariable long id) {
+        return ApiResponse.success(repairService.getRepairHistory(id));
+    }
+
     /**
      * 创建报修
      * 提交新的报修工单
@@ -93,7 +99,7 @@ public class RepairController {
     @PostMapping
     @RequirePermission("repair:create")
     public ApiResponse<RepairItem> create(@Valid @RequestBody RepairUpsertRequest request) {
-        return ApiResponse.success("创建成功", repairService.createRepair(request));
+        return ApiResponse.success("创建成功", repairService.createManagedRepair(request));
     }
 
     /**

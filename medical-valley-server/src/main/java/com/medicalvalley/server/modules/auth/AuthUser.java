@@ -4,11 +4,14 @@ import java.util.Set;
 
 /**
  * 登录用户信息。
- * role: super | park | property
+ * 角色代码：super（超级管理员）、park（园区管理员）、property（物业管理员）。
  * @param name 用户名称
  * @param role 用户角色
+ * @param userId 管理员用户 ID；未提供时为空
  */
-public record AuthUser(String name, String role) {
+public record AuthUser(String name, String role, Long userId) {
+
+    public AuthUser(String name, String role) { this(name, role, null); }
 
     private static final Set<String> SUPER_PERMISSIONS = Set.of(
         "space:view", "space:create", "space:update", "space:delete", "space:allocate",
@@ -44,6 +47,7 @@ public record AuthUser(String name, String role) {
         "feedback:view", "feedback:create", "feedback:reply"
     );
 
+    /** 根据管理员角色返回其服务端授权集合。 */
     public Set<String> permissions() {
         return switch (role) {
             case "super" -> SUPER_PERMISSIONS;

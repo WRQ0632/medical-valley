@@ -16,6 +16,14 @@ public interface AiKnowledgeMapper {
      * 查询全部已发布公告（标题 + 内容）。
      * @return 公告列表
      */
-    @Select("SELECT title, content FROM mv_notice WHERE status = 'published' ORDER BY id")
+    @Select("SELECT id, title, content FROM mv_notice WHERE status = 'published' ORDER BY id")
     List<KnowledgeNotice> listPublishedNotices();
+
+    /**
+     * 按 ID 查询仍处于已发布状态的公告，供单条知识源刷新使用。
+     * @param id 公告 ID
+     * @return 已发布公告；不存在或已撤回时返回 {@code null}
+     */
+    @Select("SELECT id, title, content FROM mv_notice WHERE id = #{id} AND status = 'published'")
+    KnowledgeNotice publishedNotice(long id);
 }

@@ -1,3 +1,4 @@
+import { listQueryString, type ListQuery } from '@/composables/useServerList'
 /**
  * 报修服务模块
  * 提供设施报修单的增删改查操作
@@ -8,9 +9,10 @@ import { requestData } from '@/api/http'
  * 报修记录结构
  */
 export interface RepairItem {
+  revision: number                        // 工单修订号
   id: number                              // 报修ID
   repairNo: string                         // 报修编号
-  type: 'water' | 'ac' | 'fire' | 'access'  // 报修类型：水暖 | 空调 | 消防 | 门禁
+  type: 'water' | 'ac' | 'fire' | 'access' | 'other'  // 报修类型：水暖 | 空调 | 消防 | 门禁
   content: string                          // 报修内容
   reporter: string                         // 报修人
   phone: string                            // 联系电话
@@ -30,12 +32,13 @@ interface RepairPageResponse {
  * 获取报修列表
  * @returns 报修分页数据
  */
-export const getRepairList = () => requestData<RepairPageResponse>('/api/repairs')
+export const getRepairList = (query: ListQuery = {}) => requestData<RepairPageResponse>(`/api/repairs${listQueryString(query)}`)
 
 /**
  * 报修工单统计数据
  */
 export interface RepairStats {
+  timing?: RepairTimingStats
   pendingCount: number                     // 待处理工单数量
   processingCount: number                   // 处理中工单数量
   completedCount: number                    // 已完成工单数量
@@ -54,6 +57,8 @@ export const getRepairStats = () => requestData<RepairStats>('/api/repairs/stats
  * 报修创建/更新请求载荷
  */
 export interface RepairPayload {
+  requestId?: string                        // 新建时必填，失败重试保留
+  expectedRevision: number                  // 更新必须与当前工单修订号一致
   type: RepairItem['type']                  // 报修类型
   content: string                           // 报修内容
   reporter: string                          // 报修人
@@ -94,4 +99,40 @@ export const updateRepair = (id: number, payload: RepairPayload) =>
 export const deleteRepair = (id: number) =>
   requestData<null>(`/api/repairs/${id}`, {
     method: 'DELETE',
+  })
+
+/** 真实时效仅包含有服务端时间的合法样本。 */
+export interface RepairTimingStats {
+  responseSampleCount: number
+  avgResponseMinutes?: number | null
+  completionSampleCount: number
+  avgCompletionMinutes?: number | null
+}
+export interface RepairTiming {
+  id: number
+  receivedAt?: string | null
+  firstProcessedAt?: string | null
+  completedAt?: string | null
+}
+export interface RepairEvent {
+  id: number
+  action: string
+  fromStatus?: string | null
+  status: string
+  fromHandler?: string | null
+  handler?: string | null
+  fromProgress?: number | null
+  progress: number
+  actor?: string | null
+  occurredAt: string
+  revision: number
+}
+export interface RepairHistory {
+  repair: RepairItem
+  timing: RepairTiming
+  events: RepairEvent[]
+}
+export const getRepairHistory = (id: number, scope: 'park' | 'settlement') =>
+  requestData<RepairHistory>(`/api/${scope === 'settlement' ? 'settlement/' : ''}repairs/${id}/history`, {
+    tokenKey: `${scope}-token`,
   })

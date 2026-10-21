@@ -1,30 +1,24 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import {
+  ElAlert,
+  ElIcon,
+  ElPagination,
+} from 'element-plus'
+
+import { useServerList } from '@/composables/useServerList'
+
+import { onMounted } from 'vue'
 import { Bell } from '@element-plus/icons-vue'
 import { getSettlementNoticeList, type SettlementNoticeItem } from '@/services/settlement'
+import { getDictLabel } from '@/services/dict'
 
-const notices = ref<SettlementNoticeItem[]>([])
-const loading = ref(false)
+const { records: notices, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<SettlementNoticeItem>(getSettlementNoticeList, () => ({}), 20)
 
-const typeMap: Record<string, string> = {
-  park: '园区公告',
-  activity: '活动通知',
-  system: '系统公告',
-  tips: '温馨提示',
-}
+// 公告类型文案统一走字典，与管理端同源
+const typeLabel = (type: string) => getDictLabel('notice_type', type)
 
-const loadNotices = async () => {
-  loading.value = true
-  try {
-    notices.value = (await getSettlementNoticeList()).records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载公告数据失败', type: 'error', plain: true })
-  } finally {
-    loading.value = false
-  }
-}
+const loadNotices = async () => { await reload() }
 
 onMounted(() => {
   void loadNotices()
@@ -35,19 +29,18 @@ onMounted(() => {
   <div class="apply">
     <header class="apply-header">
       <div class="apply-header__left">
-        <h1>公告通知</h1>
-        <p>查看园区发布的各类公告信息</p>
+        <p>查看园区发布的公告</p>
       </div>
     </header>
 
-    <section class="notice-list">
+    <section class="notice-list" v-loading="loading">
       <div
         v-for="item in notices"
         :key="item.id"
         class="notice-card"
       >
         <div class="notice-card__header">
-          <span class="notice-type">{{ typeMap[item.type] || item.type }}</span>
+          <span class="notice-type">{{ typeLabel(item.type) }}</span>
           <span class="notice-date">{{ item.publishDate }}</span>
         </div>
         <h3 class="notice-card__title">{{ item.title }}</h3>
@@ -63,6 +56,10 @@ onMounted(() => {
         <p>暂无公告</p>
       </div>
     </section>
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" />
+    <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+      :disabled="loading" layout="total, prev, pager, next, jumper" />
+
   </div>
 </template>
 
@@ -76,22 +73,13 @@ onMounted(() => {
   box-sizing: border-box;
 }
 
+/* slim 工具行：页面标题由顶栏 route.meta.title 提供，此处仅保留副标题与操作区 */
 .apply-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  padding: 4px 2px 12px;
   flex-shrink: 0;
-}
-
-.apply-header__left h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
 }
 
 .apply-header__left p {
@@ -114,7 +102,7 @@ onMounted(() => {
   border-radius: 12px;
   background: var(--bg-card);
   border: 1px solid var(--border);
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
 }
 
 .notice-card:hover {

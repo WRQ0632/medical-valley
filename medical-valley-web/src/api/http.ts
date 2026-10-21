@@ -1,13 +1,8 @@
-/**
- * HTTP 请求模块
- * 封装 fetch API，提供统一的请求处理、错误处理和重试机制
- */
+/** 封装 HTTP 请求、认证处理、业务错误提示和可配置重试。 */
 import { ElMessage } from 'element-plus'
+import { handleSettlementUnauthorized } from '@/utils/settlementAuth'
 
-/**
- * API 错误类
- * 用于表示接口返回的错误
- */
+/** 表示 HTTP 或业务接口错误。 */
 export class ApiError extends Error {
   status: number  // HTTP 状态码
 
@@ -18,9 +13,7 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * 请求配置选项
- */
+/** 请求配置选项；企业端调用方通过 tokenKey 指定独立会话存储。 */
 export interface RequestOptions extends RequestInit {
   baseUrl?: string      // 自定义基础 URL
   showLoading?: boolean  // 是否显示加载提示
@@ -28,62 +21,40 @@ export interface RequestOptions extends RequestInit {
   retry?: number         // 请求失败重试次数
   retryDelay?: number    // 重试延迟（毫秒）
   tokenKey?: string      // 认证令牌存储键名，默认 'park-token'，企业端传 'settlement-token'
+  skipAuth?: boolean     // 公开接口禁用 Authorization，并避免其 401 清理现有会话
 }
 
-/**
- * API 响应封装结构
- */
+/** 后端统一响应结构。 */
 export interface ApiEnvelope<T> {
   success: boolean      // 请求是否成功
   message: string       // 响应消息
   data: T               // 响应数据
+  code?: string         // 可选的稳定业务错误码
 }
 
-/**
- * 获取 API 基础 URL
- * 优先使用环境变量配置，否则使用默认值
- */
+/** 优先读取环境变量中的 API 地址，否则使用本地开发地址。 */
 const resolveBaseUrl = () => import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
 
 /** 园区管理端认证相关存储键名列表 */
 const PARK_AUTH_STORAGE_KEYS = ['park-token', 'park-user-name', 'park-user-role'] as const
 
-/** 企业入驻端认证相关存储键名列表 */
-const SETTLEMENT_AUTH_STORAGE_KEYS = [
-  'settlement-token',
-  'settlement-user-name',
-  'settlement-user-company',
-  'settlement-user',
-] as const
-
-/**
- * 判断当前页面是否属于企业入驻端
- */
+/** 判断当前页面是否属于企业入驻端。 */
 const isSettlementPage = () =>
   typeof window !== 'undefined' && window.location.pathname.startsWith('/settlement')
 
-/**
- * 清除认证相关的 localStorage 数据
- * 按当前页面所属系统清除对应的会话
- */
-const clearAuthStorage = () => {
-  const keys = isSettlementPage() ? SETTLEMENT_AUTH_STORAGE_KEYS : PARK_AUTH_STORAGE_KEYS
-  keys.forEach((key) => localStorage.removeItem(key))
-}
-
-/**
- * 跳转到登录页
- * 按当前页面所属系统跳转对应登录页；已在登录页则不跳转
- */
-const redirectToLogin = () => {
-  if (typeof window === 'undefined') {
+/** 只清理发出请求的会话；迟到的响应不能影响重新登录或另一个系统。 */
+const handleUnauthorized = (tokenKey: string, token: string | null) => {
+  if (!token || localStorage.getItem(tokenKey) !== token) return
+  if (tokenKey !== 'park-token' && tokenKey !== 'settlement-token') return
+  const settlement = tokenKey === 'settlement-token'
+  if (settlement) {
+    handleSettlementUnauthorized(token)
     return
   }
-  const loginPath = isSettlementPage() ? '/settlement/login' : '/park/login'
-  if (window.location.pathname === loginPath) {
-    return
-  }
-  window.location.replace(loginPath)
+  PARK_AUTH_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key))
+  if (typeof window === 'undefined' || isSettlementPage() !== settlement) return
+  const loginPath = settlement ? '/settlement/login' : '/park/login'
+  if (window.location.pathname !== loginPath) window.location.replace(loginPath)
 }
 
 /** 当前显示的加载提示数量 */
@@ -111,17 +82,11 @@ const hideLoading = () => {
   }
 }
 
-/**
- * 发送 HTTP 请求
- * @param path - 请求路径
- * @param options - 请求配置选项
- * @returns Promise<T> 响应数据
- */
+/** 发送 HTTP 请求并返回后端响应体。 */
 export async function request<T>(
   path: string,
   options: RequestOptions = {}
 ): Promise<T> {
-  // 解构请求配置
   const {
     baseUrl = resolveBaseUrl(),
     headers,
@@ -130,48 +95,48 @@ export async function request<T>(
     retry = 0,
     retryDelay = 1000,
     tokenKey = 'park-token',
+    skipAuth = false,
     ...init
   } = options
 
-  // 从 localStorage 获取认证令牌
-  const token = localStorage.getItem(tokenKey)
+  const token = skipAuth ? null : localStorage.getItem(tokenKey)
 
-  // 需要显示加载提示时调用
   if (needLoading) {
     showLoading(loadingText)
   }
 
-  /**
-   * 执行请求的核心逻辑（包含重试机制）
-   * @param attempt - 当前尝试次数
-   */
+  /** 按配置执行请求重试；401 错误不会重试。 */
   const attemptRequest = async (attempt: number): Promise<T> => {
     try {
       const response = await fetch(`${baseUrl}${path}`, {
         headers: {
-          'Content-Type': 'application/json',
+          ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...headers,
         },
         ...init,
       })
 
-      // 检查响应状态
       if (!response.ok) {
         let message = `请求失败 (${response.status})`
+        let code: string | undefined
         try {
-          // 尝试从响应体中提取错误消息
           const result = await response.json() as Partial<ApiEnvelope<unknown>>
           if (typeof result.message === 'string' && result.message) {
             message = result.message
+          }
+          if (typeof result.code === 'string') {
+            code = result.code
           }
         } catch {
           // 忽略无效的 JSON 响应体
         }
         // 401 未授权时清除认证信息并跳转登录页
         if (response.status === 401) {
-          clearAuthStorage()
-          redirectToLogin()
+          handleUnauthorized(tokenKey, token)
+        } else if (response.status === 403 && tokenKey === 'settlement-token'
+          && code === 'SETTLEMENT_ACCOUNT_DISABLED') {
+          handleUnauthorized(tokenKey, token)
         }
         throw new ApiError(message, response.status)
       }
@@ -188,31 +153,41 @@ export async function request<T>(
   }
 
   try {
-    // 执行请求
     return await attemptRequest(0)
   } finally {
-    // 请求完成后隐藏加载提示
     if (needLoading) {
       hideLoading()
     }
   }
 }
 
-/**
- * 发送数据请求（带业务错误处理）
- * 自动从 ApiEnvelope 中提取 data 字段，并对非 success 请求进行错误提示
- * @param path - 请求路径
- * @param options - 请求配置选项
- * @returns Promise<T> 响应数据
- */
+/** 发送数据请求，提取响应中的 data，并提示和抛出业务错误。 */
 export async function requestData<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const result = await request<ApiEnvelope<T>>(path, options)
 
-  // 检查业务响应是否成功
   if (!result.success) {
     ElMessage({ message: result.message || '请求失败', type: 'error', plain: true })
     throw new ApiError(result.message || 'Request failed')
   }
 
   return result.data
+}
+
+/** 下载受保护的二进制文件；令牌只放请求头，401沿用请求会话的失效保护。 */
+export async function downloadParkFile(path: string, fileName: string): Promise<void> {
+  const token = localStorage.getItem('park-token')
+  const response = await fetch(`${resolveBaseUrl()}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+  if (response.status === 401) handleUnauthorized('park-token', token)
+  if (!response.ok) throw new ApiError('文件下载失败，请刷新页面或重新登录后重试', response.status)
+  const url = URL.createObjectURL(await response.blob())
+  try {
+    const link = document.createElement('a')
+    link.href = url
+    link.download = fileName
+    link.click()
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
 }

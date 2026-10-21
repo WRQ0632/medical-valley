@@ -1,3 +1,4 @@
+import { listQueryString, type ListQuery } from '@/composables/useServerList'
 /**
  * 场地管理服务模块
  * 提供场地/工位信息的增删改查操作
@@ -17,8 +18,8 @@ export interface SpaceItem {
   area: number                                   // 面积（平方米）
   capacity: number                               // 可容纳人数
   status: 'available' | 'reserved' | 'in-use' | 'maintenance'  // 状态：可用 | 已预约 | 使用中 | 维护中
-  enterpriseId?: number                         // 关联企业ID
-  enterprise?: string                           // 所属企业
+  enterpriseId: number | null                     // 关联企业ID（无关联为 null）
+  enterprise: string | null                       // 所属企业（无关联为 null）
 }
 
 /** 场地分页响应结构 */
@@ -31,7 +32,9 @@ interface SpacePageResponse {
  * 获取场地列表
  * @returns 场地分页数据
  */
-export const getSpaceList = () => requestData<SpacePageResponse>('/api/spaces')
+export const getSpaceList = (query: ListQuery = {}) => requestData<SpacePageResponse>(`/api/spaces${listQueryString(query)}`)
+
+export const getSpaceBuildingOptions = () => requestData<string[]>('/api/spaces/buildings')
 
 /**
  * 场地创建/更新请求载荷

@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import {
+  ElIcon,
+} from 'element-plus'
+
+import {
   Bell,
   ChatDotSquare,
   DataBoard,
@@ -32,7 +36,7 @@ const currentUserRole = computed<RoleCode>(() => {
 
 // 注入用户信息
 const currentUser = inject<{ name: string; role: string }>('currentUser', {
-  name: '超级管理员',
+  name: '总管理员',
   role: 'park',
 })
 
@@ -41,31 +45,33 @@ const menuGroups = computed(() => {
   const allGroups = [
     {
       title: '总览',
-      items: [{ label: '仪表盘', path: '/park/dashboard', icon: DataBoard, roles: ['super', 'park', 'property'] as RoleCode[] }],
+      items: [{ label: '园区概况', path: '/park/dashboard', icon: DataBoard, roles: ['super', 'park', 'property'] as RoleCode[] }],
     },
     {
       title: '园区管理',
       items: [
-        { label: '企业管理', path: '/park/enterprise', icon: OfficeBuilding, roles: ['super', 'park'] as RoleCode[] },
-        { label: '场地管理', path: '/park/space', icon: House, roles: ['super', 'park'] as RoleCode[] },
+        { label: '园区企业', path: '/park/enterprise', icon: OfficeBuilding, roles: ['super', 'park'] as RoleCode[] },
+        { label: '园区场地', path: '/park/space', icon: House, roles: ['super', 'park'] as RoleCode[] },
         { label: '入驻申请', path: '/park/apply', icon: Document, roles: ['super', 'park'] as RoleCode[] },
-        { label: '合同管理', path: '/park/contract', icon: Files, roles: ['super', 'park'] as RoleCode[] },
+        { label: '企业合同', path: '/park/contract', icon: Files, roles: ['super', 'park'] as RoleCode[] },
       ],
     },
     {
       title: '运营服务',
       items: [
         { label: '车位管理', path: '/park/parking', icon: Van, roles: ['super', 'park', 'property'] as RoleCode[] },
-        { label: '报修管理', path: '/park/repair', icon: Tools, roles: ['super', 'park', 'property'] as RoleCode[] },
-        { label: '公告通知', path: '/park/notice', icon: Bell, roles: ['super', 'park', 'property'] as RoleCode[] },
-        { label: '建议与意见', path: '/park/feedback', icon: ChatDotSquare, roles: ['super', 'park', 'property'] as RoleCode[] },
+        { label: '报修处理', path: '/park/repair', icon: Tools, roles: ['super', 'park', 'property'] as RoleCode[] },
+        { label: '园区公告', path: '/park/notice', icon: Bell, roles: ['super', 'park', 'property'] as RoleCode[] },
+        { label: '意见反馈', path: '/park/feedback', icon: ChatDotSquare, roles: ['super', 'park', 'property'] as RoleCode[] },
       ],
     },
     {
       title: '系统管理',
       items: [
-        { label: '管理员管理', path: '/park/admin', icon: User, roles: ['super'] as RoleCode[] },
-        { label: 'AI 设置', path: '/park/ai-setting', icon: MagicStick, roles: ['super'] as RoleCode[] },
+        { label: '企业账号', path: '/park/enterprise-accounts', icon: User, roles: ['super', 'park', 'property'] as RoleCode[] },
+        { label: '管理账号', path: '/park/admin', icon: User, roles: ['super'] as RoleCode[] },
+        { label: '助手设置', path: '/park/ai-setting', icon: MagicStick, roles: ['super'] as RoleCode[] },
+        { label: '助手资料', path: '/park/knowledge', icon: Files, roles: ['super'] as RoleCode[] },
       ],
     },
   ]
@@ -105,7 +111,7 @@ const goPage = (path: string) => {
       <transition name="fade">
         <div v-if="!collapsed" class="sidebar__brand-text">
           <strong>医疗智谷产业园</strong>
-          <span>园区运营管理平台</span>
+          <span>园区管理</span>
         </div>
       </transition>
     </div>
@@ -141,22 +147,26 @@ const goPage = (path: string) => {
     </nav>
 
     <!-- 用户信息区域 -->
-    <div v-if="!collapsed" class="sidebar__user">
-      <div class="sidebar__user-info">
-        <div class="sidebar__avatar">
-          <span>{{ currentUser.name.charAt(0) }}</span>
-        </div>
-        <div class="sidebar__user-text">
-          <strong>{{ currentUser.name }}</strong>
-          <span>{{ currentUser.role }}</span>
+    <transition name="fade">
+      <div v-if="!collapsed" class="sidebar__user">
+        <div class="sidebar__user-info">
+          <div class="sidebar__avatar">
+            <span>{{ currentUser.name.charAt(0) }}</span>
+          </div>
+          <div class="sidebar__user-text">
+            <strong>{{ currentUser.name }}</strong>
+            <span>{{ currentUser.role }}</span>
+          </div>
         </div>
       </div>
-    </div>
+    </transition>
   </aside>
 </template>
 
 <style scoped>
 .sidebar {
+  --sidebar-width-duration: 250ms;
+
   position: relative;
   display: flex;
   flex-direction: column;
@@ -168,14 +178,33 @@ const goPage = (path: string) => {
   border-right: 1px solid var(--sidebar-border);
   overflow: hidden;
   transition:
-    width 0.35s var(--ease-out),
-    background-color 0.35s var(--ease-out),
-    border-color 0.35s var(--ease-out);
+    width var(--sidebar-width-duration) var(--ease-out),
+    background-color var(--motion-normal) var(--ease-out),
+    border-color var(--motion-normal) var(--ease-out);
   flex-shrink: 0;
 }
 
 .sidebar.is-collapsed {
   width: 76px;
+}
+
+/* 展开时先给侧栏留出宽度；收起时让文字早于侧栏完成淡出。 */
+.fade-enter-active {
+  transition:
+    opacity var(--motion-normal) var(--ease-out) 40ms,
+    transform var(--motion-normal) var(--ease-out) 40ms;
+}
+
+.fade-leave-active {
+  transition:
+    opacity var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+  transform: translateX(-2px);
 }
 
 .sidebar__brand {
@@ -214,7 +243,9 @@ const goPage = (path: string) => {
   flex-shrink: 0;
   color: #fff;
   box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
-  transition: all 0.3s var(--ease-out);
+  transition:
+    transform var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out);
 }
 
 .sidebar__brand:hover .sidebar__logo {
@@ -241,14 +272,14 @@ const goPage = (path: string) => {
   color: var(--text-primary);
   line-height: 1.15;
   letter-spacing: -0.02em;
-  transition: color 0.3s var(--ease-out);
+  transition: color var(--motion-normal) var(--ease-out);
 }
 
 .sidebar__brand-text span {
   font-size: 10px;
   color: var(--text-muted);
   line-height: 1.2;
-  transition: color 0.3s var(--ease-out);
+  transition: color var(--motion-normal) var(--ease-out);
 }
 
 /* 菜单 */
@@ -257,7 +288,7 @@ const goPage = (path: string) => {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 4px 2px 78px;
+  padding: 4px 2px 8px;
   scrollbar-width: none;
 }
 
@@ -277,7 +308,7 @@ const goPage = (path: string) => {
   color: var(--text-secondary);
   letter-spacing: 0.01em;
   opacity: 0.84;
-  transition: color 0.3s var(--ease-out);
+  transition: color var(--motion-normal) var(--ease-out);
   text-align: left;
 }
 
@@ -302,7 +333,7 @@ const goPage = (path: string) => {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
   box-sizing: border-box;
   text-align: left;
   border-radius: 10px;
@@ -363,7 +394,7 @@ const goPage = (path: string) => {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
-  transition: all 0.2s var(--ease-spring);
+  transition: transform var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
   position: relative;
   z-index: 1;
 }
@@ -388,10 +419,8 @@ const goPage = (path: string) => {
 
 /* 用户信息 */
 .sidebar__user {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  flex-shrink: 0;
+  margin: 0 -10px -12px;
   padding: 10px 10px 12px;
   border-top: 1px solid var(--border);
   background: var(--sidebar-bg);
@@ -435,7 +464,7 @@ const goPage = (path: string) => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: color 0.3s var(--ease-out);
+  transition: color var(--motion-normal) var(--ease-out);
 }
 
 .sidebar__user-text span {
@@ -445,6 +474,6 @@ const goPage = (path: string) => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: color 0.3s var(--ease-out);
+  transition: color var(--motion-normal) var(--ease-out);
 }
 </style>

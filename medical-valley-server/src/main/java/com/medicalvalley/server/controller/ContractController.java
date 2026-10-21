@@ -42,7 +42,7 @@ public class ContractController {
      * @param status 合同状态筛选条件，可选（如：生效中、已到期、已终止）
      * @param type 合同类型筛选条件，可选（如：租赁合同、服务合同）
      * @param page 页码，默认第1页
-     * @param pageSize 每页记录数，默认500条（对齐前端全量展示现状）
+     * @param pageSize 每页记录数，未传时服务端默认500条
      * @return ApiResponse 包含合同分页列表数据
      */
     @GetMapping
@@ -67,6 +67,19 @@ public class ContractController {
     @RequirePermission("contract:view")
     public ApiResponse<ContractAmountTrendResponse> amountTrend() {
         return ApiResponse.success(contractService.getAmountTrend());
+    }
+
+    /** 查询指定天数内到期的合同。
+     * @param days 到期窗口天数，范围为 1 至 365
+     * @param limit 最多返回条数
+     * @return 即将到期的合同分页结果
+     */
+    @GetMapping("/expiring")
+    @RequirePermission("contract:view")
+    public ApiResponse<PageResponse<ContractItem>> expiring(@RequestParam(defaultValue = "3") int days,
+            @RequestParam(defaultValue = "10") int limit) {
+        if (days < 1 || days > 365) throw new IllegalArgumentException("天数必须在 1～365 之间");
+        return ApiResponse.success(contractService.listExpiringContracts(days, limit));
     }
 
     /**

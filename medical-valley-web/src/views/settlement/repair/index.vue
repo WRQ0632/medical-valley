@@ -1,20 +1,41 @@
 <script setup lang="ts">
+import {
+  ElAlert,
+  ElButton,
+  ElDialog,
+  ElMessage,
+  ElForm,
+  ElFormItem,
+  ElIcon,
+  ElInput,
+  ElOption,
+  ElPagination,
+  ElSelect,
+} from 'element-plus'
+
+import RepairHistoryDialog from '@/components/common/RepairHistoryDialog.vue'
+import { createRepairSubmission } from '@/utils/repairSubmission'
+import { useServerList } from '@/composables/useServerList'
+import { useListSummary } from '@/composables/useListSummary'
+
 import { ref, computed, inject, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
 import {
   ChatDotSquare,
   Plus,
-  View,
   Clock,
   CircleCheck,
   Warning,
 } from '@element-plus/icons-vue'
 import { getSettlementRepairList, submitSettlementRepair, type SettlementRepairItem } from '@/services/settlement'
+import { getDictLabel, getDictOptions } from '@/services/dict'
 
-const repairRecords = ref<SettlementRepairItem[]>([])
+const { records: repairRecords, total, currentPage, pageSize, loading, error: listError, reload } =
+  useServerList<SettlementRepairItem>(getSettlementRepairList, () => ({}), 20)
 const dialogVisible = ref(false)
+const detailVisible = ref(false)
+const detailRepairId = ref<number | null>(null)
+const openDetail = (id: number) => { detailRepairId.value = id; detailVisible.value = true }
 const submitting = ref(false)
-const loading = ref(false)
 
 const repairForm = ref({
   repairType: '',
@@ -25,47 +46,31 @@ const repairForm = ref({
 
 const currentUser = inject<{ name: string; company: string }>('currentUser', { name: '企业用户', company: '企业名称' })
 
-const statusMap: Record<string, { label: string; color: string; icon: typeof Clock }> = {
-  pending: { label: '待处理', color: 'var(--warning)', icon: Clock },
-  processing: { label: '处理中', color: 'var(--accent)', icon: Clock },
-  completed: { label: '已完成', color: 'var(--success)', icon: CircleCheck },
-  timeout: { label: '超时', color: 'var(--danger)', icon: Warning },
+// 颜色/图标为展示属性保留在前端；文案统一走字典，与管理端同源
+const statusMeta: Record<string, { color: string; icon: typeof Clock }> = {
+  pending: { color: 'var(--warning)', icon: Clock },
+  processing: { color: 'var(--accent)', icon: Clock },
+  completed: { color: 'var(--success)', icon: CircleCheck },
+  timeout: { color: 'var(--danger)', icon: Warning },
 }
+const statusColor = (status: string) => statusMeta[status]?.color
+const statusIcon = (status: string) => statusMeta[status]?.icon
+const statusLabel = (status: string) => getDictLabel('repair_status', status)
 
-const typeOptions = [
-  { label: '水管维修', value: 'water' },
-  { label: '空调维修', value: 'ac' },
-  { label: '消防维修', value: 'fire' },
-  { label: '门禁维修', value: 'access' },
-  { label: '其他维修', value: 'other' },
-]
+const typeOptions = computed(() => getDictOptions('repair_type').map(d => ({ label: d.label, value: d.code })))
+
+const { summary, loading: summaryLoading, error: summaryError, reload: loadSummary } = useListSummary('repair', 'settlement')
 
 const stats = computed(() => [
-  { label: '全部报修', value: repairRecords.value.length, color: 'var(--accent)' },
-  { label: '待处理', value: repairRecords.value.filter(r => r.status === 'pending').length, color: 'var(--warning)' },
-  { label: '处理中', value: repairRecords.value.filter(r => r.status === 'processing').length, color: 'var(--accent)' },
-  { label: '已完成', value: repairRecords.value.filter(r => r.status === 'completed').length, color: 'var(--success)' },
+  { label: '全部报修', value: summary.value.total, color: 'var(--accent)' },
+  { label: getDictLabel('repair_status', 'pending'), value: (summary.value.byStatus['pending'] ?? 0), color: 'var(--warning)' },
+  { label: getDictLabel('repair_status', 'processing'), value: (summary.value.byStatus['processing'] ?? 0), color: 'var(--accent)' },
+  { label: getDictLabel('repair_status', 'completed'), value: (summary.value.byStatus['completed'] ?? 0), color: 'var(--success)' },
 ])
 
-const typeMap: Record<string, string> = {
-  water: '水管维修',
-  ac: '空调维修',
-  fire: '消防维修',
-  access: '门禁维修',
-  other: '其他',
-}
+const typeLabel = (type: string) => getDictLabel('repair_type', type)
 
-const loadRepairs = async () => {
-  loading.value = true
-  try {
-    repairRecords.value = (await getSettlementRepairList()).records
-  } catch (error) {
-    console.error(error)
-    ElMessage({ message: '加载报修数据失败', type: 'error', plain: true })
-  } finally {
-    loading.value = false
-  }
-}
+const loadRepairs = async () => { await Promise.all([reload(), loadSummary()]) }
 
 const openRepairDialog = () => {
   repairForm.value = {
@@ -77,7 +82,9 @@ const openRepairDialog = () => {
   dialogVisible.value = true
 }
 
+const submission = createRepairSubmission()
 const submitRepair = async () => {
+  if (submitting.value) return
   if (!repairForm.value.repairType || !repairForm.value.content.trim() || !repairForm.value.reporter.trim() || !repairForm.value.phone.trim()) {
     ElMessage({ message: '请填写必填项', type: 'warning', plain: true })
     return
@@ -85,12 +92,13 @@ const submitRepair = async () => {
 
   submitting.value = true
   try {
-    await submitSettlementRepair({
+    await submitSettlementRepair(submission.prepare({
       repairType: repairForm.value.repairType,
       content: repairForm.value.content,
       reporter: repairForm.value.reporter,
       phone: repairForm.value.phone,
-    })
+    }))
+    submission.reset()
     ElMessage({ message: '报修提交成功', type: 'success', plain: true })
     dialogVisible.value = false
     await loadRepairs()
@@ -110,8 +118,7 @@ onMounted(() => {
   <div class="apply">
     <header class="apply-header">
       <div class="apply-header__left">
-        <h1>报修服务</h1>
-        <p>提交设施报修，查看报修进度</p>
+        <p>提交报修，查看处理状态</p>
       </div>
       <div class="apply-header__actions">
         <button class="btn btn--primary" @click="openRepairDialog">
@@ -121,7 +128,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <section class="stats-row">
+    <section v-if="!summaryLoading && !summaryError" class="stats-row">
       <div
         v-for="stat in stats"
         :key="stat.label"
@@ -133,7 +140,7 @@ onMounted(() => {
       </div>
     </section>
 
-    <section class="apply-list">
+    <section class="apply-list" v-loading="loading">
       <div class="list-header">
         <h3>报修记录</h3>
       </div>
@@ -157,22 +164,18 @@ onMounted(() => {
               <td>
                 <span class="apply-no">{{ item.repairNo }}</span>
               </td>
-              <td>{{ typeMap[item.type] || item.type }}</td>
+              <td>{{ typeLabel(item.type) }}</td>
               <td>{{ item.content }}</td>
               <td>{{ item.reporter }}</td>
               <td>{{ item.phone }}</td>
               <td>{{ item.submitTime }}</td>
               <td>
-                <span class="status-tag" :style="{ '--tag-color': statusMap[item.status]?.color }">
-                  <el-icon :size="12"><component :is="statusMap[item.status]?.icon" /></el-icon>
-                  {{ statusMap[item.status]?.label || item.status }}
+                <span class="status-tag" :style="{ '--tag-color': statusColor(item.status) }">
+                  <el-icon :size="12"><component :is="statusIcon(item.status)" /></el-icon>
+                  {{ statusLabel(item.status) }}
                 </span>
               </td>
-              <td>
-                <button class="action-btn" title="查看">
-                  <el-icon :size="14"><View /></el-icon>
-                </button>
-              </td>
+              <td><el-button link type="primary" @click="openDetail(item.id)">查看详情</el-button></td>
             </tr>
           </tbody>
         </table>
@@ -184,25 +187,26 @@ onMounted(() => {
       </div>
     </section>
 
+    <RepairHistoryDialog v-model="detailVisible" :repair-id="detailRepairId" scope="settlement" />
     <el-dialog
       v-model="dialogVisible"
       title="提交报修"
       width="560px"
       destroy-on-close
-    >
-      <el-form label-width="100px">
-        <el-form-item label="报修类型" required>
+     align-center append-to-body>
+      <el-form label-position="top">
+        <el-form-item label="报修类型" required label-position="top">
           <el-select v-model="repairForm.repairType" style="width: 100%">
             <el-option v-for="t in typeOptions" :key="t.value" :label="t.label" :value="t.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="报修内容" required>
+        <el-form-item label="报修内容" required label-position="top">
           <el-input v-model="repairForm.content" type="textarea" :rows="3" placeholder="请描述报修内容" />
         </el-form-item>
-        <el-form-item label="报修人" required>
+        <el-form-item label="报修人" required label-position="top">
           <el-input v-model="repairForm.reporter" placeholder="请输入报修人姓名" />
         </el-form-item>
-        <el-form-item label="联系电话" required>
+        <el-form-item label="联系电话" required label-position="top">
           <el-input v-model="repairForm.phone" placeholder="请输入联系电话" />
         </el-form-item>
       </el-form>
@@ -211,6 +215,11 @@ onMounted(() => {
         <el-button type="primary" :loading="submitting" @click="submitRepair">提交报修</el-button>
       </template>
     </el-dialog>
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" />
+    <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="total"
+      :disabled="loading" layout="total, prev, pager, next, jumper" />
+    <el-alert v-if="summaryError" :title="summaryError" type="error" :closable="false" />
+
   </div>
 </template>
 
@@ -224,22 +233,13 @@ onMounted(() => {
   box-sizing: border-box;
 }
 
+/* slim 工具行：页面标题由顶栏 route.meta.title 提供，此处仅保留副标题与操作区 */
 .apply-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  padding: 4px 2px 12px;
   flex-shrink: 0;
-}
-
-.apply-header__left h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
 }
 
 .apply-header__left p {
@@ -263,7 +263,7 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 .btn--primary {
@@ -401,7 +401,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
 
 .action-btn:hover {

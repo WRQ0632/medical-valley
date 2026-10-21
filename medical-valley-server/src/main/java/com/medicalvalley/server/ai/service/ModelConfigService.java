@@ -1,6 +1,7 @@
 package com.medicalvalley.server.ai.service;
 
 import com.medicalvalley.server.ai.config.AiChatModelFactory;
+import com.medicalvalley.server.ai.config.AiProperties;
 import com.medicalvalley.server.ai.mapper.AiModelConfigMapper;
 import com.medicalvalley.server.ai.modules.ModelConfigItem;
 import com.medicalvalley.server.ai.modules.ModelConfigRow;
@@ -25,14 +26,16 @@ public class ModelConfigService {
     private final AiModelConfigMapper modelConfigMapper;
     private final AiChatModelFactory modelFactory;
     private final KnowledgeService knowledgeService;
+    private final AiProperties properties;
 
     public ModelConfigService(
             AiModelConfigMapper modelConfigMapper,
             AiChatModelFactory modelFactory,
-            KnowledgeService knowledgeService) {
+            KnowledgeService knowledgeService, AiProperties properties) {
         this.modelConfigMapper = modelConfigMapper;
         this.modelFactory = modelFactory;
         this.knowledgeService = knowledgeService;
+        this.properties = properties;
     }
 
     /**
@@ -75,6 +78,7 @@ public class ModelConfigService {
 
     /**
      * 修改模型配置。apiKey 传空或打码值（含 ****）时保持原值不变。
+     * 元数据编辑不修改启用状态，避免将旧快照覆盖到并发启用切换。
      * 修改当前启用中的配置后，模型实例与向量库缓存失效重建。
      * @param id 配置ID
      * @param request 修改请求
@@ -138,6 +142,7 @@ public class ModelConfigService {
      * @return 测试结果（含耗时）
      */
     public ModelConfigTestResult test(ModelConfigTestRequest request) {
+        properties.requireExternalCalls();
         String apiKey = request.apiKey();
         if ((apiKey == null || apiKey.isBlank() || apiKey.contains("****")) && request.id() != null) {
             ModelConfigRow row = modelConfigMapper.findById(request.id());
@@ -166,7 +171,7 @@ public class ModelConfigService {
      */
     private void refreshModels() {
         modelFactory.invalidate();
-        knowledgeService.invalidate();
+        knowledgeService.invalidateAfterCommit();
     }
 
     private ModelConfigRow requireRow(long id) {

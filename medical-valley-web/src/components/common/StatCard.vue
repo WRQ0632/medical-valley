@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 
 interface Props {
   title: string
@@ -20,28 +21,54 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const displayValue = ref(0)
+const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+let animationFrameId: number | null = null
+
+const cancelValueAnimation = () => {
+  if (animationFrameId !== null) {
+    cancelAnimationFrame(animationFrameId)
+    animationFrameId = null
+  }
+}
 
 const animateValue = (target: number) => {
-  const duration = 1000
-  const startTime = Date.now()
+  cancelValueAnimation()
+
+  if (prefersReducedMotion.value) {
+    displayValue.value = target
+    return
+  }
+
+  const duration = 600
+  let startTime: number | null = null
   const startValue = displayValue.value
   const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
 
-  const tick = () => {
-    const elapsed = Date.now() - startTime
+  const tick = (timestamp: number) => {
+    startTime ??= timestamp
+    const elapsed = timestamp - startTime
     const progress = Math.min(elapsed / duration, 1)
     displayValue.value = Math.round(startValue + (target - startValue) * easeOut(progress))
 
     if (progress < 1) {
-      requestAnimationFrame(tick)
+      animationFrameId = requestAnimationFrame(tick)
+    } else {
+      animationFrameId = null
     }
   }
 
-  tick()
+  animationFrameId = requestAnimationFrame(tick)
 }
 
 onMounted(() => {
   if (typeof props.value === 'number') {
+    displayValue.value = props.value
+  }
+})
+
+watch(prefersReducedMotion, (reduced) => {
+  if (reduced && typeof props.value === 'number') {
+    cancelValueAnimation()
     displayValue.value = props.value
   }
 })
@@ -54,6 +81,8 @@ watch(
     }
   }
 )
+
+onBeforeUnmount(cancelValueAnimation)
 </script>
 
 <template>
@@ -92,7 +121,10 @@ watch(
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--border);
   overflow: hidden;
-  transition: all 0.3s var(--ease-out);
+  transition:
+    transform var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out);
   box-sizing: border-box;
 }
 
@@ -111,7 +143,7 @@ watch(
 }
 
 .stat-card:hover {
-  transform: translateY(-4px) scale(1.02);
+  transform: translateY(-2px);
   box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.15);
   border-color: var(--border-hover);
 }
@@ -126,7 +158,9 @@ watch(
   opacity: 0.5;
   filter: blur(40px);
   pointer-events: none;
-  transition: all 0.5s var(--ease-out);
+  transition:
+    opacity var(--motion-normal) var(--ease-out),
+    transform var(--motion-normal) var(--ease-out);
 }
 
 .stat-card:hover .stat-card__glow {

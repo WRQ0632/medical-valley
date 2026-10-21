@@ -1,5 +1,6 @@
 package com.medicalvalley.server.service;
 
+import com.medicalvalley.server.common.PageBounds;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.feedback.FeedbackItem;
@@ -33,6 +34,7 @@ public class FeedbackService {
      * @return 分页后的反馈列表
      */
     public PageResponse<FeedbackItem> listFeedbacks(String keyword, String status, String type, int page, int pageSize) {
+        PageBounds.check(page, pageSize);
         int offset = (page - 1) * pageSize;
         List<FeedbackItem> records = parkQueryMapper.listFeedbacks(keyword, status, type, offset, pageSize);
         long total = parkQueryMapper.countFeedbacksByFilter(keyword, status, type);
@@ -59,9 +61,12 @@ public class FeedbackService {
     @Transactional
     public FeedbackItem createFeedback(FeedbackUpsertRequest request) {
         String id = nextFeedbackId(request.submitTime());
+        String status = request.status().trim();
+        String replyContent = normalizeReplyContent(request.replyContent());
+        requireReplyForRepliedStatus(status, replyContent, false);
         parkQueryMapper.insertFeedback(
             id, request.userName().trim(), request.enterpriseId(), request.type().trim(), request.content().trim(),
-            request.submitTime().trim(), request.status().trim(), normalizeProcessTime(request.processTime(), request.status())
+            request.submitTime().trim(), status, normalizeProcessTime(request.processTime(), status), replyContent
         );
         return parkQueryMapper.getFeedback(id);
     }
@@ -80,9 +85,15 @@ public class FeedbackService {
         if (current == null) {
             throw new IllegalArgumentException("反馈记录不存在");
         }
+        String status = request.status().trim();
+        String replyContent = normalizeReplyContent(request.replyContent());
+        if (replyContent == null) {
+            replyContent = current.replyContent();
+        }
+        requireReplyForRepliedStatus(status, replyContent, "replied".equalsIgnoreCase(current.status()));
         parkQueryMapper.updateFeedback(
-            id, request.userName().trim(), request.type().trim(), request.content().trim(),
-            request.submitTime().trim(), request.status().trim(), normalizeProcessTime(request.processTime(), request.status())
+            id, request.userName().trim(), request.type().trim(), request.submitTime().trim(), status,
+            normalizeProcessTime(request.processTime(), status), replyContent
         );
         return parkQueryMapper.getFeedback(id);
     }
@@ -134,5 +145,18 @@ public class FeedbackService {
             return 0;
         }
         return processTime == null ? 0 : processTime;
+    }
+
+    private String normalizeReplyContent(String replyContent) {
+        if (replyContent == null || replyContent.isBlank()) {
+            return null;
+        }
+        return replyContent.trim();
+    }
+
+    private void requireReplyForRepliedStatus(String status, String replyContent, boolean alreadyReplied) {
+        if ("replied".equalsIgnoreCase(status) && replyContent == null && !alreadyReplied) {
+            throw new IllegalArgumentException("标记为已回复时必须填写回复内容");
+        }
     }
 }

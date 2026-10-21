@@ -95,11 +95,20 @@ export interface EnterpriseScaleCount {
 }
 
 /**
- * 企业分布统计数据（行业分布、规模分布，全量聚合供图表使用）
+ * 按状态统计的企业数量
+ */
+export interface EnterpriseStatusCount {
+  status: string                           // 状态编码（active / pending / expired）
+  count: number                            // 企业数量
+}
+
+/**
+ * 企业分布统计数据（行业分布、规模分布、状态分布，全量聚合供图表与统计卡片使用）
  */
 export interface EnterpriseDistribution {
   industries: EnterpriseIndustryCount[]    // 各行业企业数量
   scales: EnterpriseScaleCount[]           // 各规模企业数量
+  statuses: EnterpriseStatusCount[]        // 各状态企业数量
 }
 
 /**

@@ -1,5 +1,6 @@
 package com.medicalvalley.server.service;
 
+import com.medicalvalley.server.common.PageBounds;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.space.SpaceItem;
@@ -21,6 +22,11 @@ public class SpaceService {
         this.parkQueryMapper = parkQueryMapper;
     }
 
+    /** 查询场地筛选器可用的楼宇选项。 */
+    public List<String> listBuildingOptions() {
+        return parkQueryMapper.listBuildingOptions();
+    }
+
     /**
      * 分页查询场地列表
      *
@@ -31,6 +37,7 @@ public class SpaceService {
      * @return 分页后的场地列表
      */
     public PageResponse<SpaceItem> listSpaces(String building, String keyword, int page, int pageSize) {
+        PageBounds.check(page, pageSize);
         int offset = (page - 1) * pageSize;
         List<SpaceItem> records = parkQueryMapper.listSpaces(building, keyword, offset, pageSize);
         long total = parkQueryMapper.countSpacesByFilter(building, keyword);

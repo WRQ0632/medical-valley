@@ -79,8 +79,7 @@ public interface AiModelConfigMapper {
             base_url = #{baseUrl},
             api_key = #{apiKey},
             chat_model = #{chatModel},
-            embedding_model = #{embeddingModel},
-            enabled = #{enabled}
+            embedding_model = #{embeddingModel}
         WHERE id = #{id}
         """)
     int update(ModelConfigRow row);

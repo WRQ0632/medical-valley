@@ -8,6 +8,7 @@ package com.medicalvalley.server.modules.settlement;
  * @param submitTime 提交时间
  * @param status 处理状态
  * @param processTime 处理时长（小时）
+ * @param replyContent 园区回复内容
  */
 public record SettlementFeedbackItem(
     String id,
@@ -15,6 +16,7 @@ public record SettlementFeedbackItem(
     String content,
     String submitTime,
     String status,
-    Integer processTime
+    Integer processTime,
+    String replyContent
 ) {
 }

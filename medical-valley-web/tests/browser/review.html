@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><title>完整应用隔离验收</title
+  ><style>
+    body {
+      margin: 0;
+      font: 12px system-ui;
+      background: #dce2ea;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      left: 0;
+      z-index: 5000;
+      background: #fff;
+      padding: 8px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      white-space: nowrap;
+    }
+    iframe {
+      display: block;
+      border: 0;
+      background: #fff;
+      transform-origin: top left;
+    }
+    #frame-wrap {
+      position: relative;
+    }
+    output {
+      font-size: 11px;
+    }
+    #errors {
+      color: #b91c1c;
+    }
+  </style>
+  <div class="toolbar">
+    <strong>完整应用 · HTTP mock</strong><output id="dimensions"></output
+    ><output id="audit">加载中</output><output id="errors"></output>
+  </div>
+  <div id="frame-wrap"><iframe title="系统完整布局"></iframe></div>
+  <script>
+    const q = new URLSearchParams(location.search),
+      frame = document.querySelector('iframe')
+    const width = Number(q.get('w') || 1366),
+      height = Number(q.get('h') || 900)
+    frame.width = width
+    frame.height = height
+    const target = new URL(q.get('path') || '/park/notice', location.origin)
+    for (const [from, to] of [
+      ['role', 'reviewRole'],
+      ['theme', 'reviewTheme'],
+      ['case', 'reviewCase'],
+    ])
+      target.searchParams.set(
+        to,
+        q.get(from) || { role: 'super', theme: 'light', case: 'normal' }[from],
+      )
+    frame.src = target.pathname + target.search
+    function fit() {
+      const scale = Math.min(1, (innerWidth - 4) / width)
+      frame.style.transform = 'scale(' + scale + ')'
+      frame.style.position = 'absolute'
+      document.querySelector('#frame-wrap').style.height = height * scale + 'px'
+    }
+    fit()
+    addEventListener('resize', fit)
+    document.querySelector('#dimensions').textContent = width + '×' + height
+    window.addEventListener('message', (e) => {
+      if (e.origin === location.origin && e.data.kind === 'runtime-error')
+        document.querySelector('#errors').textContent = e.data.message
+    })
+    setInterval(() => {
+      const d = frame.contentDocument
+      if (!d) return
+      const main = d.querySelector('.app-layout__content') || d.body
+      if (!main) return
+      const nodes = [
+        d.documentElement,
+        main,
+        ...d.querySelectorAll(
+          '.app-layout,.topbar,.header,.main-content,.management-header,.filter-bar,.stats-row,.search-page__header,.settings-body',
+        ),
+      ]
+      const overflow = nodes
+        .filter((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 3)
+        .map((el) => (el.className || el.tagName) + ':' + el.clientWidth + '/' + el.scrollWidth)
+      document.querySelector('#audit').textContent =
+        '主题 ' +
+        d.documentElement.dataset.theme +
+        '；内容宽 ' +
+        main.clientWidth +
+        '；横向溢出 ' +
+        (overflow.join(' | ') || '无')
+    }, 400)
+  </script>
+</html>

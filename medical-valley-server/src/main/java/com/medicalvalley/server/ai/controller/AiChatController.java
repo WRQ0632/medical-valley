@@ -36,6 +36,6 @@ public class AiChatController {
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter chat(@Valid @RequestBody ChatRequest request) {
         AuthUser user = UserContext.getCurrentUser();
-        return aiChatService.chatPark(user.name(), request);
+        return aiChatService.chatPark(user, request);
     }
 }

@@ -9,6 +9,7 @@ import com.medicalvalley.server.security.PasswordHasher;
 import com.medicalvalley.server.service.session.SessionService;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 管理员认证服务
@@ -29,16 +30,19 @@ public class AuthService {
 
     /**
      * 管理员登录
-     * 验证账号密码，成功后创建会话并返回登录凭证
+     * 验证账号密码，成功后创建会话并返回登录凭证。
+     * 全程持有账号行锁并与改密共用，保证密码校验、会话签发与改密撤销串行；
+     * 密码保留原文比对（不做 trim），与注册/改密的存储口径一致。
      *
      * @param request 登录请求，包含用户名和密码
      * @return 登录响应，包含token和用户信息
      * @throws IllegalArgumentException 账号不存在、密码错误或账号被禁用时抛出
      */
+    @Transactional
     public LoginResponse login(LoginRequest request) {
         String username = request.username().trim();
-        String rawPassword = request.password().trim();
-        AdminAuthRecord admin = parkQueryMapper.findAdminAuthByAccount(username);
+        String rawPassword = request.password();
+        AdminAuthRecord admin = parkQueryMapper.lockAdminAuthByAccount(username);
         if (admin == null || !"enabled".equalsIgnoreCase(admin.status())) {
             throw new IllegalArgumentException("账号或密码错误，或当前账号已被禁用");
         }
@@ -51,7 +55,7 @@ public class AuthService {
 
         String token = "park-" + UUID.randomUUID();
         parkQueryMapper.updateAdminLastLogin(admin.id());
-        AuthUser user = new AuthUser(admin.name(), admin.role());
+        AuthUser user = new AuthUser(admin.name(), admin.role(), admin.id());
         sessionService.saveAdminSession(token, user);
         return new LoginResponse(token, user);
     }
@@ -81,10 +85,15 @@ public class AuthService {
             throw new IllegalArgumentException("未登录或登录已过期");
         }
         AuthUser user = sessionService.getAdminUser(token);
-        if (user == null) {
+        if (user == null || user.userId() == null) {
             throw new IllegalArgumentException("未登录或登录已过期");
         }
-        return user;
+        var admin = parkQueryMapper.getAdmin(user.userId());
+        if (admin == null || !"enabled".equalsIgnoreCase(admin.status())) {
+            sessionService.removeAdminSession(token);
+            throw new IllegalArgumentException("账号已停用，请重新登录");
+        }
+        return new AuthUser(admin.name(), admin.role(), admin.id());
     }
 
     /**

@@ -2,8 +2,7 @@ package com.medicalvalley.server.modules.repair;
 
 /**
  * 报修工单统计响应。
- * 工单表无完成时间字段，因此不提供完成时效，
- * 以各状态工单数量、处理中平均进度和完成率作为真实指标。
+ * 保留进度/完成率，同时统计有服务端实际时间记录的有效样本。
  * @param pendingCount 待处理工单数量
  * @param processingCount 处理中工单数量
  * @param completedCount 已完成工单数量
@@ -17,6 +16,11 @@ public record RepairStatsResponse(
     int completedCount,
     int timeoutCount,
     int avgProgress,
-    int completionRate
+    int completionRate,
+    RepairTimingStats timing
 ) {
+    public RepairStatsResponse(int pendingCount, int processingCount, int completedCount, int timeoutCount,
+            int avgProgress, int completionRate) {
+        this(pendingCount,processingCount,completedCount,timeoutCount,avgProgress,completionRate,null);
+    }
 }

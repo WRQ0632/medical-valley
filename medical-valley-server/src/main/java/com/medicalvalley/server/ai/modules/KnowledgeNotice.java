@@ -5,5 +5,5 @@ package com.medicalvalley.server.ai.modules;
  * @param title 公告标题
  * @param content 公告内容
  */
-public record KnowledgeNotice(String title, String content) {
+public record KnowledgeNotice(long id, String title, String content) {
 }

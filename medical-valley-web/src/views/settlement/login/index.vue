@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import {
+  ElMessage,
+  ElIcon,
+} from 'element-plus'
+
 import { ArrowLeft, OfficeBuilding } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
-import { settlementLogin } from '@/services/settlement'
-import { ElMessage } from 'element-plus'
-
+import { useSettlementAuthStore } from '@/stores/settlementAuth'
 const router = useRouter()
+const settlementAuth = useSettlementAuthStore()
 
 const handleLogin = async (e: Event) => {
   e.preventDefault()
@@ -18,11 +22,7 @@ const handleLogin = async (e: Event) => {
   }
 
   try {
-    const res = await settlementLogin(account, password)
-    localStorage.setItem('settlement-token', res.token)
-    localStorage.setItem('settlement-user-name', res.user.account)
-    localStorage.setItem('settlement-user-company', res.user.enterpriseName)
-    localStorage.setItem('settlement-user', JSON.stringify(res.user))
+    await settlementAuth.login(account, password)
     ElMessage({ message: '登录成功', type: 'success' })
     router.push('/settlement/portal')
   } catch (err) {
@@ -43,23 +43,24 @@ const goRegister = () => {
   <div class="settlement-login">
     <router-link to="/" class="back-link">
       <el-icon :size="14"><ArrowLeft /></el-icon>
-      <span>返回选择门户</span>
+      <span>返回首页</span>
     </router-link>
 
     <div class="settlement-login__card">
       <div class="settlement-login__icon">
         <el-icon :size="28"><OfficeBuilding /></el-icon>
       </div>
-      <h1>企业入驻服务平台</h1>
-      <p>登录后可提交入驻申请、查看合同、提交报修服务等</p>
+      <p class="auth-brand">医疗智谷产业园</p>
+      <h1>企业登录</h1>
+      <p>申请入驻，查看合同和园区服务</p>
       <form class="settlement-login__form" @submit="handleLogin">
         <input name="account" type="text" placeholder="请输入账号" autocomplete="username" />
         <input name="password" type="password" placeholder="请输入密码" autocomplete="current-password" />
-        <button type="submit" class="btn btn--primary">登 录</button>
+        <button type="submit" class="btn btn--primary">企业登录</button>
       </form>
       <div class="settlement-login__actions">
         <button type="button" class="btn btn--text" @click="goRegister">没有账号？去注册</button>
-        <button type="button" class="btn btn--text" @click="goParkLogin">园区管理入口</button>
+        <button type="button" class="btn btn--text" @click="goParkLogin">管理登录</button>
       </div>
     </div>
   </div>
@@ -98,29 +99,29 @@ const goRegister = () => {
 
 .settlement-login__card {
   width: min(420px, 100%);
-  padding: 36px;
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  box-shadow: 0 24px 48px -24px rgba(15, 23, 42, 0.25);
+  padding: 32px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 12px 32px -16px rgba(15, 23, 42, 0.2);
   text-align: center;
 }
 
 .settlement-login__icon {
-  width: 64px;
-  height: 64px;
+  width: 48px;
+  height: 48px;
   margin: 0 auto 16px;
-  border-radius: 18px;
+  border-radius: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: #fff;
-  background: linear-gradient(135deg, #2563eb 0%, #0891b2 100%);
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
 }
 
 h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: 24px;
   color: #0f172a;
 }
 
@@ -145,12 +146,15 @@ p {
   border: 1px solid #e2e8f0;
   font-size: 14px;
   outline: none;
-  transition: border-color 0.2s;
+  background: #f8fafc;
+  color: #1e293b;
+  transition: border-color 0.2s, box-shadow 0.2s;
   box-sizing: border-box;
 }
 
 .settlement-login__form input:focus {
-  border-color: #2563eb;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
 .settlement-login__actions {
@@ -163,7 +167,7 @@ p {
 .btn {
   height: 44px;
   padding: 0 18px;
-  border-radius: 12px;
+  border-radius: 10px;
   border: none;
   display: inline-flex;
   align-items: center;
@@ -177,8 +181,9 @@ p {
 
 .btn--primary {
   color: #fff;
-  background: linear-gradient(135deg, #2563eb 0%, #0891b2 100%);
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
   width: 100%;
+  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.25);
 }
 
 .btn--primary:hover {
@@ -197,4 +202,5 @@ p {
 .btn--text:hover {
   color: #2563eb;
 }
+.auth-brand { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: #64748b; letter-spacing: 1px; }
 </style>

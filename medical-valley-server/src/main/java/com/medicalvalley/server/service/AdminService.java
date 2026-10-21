@@ -1,11 +1,13 @@
 package com.medicalvalley.server.service;
 
+import com.medicalvalley.server.common.PageBounds;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.admin.AdminDistributionResponse;
 import com.medicalvalley.server.modules.admin.AdminItem;
 import com.medicalvalley.server.modules.admin.AdminUpsertRequest;
 import com.medicalvalley.server.security.PasswordHasher;
+import com.medicalvalley.server.service.session.SessionService;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,10 +21,12 @@ public class AdminService {
 
     private final ParkQueryMapper parkQueryMapper;
     private final PasswordHasher passwordHasher;
+    private final SessionService sessionService;
 
-    public AdminService(ParkQueryMapper parkQueryMapper, PasswordHasher passwordHasher) {
+    public AdminService(ParkQueryMapper parkQueryMapper, PasswordHasher passwordHasher, SessionService sessionService) {
         this.parkQueryMapper = parkQueryMapper;
         this.passwordHasher = passwordHasher;
+        this.sessionService = sessionService;
     }
 
     /**
@@ -36,6 +40,7 @@ public class AdminService {
      * @return 分页后的管理员列表
      */
     public PageResponse<AdminItem> listAdmins(String keyword, String role, String department, int page, int pageSize) {
+        PageBounds.check(page, pageSize);
         int offset = (page - 1) * pageSize;
         List<AdminItem> records = parkQueryMapper.listAdmins(keyword, role, department, offset, pageSize);
         long total = parkQueryMapper.countAdminsByFilter(keyword, role, department);
@@ -74,6 +79,7 @@ public class AdminService {
      */
     @Transactional
     public AdminItem createAdmin(AdminUpsertRequest request) {
+        parkQueryMapper.lockAdminMutations();
         validateAdminAccount(request.account(), null);
         String password = normalizePassword(request.password(), true);
         long id = parkQueryMapper.nextAdminId();
@@ -87,7 +93,9 @@ public class AdminService {
 
     /**
      * 更新管理员信息
-     * 可选择性更新密码（仅当password字段不为空时）
+     * 可选择性更新密码（仅当password字段不为空时）；
+     * 改密成功后踢掉该管理员的全部会话（本接口拿不到被改者的 token，一律强制重新登录）。
+     * 先锁管理员写入互斥行，再锁账号行；账号行锁与登录共用，避免改密撤销与登录签发并发交错。
      *
      * @param id 管理员ID
      * @param request 新的管理员信息
@@ -96,9 +104,16 @@ public class AdminService {
      */
     @Transactional
     public AdminItem updateAdmin(long id, AdminUpsertRequest request) {
-        AdminItem current = parkQueryMapper.getAdmin(id);
+        // 复用管理员发号器行作为稳定互斥锁；所有管理员写入都先锁它，再锁账号。
+        // 保护判断只使用锁定读取，不能根据旧事务快照决定是否跳过检查。
+        parkQueryMapper.lockAdminMutations();
+        AdminItem current = parkQueryMapper.lockAdminById(id);
         if (current == null) {
             throw new IllegalArgumentException("管理员不存在");
+        }
+        if (isEnabledSuper(current) && demotesOrDisablesSuper(request)
+                && parkQueryMapper.countEnabledSuperAdmins() <= 1) {
+            throw new IllegalArgumentException("系统至少保留一个可用的超级管理员");
         }
         validateAdminAccount(request.account(), id);
         parkQueryMapper.updateAdmin(
@@ -107,21 +122,28 @@ public class AdminService {
         );
         if (request.password() != null && !request.password().isBlank()) {
             parkQueryMapper.updateAdminPassword(id, passwordHasher.hash(normalizePassword(request.password(), false)));
+            sessionService.removeOtherAdminSessions(id, null);
         }
         return parkQueryMapper.getAdmin(id);
     }
 
     /**
      * 删除管理员
+     * 最后一个可用超级管理员不允许删除，否则系统将无人可管理管理员
      *
      * @param id 管理员ID
-     * @throws IllegalArgumentException 管理员不存在时抛出
+     * @throws IllegalArgumentException 管理员不存在或为最后一个可用超级管理员时抛出
      */
     @Transactional
     public void deleteAdmin(long id) {
-        AdminItem current = parkQueryMapper.getAdmin(id);
+        parkQueryMapper.lockAdminMutations();
+        AdminItem current = parkQueryMapper.lockAdminById(id);
         if (current == null) {
             throw new IllegalArgumentException("管理员不存在");
+        }
+        if ("super".equals(current.role()) && "enabled".equals(current.status())
+                && parkQueryMapper.countEnabledSuperAdmins() <= 1) {
+            throw new IllegalArgumentException("系统至少保留一个可用的超级管理员");
         }
         parkQueryMapper.deleteAdmin(id);
     }
@@ -135,8 +157,18 @@ public class AdminService {
         }
     }
 
+    private boolean isEnabledSuper(AdminItem admin) {
+        return "super".equals(admin.role()) && "enabled".equals(admin.status());
+    }
+
+    private boolean demotesOrDisablesSuper(AdminUpsertRequest request) {
+        return !"super".equals(request.role().trim()) || !"enabled".equals(request.status().trim());
+    }
+
     /**
      * 规范化密码
+     * 密码保留原文（不做 trim），但拒绝首尾含空白字符的密码，
+     * 避免保存一个用户难以察觉差异的密码。
      * @param password 密码值
      * @param required 是否必填
      */
@@ -147,6 +179,9 @@ public class AdminService {
             }
             return null;
         }
-        return password.trim();
+        if (!password.equals(password.trim())) {
+            throw new IllegalArgumentException("密码首尾不能包含空白字符");
+        }
+        return password;
     }
 }

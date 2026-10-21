@@ -38,18 +38,21 @@ public class NoticeController {
      * 分页查询公告信息，支持按发布范围筛选
      *
      * @param range 公告发布范围筛选条件，可选（如：全局、部门、特定企业）
+     * @param status 公告状态筛选，可选（缺省仅已发布；all 返回全部状态，含草稿与已下线）
      * @param page 页码，默认第1页
-     * @param pageSize 每页记录数，默认500条（对齐前端全量展示现状）
+     * @param pageSize 每页记录数，未传时服务端默认500条
      * @return ApiResponse 包含公告分页列表数据
      */
     @GetMapping
     @RequirePermission("notice:view")
     public ApiResponse<PageResponse<NoticeItem>> list(
         @RequestParam(required = false) String range,
+        @RequestParam(required = false) String keyword,
+        @RequestParam(required = false) String status,
         @RequestParam(defaultValue = "1") int page,
         @RequestParam(defaultValue = "500") int pageSize
     ) {
-        return ApiResponse.success(noticeService.listNotices(range, page, pageSize));
+        return ApiResponse.success(noticeService.listNotices(range, keyword, status, page, pageSize));
     }
 
     /**

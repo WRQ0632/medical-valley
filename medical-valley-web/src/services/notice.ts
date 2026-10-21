@@ -1,3 +1,4 @@
+import { listQueryString, type ListQuery } from '@/composables/useServerList'
 /**
  * 公告通知服务模块
  * 提供系统公告的增删改查操作
@@ -19,6 +20,11 @@ export interface NoticeItem {
   views: number                            // 阅读量
 }
 
+/** 顶栏公告条目，已读状态由后端按当前管理端用户持久化。 */
+export interface NoticeInboxItem extends Pick<NoticeItem, 'id' | 'title' | 'type' | 'content' | 'publishTime'> {
+  hasRead: boolean
+}
+
 /** 公告分页响应结构 */
 interface NoticePageResponse {
   total: number                            // 总记录数
@@ -30,10 +36,12 @@ interface NoticePageResponse {
  * @param range - 时间范围筛选（可选）
  * @returns 公告分页数据
  */
-export const getNoticeList = (range?: string) => {
-  const params = range ? `?range=${range}` : ''
-  return requestData<NoticePageResponse>(`/api/notices${params}`)
-}
+export const getNoticeList = (query: string | ListQuery = {}) =>
+  requestData<NoticePageResponse>(`/api/notices${listQueryString(typeof query === 'string' ? { range: query } : query)}`)
+
+export const getNotificationInbox = () => requestData<NoticeInboxItem[]>('/api/notifications/inbox')
+
+export const markAllNotificationsRead = () => requestData<null>('/api/notifications/read-all', { method: 'POST' })
 
 /**
  * 公告创建/更新请求载荷

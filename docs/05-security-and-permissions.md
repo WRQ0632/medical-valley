@@ -8,7 +8,10 @@
 
 - 登录成功后生成 `UUID` 随机串作为 Token，管理端前缀 `park-`，企业端前缀 `settlement-`。
 - 会话存储于 MySQL `mv_session` 表（`DbSessionService`，`service/session/`），TTL 8 小时，用户信息以 JSON 存于 `payload` 列，读写时顺带清理过期行；**服务重启后登录态不丢失**。
-- `SessionService` 是接口，`InMemorySessionService`（内存实现）保留作回退/测试，`DbSessionService` 以 `@Primary` 生效。
+- `SessionService` 是接口，当前唯一实现为 `DbSessionService`，会话持久化到 MySQL。
+- **改密后其他会话失效（2026-10-12）**：`SessionMapper.deleteUserSessions(userId, userType, keepToken)` 按用户删除会话。企业端 `changePassword` 保留当前 Token、踢出其余会话；管理端 `updateAdmin` 改密后全量下线该管理员会话（接口拿不到当前 Token，若操作人改自己的密码需重新登录）。
+- **登录与改密串行化（2026-10-13）**：管理端登录（`AuthService.login`）、企业端登录（`SettlementService.login`）、管理端改密（`AdminService.updateAdmin`）、企业端改密（`SettlementService.changePassword`）都在事务内对账号行 `SELECT ... FOR UPDATE`（`lockAdminAuthByAccount` / `lockAdminById` / `lockEnterpriseUserByAccount` / `lockEnterpriseUser`），密码校验、会话签发与改密撤销共用同一把行锁，消除“已验证旧密码的登录在改密后仍签发有效会话”的竞态窗口。
+- **密码原文策略（2026-10-13）**：注册、登录、改密全流程保留密码原文（不做 trim），首尾含空白字符的密码在注册/改密时被明确拒绝，避免“能设置成功但任何输入都登不上”的口令。
 
 ### 拦截器（`AuthInterceptor`）
 
@@ -18,14 +21,17 @@
   2. `/api/settlement/auth/**` 直接放行（注册/登录）；
   3. `/api/settlement/**` 走 `SettlementService.getCurrentUser` 校验企业端会话；
   4. 其余路径走 `AuthService.requireCurrentUser` 校验管理端会话。
-- 认证失败直接写出 `401` + JSON 响应；成功后用户放入 `UserContext`（`ThreadLocal<Object>`），`afterCompletion` 中清除。
+- 会话无效返回 `401`；企业账号禁用返回 `403` 和稳定错误码 `SETTLEMENT_ACCOUNT_DISABLED`，普通权限拒绝的 `403` 不带该码。认证拦截器与 `GlobalExceptionHandler` 共用错误码常量，前端通用请求仅对匹配当前 Token 的该类响应清理企业端会话，迟到响应不能注销新会话或园区会话。
+- 用户身份放入 `UserContext`（`ThreadLocal<Object>`）。`preHandle` 先清理线程残留；同步完成和最终异步分派由 `afterCompletion` 清理；SSE 初始分派转入异步时，由 `AsyncHandlerInterceptor.afterConcurrentHandlingStarted` 立即清理原请求线程，不能等另一线程完成 SSE 后再清理。模型工具需要的身份仍在请求线程显式捕获并传递，不向后台线程隐式传播 ThreadLocal。
+- 2026-10-19 回归使用双端真实聊天 Controller 与模拟模型服务，在 SSE 未完成时复用请求线程处理公开请求，再由另一线程完成 SSE；验证初始/最终分派身份清理和同步请求清理。该回归不启动 Spring 应用、不连接数据库、不调用真实模型。
 
 ## 密码加密（`PasswordHasher`）
 
 - 算法：`PBKDF2WithHmacSHA256`，迭代 120000 次，密钥 256 位，盐 16 字节（`SecureRandom`）。
 - 存储格式：`pbkdf2$iterations$base64(salt)$base64(hash)`。
-- 验密使用常数时间比较，防时序攻击。
-- **平滑迁移**：兼容明文密码（不以 `pbkdf2$` 开头时直接比对），配合登录时的 `needsUpgrade` 检查自动重哈希升级——种子数据中的明文 `123456` 会在管理员首次登录后自动升级为哈希。
+- 哈希验密使用常数时间比较，防时序攻击；明文兼容分支为非常数时间比较，仅在存量库升级期触发。
+- **种子密码已预哈希（2026-10-12）**：`sql/mysql_bootstrap.sql` 的种子管理员密码与列默认值由明文 `123456` 改为预计算 PBKDF2 哈希（`pbkdf2$120000$...`，由项目 `PasswordHasher` 生成，`matches`/`needsUpgrade` 行为已验证）。首次部署后应立即修改默认密码。
+- **存量升级**：仍兼容明文密码（不以 `pbkdf2$` 开头时直接比对），配合登录时的 `needsUpgrade` 检查自动重哈希升级；该兼容分支仅服务存量库。
 
 ## 角色权限模型（RBAC）
 
@@ -33,9 +39,11 @@
 
 | 角色 | 说明 | 权限范围 |
 |------|------|----------|
-| `super` | 超级管理员 | 全部 38 项权限（含 `admin:*`） |
-| `park` | 园区运营人员 | 与 super 相同但**无 `admin:*`** |
+| `super` | 超级管理员 | 全部管理权限（含 `admin:*`） |
+| `park` | 园区运营人员 | 常规园区管理权限，无 `admin:*`；AI 设置与知识库管理仅 super |
 | `property` | 物业人员 | 只读场地/申请/企业/合同/公告；车位增改（无删）；报修创建与处理（无删）；反馈创建与回复（无删） |
+
+**最后超管保护（2026-10-13）**：`AdminService.updateAdmin` / `deleteAdmin` 拒绝删除、禁用或降级最后一个 `enabled` 状态的 `super` 账号（所有管理员创建、更新、删除事务先锁定 `mv_id_generator` 的 `admin` 行，再锁定读取目标账号，最后以 `countEnabledSuperAdmins()` 锁定读检查；避免旧快照和并发角色变化绕过保护），避免出现无人可管理管理员的状态。
 
 细粒度权限的挂载方式：`repair:process`、`feedback:reply` 与对应 `*:update` 以逗号组合挂在更新端点上（满足其一即放行）——物业角色无 `repair:update` / `feedback:update`，通过 `repair:process` / `feedback:reply` 获得工单处理与反馈回复能力。申请审批统一走 `apply:update`（审批与编辑共用 `PUT /api/applies/{id}`，角色集合相同，不单设 `apply:approve`）。
 
@@ -43,23 +51,37 @@
 
 - 注解：`@RequirePermission("enterprise:create")`，支持逗号分隔多个权限（满足其一即放行）。
 - 切面：`PermissionAspect` 以 `@Before` 拦截，从 `UserContext` 取当前用户权限集校验；无权限抛 `SecurityException`，由 `GlobalExceptionHandler` 转为 `403`。
-- 企业端接口不使用该注解，数据隔离通过「按当前企业用户的 `enterprise_id` 过滤数据」实现（`enterprise_name` 字符串匹配兜底，覆盖未回填的历史数据）；企业用户的 `enterpriseId` 每次请求实时查库，不依赖会话快照。
+- 企业端接口不使用该注解；只按已核验 `enterprise_id` 与本人 `owner_user_id` 隔离业务数据，无企业名称兜底。具体访问规则见 [企业隔离](11-enterprise-isolation.md)。账号被禁用或删除后旧 Token 也无法继续使用。
 
 ## 前端权限控制（三层）
 
-前端代码：`medical-valley-web/src/router/`、`src/layouts/components/`（`ParkSidebar.vue`）、`src/composables/usePermission.ts`。
+前端代码：`medical-valley-web/src/router/`、`src/components/layout/`（`ParkSidebar.vue`）、`src/composables/usePermission.ts`。
 
 1. **路由层**（`router/index.ts` 守卫）：先校验登录态——`/park/**` 要求 `park-token`，`/settlement/**` 要求 `settlement-token`，分别跳各自登录页；再对声明了 `meta.roles` 的路由做角色校验，无权限重定向回 `/park/dashboard`。角色信息存于 localStorage，可被篡改绕过前端校验，接口层由后端 403 兜底。
-2. **菜单层**（`ParkSidebar.vue`）：菜单项带 `roles` 数组，按当前用户角色过滤渲染——`super` 见全部 10 项，`park` 不见「管理员管理」，`property` 只见仪表盘 + 运营服务 4 项。
-3. **操作层**（`usePermission.ts`）：`permissionConfig` 以 `"资源:操作"` 为键映射允许角色，暴露 `hasPermission` 等方法，页面用 `v-if="hasPermission('xxx:yyy')"` 控制按钮显隐。
+2. **菜单层**（`ParkSidebar.vue`）：菜单项带 `roles` 数组，按当前用户角色过滤渲染——AI 设置、知识库与管理员管理仅 super 可见；企业账号核验三种角色均可见，property 只读；常规业务菜单按路由角色过滤。
+3. **操作层**（`usePermission.ts`）：`permissionConfig` 以 `"资源:操作"` 为键映射允许角色，暴露 `hasPermission` 等方法，页面用 `v-if="hasPermission('xxx:yyy')"` 控制按钮显隐。该表与后端 `AuthUser.permissions()` 为同一份矩阵（2026-10-13 对齐：park 拥有各资源删除权，property 拥有车位增改/分配与报修处理权，`space:assign` 更正为后端键 `space:allocate`，移除后端不存在的 `parking:checkin`）；后端 `AuthUserPermissionsTest` 快照与前端 `tests/permission-config.test.mjs` 双向防漂移。
 
 ## 双系统会话隔离
 
 | | 园区管理端 | 企业入驻端 |
 |---|---|---|
 | Token 键 | `park-token` | `settlement-token` |
-| 用户信息键 | `park-user-name` / `park-user-role` | `settlement-user-name` / `settlement-user-company` |
+| 用户信息键 | `park-user-name` / `park-user-role` | `settlement-user-name` / `settlement-user-company` / `settlement-user` |
 | 登录页 | `/park/login` | `/settlement/login` |
 | 后端会话 | `park-` 前缀 Token | `settlement-` 前缀 Token |
 
 两套 Token 完全独立，互不影响；企业用户无角色概念。
+
+企业端认证 store 监听 `localStorage` 的跨标签变化。已登录页面检测到 Token 被另一标签撤销时跳转登录页；检测到 Token 被另一账号替换时重载当前路由，清除旧账号页面缓存。企业端通用请求、SSE 聊天和材料下载的 `401` 共用会话失效处理，并核对失败请求携带的 Token 仍为当前 Token，避免迟到响应清除新会话。
+
+## 企业核验、知识权限与聊天隔离
+
+- 管理端会话携带稳定 `userId`；每次请求复核数据库账号状态与当前角色。旧版不含 ID 的管理端会话升级后须重新登录。
+- 企业账号核验读取要求 `apply:view`，授予与撤销要求 `apply:update`，服务端从认证上下文确定操作人。状态更新与审计插入同一事务，修订号不一致时拒绝覆盖。
+- 企业账号密码人工重置同样要求 `apply:update`（仅 super/park）；服务端锁定账号行、以 PBKDF2 更新密码并在同一事务撤销该账号全部企业端会话。密码不写入操作日志；重置后由管理员通过安全渠道通知账号本人。
+- 公告已读状态以认证用户 ID 隔离，管理端不能代替其他用户写已读状态；用户或公告删除时由外键级联清理。
+- 知识文档管理仅 super；已发布公开文档可供企业端检索，内部文档向已登录管理员开放。来源预览再次核对当前发布状态与访问范围。
+- 聊天历史使用身份域＋账号 ID＋对话 UUID 派生键，不能仅凭他人的 UUID 读取历史；旧未绑定账号历史不回放。
+- 聊天请求限流不覆盖登录、上传和模型连通性测试，也不是费用预算。实现边界见 [流量控制](13-ai-traffic-control.md)。
+
+2026-10-20 累计改动复核：管理端申请材料的列表与下载均要求 `apply:view`，因此property按当前矩阵可只读查看/下载；这不授予审批、删除或企业端补传权限。下载Token只在Authorization头传递，不通过URL传递；企业Token不能用于管理端下载，匿名请求拒绝。默认test/prod profile的安全启动限制同样生效，见[收口记录](20-release-review.md)。

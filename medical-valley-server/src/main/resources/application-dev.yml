@@ -1,0 +1,11 @@
+# 支持从项目根目录或后端目录启动；本地文件由开发者配置，不提交 Git、不打包。
+spring:
+  config:
+    import:
+      - optional:file:./config/application.local.yml
+      - optional:file:./medical-valley-server/config/application.local.yml
+
+# 数据源可由本地文件或环境变量提供。AI 显式启用后默认使用本地演示模式。
+app:
+  ai:
+    mock: ${APP_AI_MOCK:true}

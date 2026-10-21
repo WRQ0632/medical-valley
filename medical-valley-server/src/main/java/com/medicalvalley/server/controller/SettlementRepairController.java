@@ -49,6 +49,12 @@ public class SettlementRepairController {
         return ApiResponse.success(result);
     }
 
+    @GetMapping("/{id}/history")
+    public ApiResponse<com.medicalvalley.server.modules.repair.RepairHistory> history(
+            @RequestHeader("Authorization") String token, @org.springframework.web.bind.annotation.PathVariable long id) {
+        return ApiResponse.success(settlementService.getRepairHistory(token.replace("Bearer ", ""),id));
+    }
+
     /**
      * 提交报修
      * 创建新的报修工单

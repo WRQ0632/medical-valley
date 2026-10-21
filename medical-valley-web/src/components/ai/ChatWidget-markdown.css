@@ -1,0 +1,126 @@
+/* AI 气泡内的 Markdown 排版 */
+.chat-message__markdown {
+  white-space: normal;
+}
+
+.chat-message__markdown :deep(p) {
+  margin: 0 0 8px;
+}
+
+.chat-message__markdown :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.chat-message__markdown :deep(ul),
+.chat-message__markdown :deep(ol) {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+
+.chat-message__markdown :deep(code) {
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
+.chat-message__markdown :deep(pre) {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.chat-message__markdown :deep(pre code) {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.chat-message__markdown :deep(a) {
+  color: var(--accent);
+}
+
+.chat-message__markdown :deep(table) {
+  border-collapse: collapse;
+  margin: 6px 0;
+  font-size: 12px;
+}
+
+.chat-message__markdown :deep(th),
+.chat-message__markdown :deep(td) {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+}
+
+/* 输入区：整体输入条（输入框无边框内嵌，发送按钮圆形收进条内） */
+.chat-widget__footer {
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.chat-widget__composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-secondary);
+  transition: border-color 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
+}
+
+.chat-widget__composer:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.chat-widget__input {
+  flex: 1;
+  resize: none;
+  border: none;
+  padding: 4px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  font-family: inherit;
+  color: var(--text-primary);
+  background: transparent;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.chat-widget__input::placeholder {
+  color: var(--text-muted);
+}
+
+.chat-widget__send {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+}
+
+.chat-widget__send:hover:not(:disabled) {
+  transform: scale(1.08);
+}
+
+.chat-widget__send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.chat-widget__send--stop {
+  background: var(--danger);
+}
