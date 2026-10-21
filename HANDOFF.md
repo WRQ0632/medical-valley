@@ -1,22 +1,22 @@
 # 当前任务交接
-- 任务标识 / 更新时间 / 记录者：publish-owner-confirmation / 2026-10-21 / Codex
-- 状态：已完成（记录已推送，真实CI成功）
-- 工作目录 / 分支 / 当前head：`/Users/wangruiqing/Project/Project_Java/medical-valley` / `codex/release-candidate-20261020` / `b7269bf6f6f30af608792405ae56419e2ebc0b24`
+- 任务标识 / 更新时间 / 记录者：untrack-idea / 2026-10-21 / Codex
+- 状态：已完成（IDE清理已推送，真实CI成功）
+- 工作目录 / 当前分支 / 起点：`/Users/wangruiqing/Project/Project_Java/medical-valley` / `codex/release-candidate-20261020` / `59bf6830b6a35d125431627a9ce1e8ae7352a0b3`
 
 ## 目标与完成标准
-按用户明确授权，将负责人确认和暂不合并记录提交推送候选分支，核对新提交真实CI，保持Ready for review。用户现已明确：没有其他评审人，目标环境由本人负责，暂不合并。记录实际安排，不代填人工批准、环境参数或自查完成状态。不合并main、不部署生产，不访问业务库/备份、不调用真实模型。
+用户本轮明确要求直接在当前候选分支改动：.idea整体git rm --cached，加入.gitignore，保留本地文件；检查其中凭据，只报告文件/字段不回显值；提交推送并等待真实CI。不合并main、不部署，不连接业务库或真实模型。此明确授权覆盖前轮关于另建开发分支的默认安排。
 
 ## 已完成与当前变更
-起点工作区干净，已读docs28及上轮交接。只读核对PR #1仍Open/Ready for review，当前b7269bf四项CI成功、无冲突。查看Reviewers面板，未搜索指定用户时只显示Copilot；未选择、未发送评审请求，面板已关闭。不用AI审查代替人工批准。目标环境负责人已由用户本人确认；技术项仍待证据确认，未猜填版本、归属、迁移或备份状态。已在docs27/28和本交接记录负责人及暂不合并决定；3份文档已提交推送为1c1ad14e477aefab25d61e20d8a1dfe0a6961708；真实push CI #32成功。本次收尾只补录交接，不改应用或审批安排，不沿用旧head结果。
+起点仅HANDOFF有前轮本地方向记录，已保留本地开发/暂不合并安排。当前HEAD与fetch后远端候选均59bf683，main仍24786f7；未创建新分支。扫描.idea当前12个本地文件，11个被跟踪；文本关键字段/URL模式与XML元素/属性/option字段检查均未发现数据库账号密码或Token/API Key字段。仅.idea/.gitignore第7/8行包含dataSources忽略规则，不是凭据。扫描不涉及系统钥匙串或Git历史。已新增.idea/忽略规则，已从Git索引移除11项，12个本地文件逐字节保留，.idea/忽略规则生效。
 
 ## 验证证据
-本机git status初始干净、HEAD及origin候选引用均为完整b7269bf；GitHub直接显示对应head、Open、All checks have passed / 4 successful checks及无冲突。本机未重跑应用测试或访问目标health。当前1c1ad14真实push CI #32（https://github.com/WRQ0632/medical-valley/actions/runs/39530439089）为Success，总2m05s，前端1m01s、后端2m00s，4份artifact；3条SpyBean弃用警告与2条runner迁移通知未阻断。本次证据在仓库外owner-confirmation-ci-20261021/1c1ad14-ci.{txt,png}。旧CI及Ready转换证据仍见docs27和ready-for-review-20261021，不改写旧run/收据。
+已核对git status/branch/ls-files、fetch后SHA；XML解析无错误，未回显内容或凭据值。12文件摘要只用于本地保留核对，临时快照/private/tmp/mv-idea-preservation-check.json（600权限）已用后删除。凭据未发现不证明钥匙串/历史内容无凭据。git diff --check及cached检查通过，git ls-files .idea为空，git check-ignore验证compiler.xml/workspace.xml均忽略；摘要比较确认12文件逐字节未变。清理提交08447c1对应push CI #36（https://github.com/WRQ0632/medical-valley/actions/runs/39531982873）Success，2m06s；前端50s、后端2m01s，4份artifact，3条SpyBean弃用警告/2条runner迁移通知未阻断。仓库外证据idea-untracking-20261021/08447c1-ci.{txt,png}。本机纯IDE配置清理未重跑应用测试/构建。
 
 ## 未完成与下一步
-不再等待人工评审人或发送请求。目标环境由用户本人逐项确认；优先明确实际Java/MySQL版本、部署方式与目标用途，不索取凭据/业务数据。其余未知项保持待确认，不能把明确负责人当作验收通过。用户明确要求暂不合并；部署也未授权。本轮记录和push CI核对已完成；收尾仅交接提交的四项检查以PR当前Checks及仓库外final-pr-checks证据为准。下一步只等待用户提供实际目标环境技术信息，不合并/部署，不因没有其他评审人而发送AI或协作者邀请。
+IDE清理及忽略规则已提交推送为08447c136335fa2b12837e941b2ee4fcc4217a5a，真实push CI #36成功；本次收尾仅提交交接，最终head四项检查以PR当前Checks和仓库外final-pr-checks证据为准。无已知待修问题，继续本地开发；不自动合并/部署。普通业务实现及运行配置没有改动，本轮未启动本地业务应用或数据库。
 
-## 决策与待核实假设
-当前任务无法替代用户指定负责人、人工审阅或环境所有者确认。已有Ready仅开放评审，合并和部署仍没有授权。负责人已确认，无其他独立人工评审人；不要求虚构或新增审批角色。未核实用户是否已提交自查评论；不记录为已Approve，不重复整轮审查。
+## 决策与边界
+继续本地开发，候选分支本轮允许IDE元数据清理。不修改历史提交或制品收据。无其他人工评审人，目标环境仍由用户负责、技术项待确认；取消Git跟踪不代表删除本地IDE配置。保持Ready，不合并、不部署，不访问127.0.0.1:3306/medical_valley、backups或真实模型API。
 
 ## 运行资源与清理
-无新增应用/数据库/模型进程、临时库或测试资源，未读取业务备份或私密配置。本轮不改变PR内容/Ready状态、评审人、仓库权限或部署设置。
+本轮无应用/数据库/模型进程。仅Git操作、文件静态扫描和GitHub只读CI核对，临时摘要快照已删除。
