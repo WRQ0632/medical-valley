@@ -1,8 +1,10 @@
 # 30 合并后本地开发与剩余缺口
 
+最新状态：PR #3已合并main `d2ae0d7`，本地已无分叉快进同步；当前从该基线建立`codex/local-development-after-pr3`。三份已有格式改动及交接先独立提交为`81a6c2c`。本轮按授权实现下表顺序1并补回归，准备推送main目标PR，暂不合并、不部署。下面原始分支表与早期验收说明保留历史范围。
+
 2026-10-21，按维护者授权更新合并状态、核对本地main后同步，并从最新main新建开发分支。本轮仅做Git身份、源码和文档静态核对；未启动业务应用、数据库或模型，不将静态检查写成新一轮动态验收。下列顺序为开发建议，不是全部功能已获实现授权。
 
-## 当前基线与分支
+## 原始基线与分支快照（PR #1合并后）
 
 | 项目 | 核对结果 |
 |---|---|
@@ -26,7 +28,7 @@
 
 | 顺序 / 类型 | 已核对事实与源码依据 | 建议范围与完成标准 |
 |---|---|---|
-| 1：现有能力贯通 | [ParkStatsTools.getRepairStats](../medical-valley-server/src/main/java/com/medicalvalley/server/ai/tool/ParkStatsTools.java)调用统计Service，但输出只含状态计数、完成率和进度；[RepairTimingStats](../medical-valley-server/src/main/java/com/medicalvalley/server/modules/repair/RepairTimingStats.java)已有响应/完成分钟数及有效样本数 | 下一轮优先把真实时效贯通到这个只读工具及描述。保留repair:view校验，未知平均数明确“未记录”，不伪造0耗时；补无权限、零样本、有样本及异常的纯单元回归。本轮不修改实现、不用真实模型验证 |
+| 1：现有能力贯通（本轮已实现） | [ParkStatsTools.getRepairStats](../medical-valley-server/src/main/java/com/medicalvalley/server/ai/tool/ParkStatsTools.java)复用timing聚合，输出实际响应/完成分钟数与各自有效样本；元数据和管理端提示同步 | repair:view仍先于Service调用，未知/零样本不伪造0；19项工具纯单元回归通过，规则与范围见[报修流程](15-repair-workflow.md)。真实模型使用质量仍未验收 |
 | 2：使用支持能力 | [帮助页](../medical-valley-web/src/views/help/index.vue)目前要求用户向园区管理人员获取联系方式，暂无实际园区电话或配置入口 | 园区若需要自助支持，可定义管理员维护联系方式的需求；需真实负责人提供资料，不填虚构电话。不影响现有报修或申请流程，暂不自行建设配置模块 |
 | 3：材料识别扩展 | [ApplyMaterialRecognition](../medical-valley-server/src/main/java/com/medicalvalley/server/service/ApplyMaterialRecognition.java)仅本地提取文本PDF并返回企业名候选；非PDF、扫描文本为空等返回manual_required | 扫描件OCR仍未实现，证照真实性也未验收。若确定需要，先选本地方案并使用自造样本验证；不得把文字识别当材料真实性结论，不请求真实模型或上传业务材料 |
 | 4：业务统计扩展，需先定口径 | [repairTimingStats SQL](../medical-valley-server/src/main/java/com/medicalvalley/server/mapper/RepairHistoryQueries.java)目前是全量平均响应/完成耗时与样本数；[超时作业](../medical-valley-server/src/main/java/com/medicalvalley/server/job/StatusScheduler.java)按提交时间及配置小时阈值处理 | 工作时段SLA、按类型/时段统计、超时率是可选新需求，尚非已承诺功能。先确认起算、暂停/非工作日和样本口径，再扩展接口；不得用当前平均耗时冒充SLA达标率 |
@@ -39,7 +41,7 @@
 
 [目标环境表](28-target-environment-checklist.md)的运行版本、数据源、配置、实际迁移、发布件、业务备份恢复、回滚窗口与目标冒烟仍待确认。新增`migration_repair_history.sql`已列入M04，结构存在与实际执行是两回事。历史25表合成恢复不能证明业务备份可恢复；main CI成功也不代表已部署或选定正式交付件。
 
-当前不部署、不执行迁移、不访问`127.0.0.1:3306/medical_valley`或`backups/`，不调用真实模型。后续若实现顺序1，先做纯单元回归；仅在数据库行为发生变化时按项目门禁准备并核实新临时库。
+当前不部署、不执行迁移、不访问`127.0.0.1:3306/medical_valley`或`backups/`，不调用真实模型。顺序1已完成纯单元回归；仅在后续数据库行为发生变化时按项目门禁准备并核实新临时库。
 
 
 ## 注释与文档一致性核对（2026-10-21）

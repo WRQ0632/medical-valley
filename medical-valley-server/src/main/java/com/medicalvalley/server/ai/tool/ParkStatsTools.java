@@ -167,10 +167,10 @@ public class ParkStatsTools {
     }
 
     /**
-     * 获取报修工单统计（状态分布、完成率、处理中平均进度）。
+     * 获取报修工单全量统计，包括状态、进度和基于实际时间的平均耗时及有效样本数。
      * @return 报修统计的文本摘要
      */
-    @Tool("获取报修工单统计：待处理/处理中/已完成/超时工单数量、完成率、处理中工单平均进度")
+    @Tool("获取全量报修工单统计：各状态数量、完成率、处理中平均进度、平均响应时间和平均完成耗时（分钟）及各自有效样本数；未知时间显示未记录，不是工作时段SLA")
     public String getRepairStats() {
         String denied = denyIfNoPermission("repair:view", "报修工单");
         if (denied != null) {
@@ -179,17 +179,31 @@ public class ParkStatsTools {
         try {
             RepairStatsResponse stats = repairService.getRepairStats();
             int total = stats.pendingCount() + stats.processingCount() + stats.completedCount() + stats.timeoutCount();
+            var timing = stats.timing();
             return "报修工单统计（共 " + total + " 条）：\n"
                 + "- 待处理：" + stats.pendingCount() + " 条\n"
                 + "- 处理中：" + stats.processingCount() + " 条\n"
                 + "- 已完成：" + stats.completedCount() + " 条\n"
                 + "- 超时：" + stats.timeoutCount() + " 条\n"
                 + "- 完成率：" + stats.completionRate() + "%\n"
-                + "- 处理中工单平均进度：" + stats.avgProgress() + "%";
+                + "- 处理中工单平均进度：" + stats.avgProgress() + "%\n"
+                + repairTimingLine("平均响应时间", timing == null ? 0 : timing.responseSampleCount(),
+                    timing == null ? null : timing.avgResponseMinutes()) + "\n"
+                + repairTimingLine("平均完成耗时", timing == null ? 0 : timing.completionSampleCount(),
+                    timing == null ? null : timing.avgCompletionMinutes()) + "\n"
+                + "时效口径：全量工单；响应为系统接收至首次处理，完成为系统接收至完成；"
+                + "仅计已记录且非负的时间，完成样本仅含已完成工单；不代表工作时段SLA或维修劳动时长。";
         } catch (Exception e) {
             log.warn("查询报修统计失败", e);
             return "查询报修统计失败，请稍后重试";
         }
+    }
+
+    /** 样本数与平均数分别保留；零分钟有效，零样本、未知或非法平均数不伪造为零。 */
+    private static String repairTimingLine(String label, long samples, Double minutes) {
+        String duration = samples > 0 && minutes != null && Double.isFinite(minutes) && minutes >= 0
+            ? String.format(Locale.ROOT, "%.1f 分钟", minutes) : "未记录";
+        return "- " + label + "：" + duration + "（有效样本：" + Math.max(0, samples) + " 条）";
     }
 
     /**
