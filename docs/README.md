@@ -55,7 +55,7 @@ medical-valley/
 
 ## 当前状态（2026-10-21）
 
-[合并审批单](27-merge-approval.md)已固定8e10f6a；本轮核实PR仍Draft、四项检查成功、无冲突。[目标环境表](28-target-environment-checklist.md)已准备，实际环境尚未核实，不放行发布。审批单准备不等于用户已批准转换Draft或合并。
+[合并审批单](27-merge-approval.md)保留8e10f6a审查基线；2026-10-21核实转换前head为3e4ccfa、四项检查成功且无冲突，随后按用户明确授权转为Ready for review，等待人工评审。未批准合并或部署；[目标环境表](28-target-environment-checklist.md)仍待负责人确认，不放行发布。
 
 全新上下文审查agent已独立核对累计411文件差异与高风险路径，发现交付冻结遗漏未跟踪源码的P2；已修复并通过41项工具回归，见[独立复核与最新结论](26-independent-pr-review.md)。历史固定候选839de80与新修复提交分别记录，不混用CI或归档身份。
 

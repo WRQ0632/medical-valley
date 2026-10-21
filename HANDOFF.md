@@ -1,22 +1,22 @@
 # 当前任务交接
-- 任务标识 / 更新时间 / 记录者：publish-approval-documents / 2026-10-21 / Codex
+- 任务标识 / 更新时间 / 记录者：ready-for-review / 2026-10-21 / Codex
 - 状态：已完成
-- 工作目录 / 分支 / 基准提交：`/Users/wangruiqing/Project/Project_Java/medical-valley` / `codex/release-candidate-20261020` / `8e10f6aa2ddfa3002518212a8b7a2c7f264f2036`；base`24786f7fea210413d97a3b8c38614d38180fce7b`
+- 工作目录 / 分支 / 起点：`/Users/wangruiqing/Project/Project_Java/medical-valley` / `codex/release-candidate-20261020` / `3e4ccfa6e8f513952e44f0ec1e4a32cb12b8777b`
 
 ## 目标与完成标准
-按本轮明确授权，将已整理的审批单、目标环境表、相关文档及交接提交并推送候选分支，核实新提交真实CI。审批基线8e10f6a保留，新head仅文档增量单独记录。PR保持Draft，不合并main、不部署生产，不访问业务库/备份、不调用真实模型。
+用户已明确授权PR #1转Ready for review，核实当前head/CI并更新文档和交接。不合并main、不部署生产，不访问业务库/备份、不调用真实模型。
 
 ## 已完成与当前变更
-新增docs27最终合并审批单、docs28目标环境静态核对表，更新docs README/21/26索引及发布身份；修正文档当前工具数38→41，保留历史验收数字。审批单区分8e10f6a合并对象、6bc2a57/839de80归档与待选发布件；目标E01-E10/M01-M07/R01-R06均待负责人确认，未伪造审批或指派。只变文档。
+已fetch核对本地/远端head为3e4ccfa、main仍24786f7；PR转换前四项CI成功、无冲突。已执行Ready for review，网页显示Open及ready事件；同步docs27/28/README和PR当前说明，保留历史Draft快照与旧收据身份。只变文档，未分配评审人。
 
 ## 验证证据
-本轮git fetch核实本地/远端候选均为完整8e10f6a，main仍24786f7，0落后/52领先，累计412文件；直接读取PR确认Draft、无冲突及8e10f6a四项检查成功。网页文本证据在仓库外merge-approval-20261021/pr-checks.txt。git diff --check通过；70个相对文件链接、完整head/base、6bc2a57→8e10f6a仅docs26/HANDOFF增量及本轮仅文档变更检查通过。本机纯文档未重跑应用测试/构建，历史41/112/64等不冒充本轮重跑。ea9cd8fc6ff960aa86febbf7f17741b5343c85ee对应push CI #26/run39457889176为Success（2m20s，前端49s/后端2m15s），完整后端/Surefire门禁、恢复HTTP32项、owned backend stopped、4份artifact及清理成功；本轮证据在仓库外approval-push-20261021，精确结果见docs27。提交前70个相对链接、表格列数及纯文档增量检查通过。
+Git fetch完整SHA比对、PR四项成功与无冲突、转换后的Open/ready事件已直接核实。证据在仓库外ready-for-review-20261021/conversion.{txt,png}。纯文档本机不重跑应用测试；提交前检查链接、表格与diff。推送后最终文档head的CI以当前PR Checks及仓库外final-pr-checks证据为准，不沿用旧提交。
 
 ## 未完成与下一步
-6份文档已提交推送ea9cd8f，push CI #26真实成功，结果已补录docs27；本次收尾只补录docs27/HANDOFF，最终head检查以PR当前四项Checks和仓库外证据为准。没有已知待修问题；后续由用户决定评审/合并意向及环境负责人填写核对表。不得改写历史收据或自动授予合并/发布批准。
+Ready转换与状态同步已完成；本次只提交文档并核对最终head真实CI。后续等待人工评审和目标环境负责人填表；合并/部署未授权，不能自动执行。
 
 ## 决策与待核实假设
-审批对象固定8e10f6a；本轮新增文档不自动改变该批准范围。正式环境、迁移实际状态与恢复窗口待负责人确认，不从开发配置推断。审批资料提交ea9cd8f为仅文档增量，收尾提交也不得冒充人工批准或重标旧制品。
+Ready表示开放人工评审，不是人工Approve，也不是合并/发布授权。正式环境核对项仍待负责人确认。
 
 ## 运行资源与清理
-本轮无新增服务/数据库/模型进程或临时库；未读取业务备份/本地私密配置，未进行目标健康请求。浏览器只读核对PR/Actions，未改变PR正文、Draft或仓库设置。上一轮证据fresh-pr-review-20261021保留，固定候选旧原件见docs25、新CI见docs26。
+本轮无服务/数据库/模型进程或临时库。仅查看GitHub、执行用户已授权的PR评审状态转换及同步说明；不操作仓库权限、评审人分配或部署设置。GitHub内置的ready事件由转换自然产生。
