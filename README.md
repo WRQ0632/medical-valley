@@ -255,4 +255,4 @@ app:
 
 ### 分支开发进度（2026-10-22，尚未合并main）
 
-当前开发分支已实现认证失败窗口及15～128个code point新密码策略，保留旧密码登录和原并发/会话语义；不代表main已有这些增量。隔离MySQL9.6完整288项与前端121项测试通过，现已获准提交/推送和核对目标9.7 CI，仍不合并/部署；真实代理及须改密等边界见[本轮验收](docs/reviews/20261021-p0-baseline/08-auth-window-password-validation.md)。
+当前开发分支已实现认证失败窗口及15～128个code point新密码策略，保留旧密码登录和原并发/会话语义；不代表main已有这些增量。隔离MySQL9.6完整288项与前端121项测试通过，功能提交已推送并创建[PR #6](https://github.com/WRQ0632/medical-valley/pull/6)，功能head真实9.7四检查通过，见[交付记录](docs/reviews/20261021-p0-baseline/09-auth-window-password-pr-ci.md)；不合并/部署。真实代理及须改密等边界见[本轮验收](docs/reviews/20261021-p0-baseline/08-auth-window-password-validation.md)。

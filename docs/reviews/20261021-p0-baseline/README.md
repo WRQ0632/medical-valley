@@ -43,3 +43,5 @@
 2026-10-22 后续方案见[认证失败窗口与密码策略（待确认）](07-auth-window-password-proposal.md)。该页绑定 PR #5 合并后的 cecb3c4，不属于上述历史基线；仅设计，无业务实现或新测试。
 
 07后已单独批准本地实现，实际结果见[认证窗口与密码验收](08-auth-window-password-validation.md)。历史底稿身份不变，本轮无推送/部署。
+
+认证窗口与新密码策略已提交功能head并创建PR #6，真实MySQL9.7证据见[09交付记录](09-auth-window-password-pr-ci.md)；最终head的检查不可用历史run替代。
