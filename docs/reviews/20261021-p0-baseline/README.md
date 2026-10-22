@@ -37,3 +37,5 @@
 本地实施验收见[认证计算保护验收](04-auth-computation-validation.md)及[证据摘要](auth-computation-evidence.json)。临时MySQL和基线副本已关闭销毁，保留日志；未推送或部署。
 
 后续D-15本地修复见[报修死锁验收](05-repair-deadlock-validation.md)及[证据摘要](repair-deadlock-evidence.json)。
+
+已授权拆分提交与推送，PR及真实MySQL9.7证据见[交付与CI记录](06-pr-ci.md)；先前“未推送”描述保留为各阶段历史现场。

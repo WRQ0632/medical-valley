@@ -95,3 +95,5 @@
 新增`RepairTimeoutConcurrencyTest`四项真实MySQL回归：主键持有者人工完成与扫描等待、扫描先提交后的旧revision冲突与刷新完成、两个调度对两工单只各写一次、第二工单事件失败导致整个批次回滚。
 第一项通过`performance_schema.data_lock_waits`观察真实PRIMARY等待再执行人工更新，旧SQL动态复现死锁；新SQL同用例通过，无固定sleep猜测时序。测试使用临时实例并需要读取performance_schema锁等待信息，权限不足不能当作通过。
 定向18项通过；最终完整`./mvnw -o clean verify`与Surefire防跳过检查均为265项，失败/错误/跳过0，并打包成功。使用MySQL9.6.0全新临时库合成数据（随机回环端口51349），不同于CI9.7；本轮不推送，无新增真实CI、浏览器或生产验收。细节见[本地死锁修复验收](reviews/20261021-p0-baseline/05-repair-deadlock-validation.md)。
+
+后续已拆分为独立提交并推送，PR #5功能head ce2411e 的真实MySQL9.7 push/PR四检查全部成功，后端265项且无跳过；不合并、不部署。明确提交身份和运行链接见[PR交付](reviews/20261021-p0-baseline/06-pr-ci.md)，最终文档head另以PR正文核对记录为准。

@@ -1,37 +1,30 @@
 # 当前任务交接
 - 任务 / 更新时间：auth-repair-pr-delivery / 2026-10-22
-- 状态：进行中；认证已独立提交，报修修复准备第二笔；两笔完成后推送、建PR、核对最终head真实MySQL9.7 CI。暂不合并、不部署。
+- 状态：两项修复已分离提交、推送并创建PR #5；功能head四项真实CI全部成功。补交CI文档后最终head结论保存在PR正文，接手时需核对该明确head。不合并、不部署。
 - 工作目录：/Users/wangruiqing/Project/Project_Java/medical-valley
-- 分支/基线：codex/auth-repair-hardening，从已fetch核对的origin/main 0efaeffffc1c15bf857d0b9fdee0e96a2c28328e新建；原开发分支保留。
+- 分支：codex/auth-repair-hardening；基线origin/main 0efaeffffc1c15bf857d0b9fdee0e96a2c28328e。
 
 ## 目标与完成标准
-按用户授权修复报修超时扫描/人工完成死锁，保留completed终态、revision及处理记录一致性，补回归、文档与交接。现已另获授权分开提交并推送、创建main目标PR与核对真实CI；不合并、不部署，禁止业务库/备份与真实模型API。完整保留前轮未提交认证计算保护及Kimi底稿修正。
+用户授权认证保护和报修死锁分别提交并推送，创建main目标PR，核对最终head真实MySQL9.7 CI，发现问题直接修复补回归；继续禁止业务库/备份与真实模型API。不合并main、不部署。
 
 ## 已完成与当前变更
-- 根因：原超时SELECT按submit_time范围扫描取得次索引锁，再等PRIMARY；人工更新先锁PRIMARY再更新submit_time次索引，ORDER BY id不能确保实际加锁路径，形成反向锁序。
-- 仅改RepairHistoryQueries/RepairService超时路径：无锁发现候选ID，按ID升序逐条FORCE INDEX(PRIMARY)点锁当前读，重新判断pending/processing与超期条件；完成、删除、不再超期跳过，新出现候选可待下次扫描。
-- 原markRepairTimeout状态保护、revision+1与recordRepairEvent保持同一Service事务，事件失败整批回滚；未增加死锁吞错或重试，未新增表/索引/迁移。
-- 新增RepairTimeoutConcurrencyTest四项真实MySQL回归：人工先锁/完成、超时先提交/旧revision冲突后刷新完成、并发调度各单只写一次、第二事件失败使整批状态/版本/事件回滚。
-- 时序由performance_schema真实PRIMARY锁等待安排，不靠固定sleep猜测。人工提交保留秒值到分钟规范化的次索引变动，旧SQL稳定捕获死锁；修复后同用例通过。
-- docs/15、08、P0矩阵D-15及历史验收指针已更新，新05验收报告和repair-deadlock-evidence.json保留口径、源码/测试摘要；没有将历史发现删除。
-- 前轮仍保留：七个密码入口共享事务外并发准入（默认2，满额立即429）、会话事务内不批量过期清理、相关12项回归和底稿计数/风险前提修正。详见04认证验收；本轮未改认证实现。
+- 独立认证提交3eb8fb0ea04516e79bd2412ee1c022c2d5794290：七入口事务外计算准入，默认2，满额立即429，提交/回滚后释放；保留密码锁序、会话撤销及有效期，账号事务不混入全局过期会话删除。12项新增回归与修正后的Kimi底稿同笔。
+- 独立报修提交ce2411e46511dde1a6e7157693ce9c67ce7b4ce5：无锁候选ID扫描，再按ID升序PRIMARY点锁当前读复核；completed不倒退，revision/事件同事务，事件失败整批回滚。4项新增确定性真实并发/回滚回归；无表/索引迁移。
+- 原开发分支保留，新分支从最新main创建；所有原未提交内容已纳入上述对应提交。最终源码指纹与两份验收摘要一致，未改CI YAML、依赖或前端实现。
+- PR https://github.com/WRQ0632/medical-valley/pull/5，base main，Open / Ready for review，已挂到当前任务；gh未登录，通过已有Chrome登录创建，不导出凭据。
 
 ## 验证证据
-- 修复前在旧SQL执行新确定性用例：1项错误，DeadlockLoserDataAccessException；/private/tmp/mv-repair-deadlock-before.log。是真缺陷动态复现，不是编译或环境失败。
-- 修复后定向18项全通过、0失败/错误/跳过（新4项 + RepairHistoryIntegrationTest9项 + RepairSubmissionIntegrationTest5项）；/private/tmp/mv-repair-deadlock-after.log。
-- 最终server目录显式配置本轮隔离库，APP_AI_ENABLED/APP_AI_MOCK/APP_JOBS_ENABLED/APP_JOBS_RUN_ON_STARTUP=false、test profile、四数据库测试门禁true，执行`./mvnw -o clean verify`：265项、0失败/错误/跳过，打包成功；`python3 scripts/check_test_results.py target/surefire-reports`同样265/0/0/0。/private/tmp/mv-repair-deadlock-full.log。
-- 前轮认证及既有报修并发用例包含在最终265项中，未删除或跳过用例。没有前端实现改动，不重复前端构建。
-- git diff --check通过；本轮是未提交工作树，265不是已推送提交的CI结果。源码指纹见docs/reviews/20261021-p0-baseline/repair-deadlock-evidence.json。
+- 本地MySQL9.6隔离合成库265项与clean verify打包通过，临时实例已销毁；旧报修SQL被新确定性交错回归动态复现死锁，修复后定向18项通过。细节见04/05验收，旧日志保留/private/tmp。
+- 功能head ce2411e真实MySQL9.7 push https://github.com/WRQ0632/medical-valley/actions/runs/39721803091 与PR https://github.com/WRQ0632/medical-valley/actions/runs/39721912539 四项全成功，PR显示All checks have passed、4 successful checks，无冲突。
+- push后端job119636734275实际日志265项，失败/错误/跳过0，BUILD SUCCESS，防跳过门禁同样265/0/0/0；PR后端job119637081151成功。双实例合成恢复、恢复HTTP（push32项）、制品生成上传与私密文件/容器清理成功；没有CI失败或新增源码修复。
+- CI文档补交会产生新head，以上记录仅绑定功能head，最终head push/PR四检查另在PR正文核对后保存，不冒充相同SHA，也不进行自引用文档提交循环。
+- 详细证据见docs/reviews/20261021-p0-baseline/06-pr-ci.md。git diff --check及文档相对链接检查通过。
 
 ## 未完成与下一步
-提交报修第二笔后推送本分支，使用已有Chrome GitHub登录创建指向main的PR，核对最终head的push与PR四检查（MySQL9.7）。CI失败直接修复补回归。gh未登录，不导出浏览器凭据；先确认GitHub标签URL，不刷新本地业务页。最终证据写入PR现场与本地交接，避免自引用提交循环。
+两项实现没有待办。当前交付收尾是核对文档提交新head的push/PR四检查并将真实SHA与运行链接补到PR正文；完成后回复用户。接手先读PR现场判断是否已完成，不自动合并或部署。
 
 ## 决策与待核实假设
-- 本轮MySQL9.6.0独立临时实例验证；目标/CI MySQL9.7未复验，未做浏览器、真实模型或部署验收。
-- 两阶段候选扫描增加逐ID往返，本批仍同一事务持锁至提交，大批量吞吐/容量未验收；后续分批须另定义原子性。仅修复已复现的这条反向锁路径，不宣称所有可能死锁都不存在。
-- 认证按账号/来源失败窗口、公平配额、可信代理、多实例共享、弱密码与须改密仍独立待决定；本轮未扩大范围。
+单实例计算保护不代替按账号/来源失败窗口、公平性、可信代理、多实例共享或弱密码治理；这些仍待决定。报修逐候选SQL往返和本批持锁至提交的容量边界不变；不宣称所有死锁皆消除。真实模型、目标环境部署和浏览器本轮未验收。
 
 ## 运行资源与清理
-- 自建MySQL9.6.0曾为PID84311、127.0.0.1:51349，目录/private/tmp/mv-repair-review-56e2vbe0/data；导入前与清理前SQL核对datadir/port/version，只有medical_valley_review_repair合成schema。
-- 已mysqladmin shutdown、确认pid文件消失、销毁全数据目录与临时实例配置；无本轮遗留进程/数据库。测试日志保留/private/tmp，target/为忽略构建输出。
-- 前轮63971实例已在前轮销毁，未重新连接；Kimi原探针/tmp/mv-cov-probe及其他原有资源未动。未访问3306业务库、backups、真实模型或用户既有服务。
+本轮未启动本地应用/数据库/模型；前轮63971/51349临时实例及合成schema均已销毁。远端CI负责各自临时容器与私密文件清理，步骤成功；未触碰用户服务、3306业务库、backups或真实模型。本轮只新增Chrome GitHub任务标签与/private/tmp/mv-split-delivery-*混合文档快照，无敏感配置。
