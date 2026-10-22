@@ -61,7 +61,7 @@ medical-valley/
 
 [PR #6](https://github.com/WRQ0632/medical-valley/pull/6)已合并main `e179dad51085d001c40a1cc247f1de8b4a4fd4f9`；[合并后真实push CI](https://github.com/WRQ0632/medical-valley/actions/runs/39773948360)前后端两项均Success，包含隔离MySQL9.7与恢复后HTTP验收。此前PR #3/#4/#5均已合并；PR #2随PR #1进入main，不再把这些已完成变更列为待办。各提交与CI证据分开记录，见[PR #6记录](reviews/20261021-p0-baseline/09-auth-window-password-pr-ci.md)。
 
-本地main已确认无独有提交并同步e179dad，新开发分支为`codex/post-pr6-local-development`，六份未提交文档保留，未删除旧分支。[剩余缺口](30-post-merge-development.md)保留须改密、可信代理、旧输入上限、离线AI评审与隔离部署演练等边界。[目标环境表](28-target-environment-checklist.md)尚未通过，不放行部署；未连接业务库、读取业务备份或调用真实模型。
+本地main已确认无独有提交并同步e179dad，新开发分支为`codex/post-pr6-local-development`，六份整理文档已单独提交971d4d0，未删除旧分支。[剩余缺口](30-post-merge-development.md)保留须改密、可信代理、旧输入上限、离线AI评审与隔离部署演练等边界。[目标环境表](28-target-environment-checklist.md)尚未通过，不放行部署；未连接业务库、读取业务备份或调用真实模型。
 
 ### 既有验收历史（保留原数字与范围）
 
@@ -81,4 +81,6 @@ medical-valley/
 
 开发分支安全增量（2026-10-22）：[已批准的认证窗口/密码方案](reviews/20261021-p0-baseline/07-auth-window-password-proposal.md)、[实现验收与未覆盖范围](reviews/20261021-p0-baseline/08-auth-window-password-validation.md)。已随PR #6合并main；PR与合并后CI身份分开，见[09交付记录](reviews/20261021-p0-baseline/09-auth-window-password-pr-ci.md)，不部署。
 
-本地开发新增须改密生命周期与管理端自助改密，功能已提交74407af，PR/CI交付进行中，未部署，迁移与验证范围见[本地验收](reviews/20261021-p0-baseline/11-password-lifecycle-validation.md)。
+本地开发新增须改密生命周期与管理端自助改密，已提交推送并创建PR #7，不合并、不部署，迁移与验证范围见[本地验收](reviews/20261021-p0-baseline/11-password-lifecycle-validation.md)。
+
+须改密PR #7的功能提交、首轮恢复HTTP夹具修复及最终head真实CI身份见[12交付记录](reviews/20261021-p0-baseline/12-password-lifecycle-pr-ci.md)。

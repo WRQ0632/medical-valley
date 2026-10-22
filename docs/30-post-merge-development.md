@@ -1,8 +1,8 @@
 # 30 合并后本地开发与剩余缺口
 
-最新状态（2026-10-22）：PR #6已按明确授权合并main `e179dad51085d001c40a1cc247f1de8b4a4fd4f9`，合并后[真实CI](https://github.com/WRQ0632/medical-valley/actions/runs/39773948360)前后端两项均Success，包含隔离MySQL9.7与恢复后HTTP验收。认证失败窗口与新密码策略随本次进入main；此前认证计算保护/报修锁序修复随PR #5进入main。本地main确认无独有提交后同步到e179dad，已从该提交建立`codex/post-pr6-local-development`；六份合并后整理文档已单独提交本地971d4d0，未推送；旧分支保留，不部署。
+最新状态（2026-10-23）：PR #6已按明确授权合并main `e179dad51085d001c40a1cc247f1de8b4a4fd4f9`，合并后[真实CI](https://github.com/WRQ0632/medical-valley/actions/runs/39773948360)前后端两项均Success，包含隔离MySQL9.7与恢复后HTTP验收。认证失败窗口与新密码策略随本次进入main；此前认证计算保护/报修锁序修复随PR #5进入main。本地main确认无独有提交后同步到e179dad，已从该提交建立`codex/post-pr6-local-development`；六份合并后整理文档已单独提交971d4d0并随本分支推送；旧分支保留，不部署。
 
-须改密生命周期与管理端自助改密已按批准方案本地实现，见[验收记录](reviews/20261021-p0-baseline/11-password-lifecycle-validation.md)。功能已提交74407af，正在整理PR和真实CI，未部署；目标库迁移、存量账号名单及开放证据仍待核实。
+须改密生命周期与管理端自助改密已按批准方案本地实现，见[验收记录](reviews/20261021-p0-baseline/11-password-lifecycle-validation.md)。功能及恢复验收夹具修复已推送，见[PR #7交付记录](reviews/20261021-p0-baseline/12-password-lifecycle-pr-ci.md)，不合并、不部署；目标库迁移、存量账号名单及开放证据仍待核实。
 
 ## 当前剩余项与建议顺序
 
