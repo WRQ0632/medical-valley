@@ -45,6 +45,15 @@ public class GlobalExceptionHandler {
             .body(ApiResponse.failure(e.getMessage()));
     }
 
+    /** 失败窗口与提交配额使用同一泛化响应，不披露来源或账号计数。 */
+    @ExceptionHandler(com.medicalvalley.server.security.AuthenticationWindowException.class)
+    public org.springframework.http.ResponseEntity<ApiResponse<Void>> handleAuthenticationWindow(
+            com.medicalvalley.server.security.AuthenticationWindowException e) {
+        return org.springframework.http.ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header("Retry-After", String.valueOf(e.retryAfterSeconds()))
+            .body(ApiResponse.failure(com.medicalvalley.server.security.AuthenticationWindowException.CODE, e.getMessage()));
+    }
+
     /** 将资源版本冲突转换为统一的 409 响应。 */
     @ExceptionHandler(ResourceConflictException.class)
     @ResponseStatus(HttpStatus.CONFLICT)

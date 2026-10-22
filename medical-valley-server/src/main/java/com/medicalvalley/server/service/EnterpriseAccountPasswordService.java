@@ -1,5 +1,8 @@
 package com.medicalvalley.server.service;
 
+import com.medicalvalley.server.security.NewPasswordPolicy;
+import com.medicalvalley.server.security.AuthenticationAttempt;
+import com.medicalvalley.server.security.AuthenticationComputation;
 import com.medicalvalley.server.mapper.EnterpriseVerificationMapper;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.auth.AuthUser;
@@ -31,18 +34,14 @@ public class EnterpriseAccountPasswordService {
      * @param newPassword 新密码
      */
     @Transactional
-    @com.medicalvalley.server.security.AuthenticationComputation
+    @AuthenticationComputation
+    @AuthenticationAttempt(AuthenticationAttempt.Operation.RESET_ENTERPRISE)
     public void updateEnterpriseAccountPassword(long id, String newPassword) {
         AuthUser operator = currentOperator();
         if (id <= 0) {
             throw new IllegalArgumentException("账号 ID 不合法");
         }
-        if (newPassword == null || newPassword.length() < 6 || newPassword.length() > 64) {
-            throw new IllegalArgumentException("新密码长度须为 6 到 64 位");
-        }
-        if (!newPassword.equals(newPassword.trim())) {
-            throw new IllegalArgumentException("密码首尾不能包含空白字符");
-        }
+        NewPasswordPolicy.require(newPassword, null);
         EnterpriseVerificationMapper.State account = accounts.lock(id);
         if (account == null) {
             throw new IllegalArgumentException("企业账号不存在");
@@ -50,6 +49,7 @@ public class EnterpriseAccountPasswordService {
         if (!"active".equals(account.status()) && !"pending".equals(account.status())) {
             throw new IllegalArgumentException("已禁用账号不能重置密码");
         }
+        NewPasswordPolicy.require(newPassword, account.account());
         parkQueryMapper.updateEnterpriseUserPassword(id, passwordHasher.hash(newPassword));
         sessionService.removeOtherSettlementSessions(id, null);
     }

@@ -1,5 +1,8 @@
 package com.medicalvalley.server.service;
 
+import com.medicalvalley.server.security.NewPasswordPolicy;
+import com.medicalvalley.server.security.AuthenticationAttempt;
+import com.medicalvalley.server.security.AuthenticationComputation;
 import com.medicalvalley.server.common.PageBounds;
 import com.medicalvalley.server.common.PageResponse;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
@@ -78,11 +81,13 @@ public class AdminService {
      * @throws IllegalArgumentException 账号已存在或密码为空时抛出
      */
     @Transactional
-    @com.medicalvalley.server.security.AuthenticationComputation
+    @AuthenticationComputation
+    @AuthenticationAttempt(AuthenticationAttempt.Operation.CREATE_ADMIN)
     public AdminItem createAdmin(AdminUpsertRequest request) {
+        NewPasswordPolicy.require(request.password(), request.account());
         parkQueryMapper.lockAdminMutations();
         validateAdminAccount(request.account(), null);
-        String password = normalizePassword(request.password(), true);
+        String password = NewPasswordPolicy.require(request.password(), request.account());
         long id = parkQueryMapper.nextAdminId();
         parkQueryMapper.insertAdmin(
             id, request.account().trim(), passwordHasher.hash(password),
@@ -104,8 +109,12 @@ public class AdminService {
      * @throws IllegalArgumentException 管理员不存在或账号已存在时抛出
      */
     @Transactional
-    @com.medicalvalley.server.security.AuthenticationComputation(optionalAdminPassword = true)
+    @AuthenticationComputation(optionalAdminPassword = true)
+    @AuthenticationAttempt(AuthenticationAttempt.Operation.UPDATE_ADMIN)
     public AdminItem updateAdmin(long id, AdminUpsertRequest request) {
+        if (request.password() != null && !request.password().isBlank()) {
+            NewPasswordPolicy.require(request.password(), request.account());
+        }
         // 复用管理员发号器行作为稳定互斥锁；所有管理员写入都先锁它，再锁账号。
         // 保护判断只使用锁定读取，不能根据旧事务快照决定是否跳过检查。
         parkQueryMapper.lockAdminMutations();
@@ -123,7 +132,7 @@ public class AdminService {
             request.role().trim(), request.department().trim(), request.phone().trim(), request.status().trim()
         );
         if (request.password() != null && !request.password().isBlank()) {
-            parkQueryMapper.updateAdminPassword(id, passwordHasher.hash(normalizePassword(request.password(), false)));
+            parkQueryMapper.updateAdminPassword(id, passwordHasher.hash(NewPasswordPolicy.require(request.password(), request.account())));
             sessionService.removeOtherAdminSessions(id, null);
         }
         return parkQueryMapper.getAdmin(id);
@@ -167,23 +176,4 @@ public class AdminService {
         return !"super".equals(request.role().trim()) || !"enabled".equals(request.status().trim());
     }
 
-    /**
-     * 规范化密码
-     * 密码保留原文（不做 trim），但拒绝首尾含空白字符的密码，
-     * 避免保存一个用户难以察觉差异的密码。
-     * @param password 密码值
-     * @param required 是否必填
-     */
-    private String normalizePassword(String password, boolean required) {
-        if (password == null || password.isBlank()) {
-            if (required) {
-                throw new IllegalArgumentException("密码不能为空");
-            }
-            return null;
-        }
-        if (!password.equals(password.trim())) {
-            throw new IllegalArgumentException("密码首尾不能包含空白字符");
-        }
-        return password;
-    }
 }

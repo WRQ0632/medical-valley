@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { newPasswordError } from '@/utils/passwordPolicy'
 import {
   ElMessage,
   ElIcon,
@@ -24,14 +25,8 @@ const handleRegister = async (e: Event) => {
     return
   }
 
-  if (password.length < 6) {
-    ElMessage({ message: '密码至少6位', type: 'warning' })
-    return
-  }
-  if (password !== password.trim()) {
-    ElMessage({ message: '密码首尾不能包含空白字符', type: 'warning' })
-    return
-  }
+  const policyError = newPasswordError(password, account)
+  if (policyError) { ElMessage.warning(policyError); return }
 
   try {
     await settlementAuth.register({ account, password, enterpriseName, contactName, phone })
@@ -58,7 +53,7 @@ const goLogin = () => {
       <p>填写企业信息，注册登录账号</p>
       <form class="settlement-login__form" @submit="handleRegister">
         <input name="account" type="text" placeholder="请输入账号" autocomplete="username" />
-        <input name="password" type="password" placeholder="请输入密码（至少6位）" autocomplete="new-password" />
+        <input name="password" type="password" placeholder="新密码15～128个字符，避免常见口令" autocomplete="new-password" />
         <input name="enterpriseName" type="text" placeholder="请输入企业名称" />
         <input name="contactName" type="text" placeholder="请输入联系人姓名" />
         <input name="phone" type="tel" placeholder="请输入手机号" />

@@ -57,11 +57,13 @@ medical-valley/
 - **企业入驻服务平台**（`/settlement/**`）：面向入驻企业，提供注册登录、入驻申请、合同查看、报修提交、公告浏览。
 - **园区运营管理平台**（`/park/**`）：面向园区管理与物业人员，提供仪表盘、企业、场地、合同、车位、报修、公告、反馈、管理员等综合管理。
 
-## 当前状态（2026-10-21）
+## 当前状态（2026-10-22）
 
-[PR #1](https://github.com/WRQ0632/medical-valley/pull/1)已合并main，合并提交`8705dca70b9ff1e6b231381031561867b01670b9`；候选`62dbfaa`保留。main的[真实push CI](https://github.com/WRQ0632/medical-valley/actions/runs/39559565874)前后端两项均Success（1分1秒、2分24秒）。[审批单](27-merge-approval.md)已追加本次明确授权及合并身份，历史Draft/Ready/暂不合并记录保留，不再当作当前状态。
+[PR #5](https://github.com/WRQ0632/medical-valley/pull/5)已合并main `cecb3c41476d2a853a0a79b3b45dec63e2f49c02`；[合并后真实push CI](https://github.com/WRQ0632/medical-valley/actions/runs/39743613564)的前端及隔离MySQL9.7后端两项均Success，含恢复后HTTP验收。此前PR #3/#4也已合并；PR #2随候选PR #1进入main，不再把这些已完成变更列为待办。提交身份及各轮证据见[PR #5记录](reviews/20261021-p0-baseline/06-pr-ci.md)。
 
-本地main已核实无独有提交并快进同步，新开发分支为`codex/post-merge-local-development`。当前功能缺口与建议顺序见[合并后开发清单](30-post-merge-development.md)。[目标环境表](28-target-environment-checklist.md)仍待技术核对，不放行部署；未连接业务库、读取业务备份或调用真实模型。下面保留各阶段证据，不将旧SHA测试或制品冒充main交付物。
+本地main无独有提交并已快进，新开发分支为`codex/post-pr5-local-development`，原分支保留。[剩余缺口](30-post-merge-development.md)已区分已完成的认证计算保护/报修锁序修复与仍待决的失败窗口、密码治理、离线AI评审和隔离部署演练。[目标环境表](28-target-environment-checklist.md)尚未通过，不放行部署；未连接业务库、读取业务备份或调用真实模型。
+
+### 既有验收历史（保留原数字与范围）
 
 全新上下文审查agent已独立核对累计411文件差异与高风险路径，发现交付冻结遗漏未跟踪源码的P2；已修复并通过41项工具回归，见[独立复核与最新结论](26-independent-pr-review.md)。历史固定候选839de80与新修复提交分别记录，不混用CI或归档身份。
 
@@ -76,3 +78,5 @@ medical-valley/
 2026-10-12 阶段完整后端构建与 71 项测试通过（0 失败、0 跳过，2026-10-12，独立临时库 `medical_valley_isolation_test@127.0.0.1:13316`，用后已销毁）；前端 vue-tsc 构建与 oxlint/eslint 通过；限流另经 HTTP 层验证。本轮另完成注册参数校验、分页边界、核验撤销联动、改密会话管理、种子密码预哈希、AI 配置写权限、AI 后台超时告警（原硬兜底行为已于 2026-10-13 修正）与知识索引状态等修复，管理端 AI 助手只读运营统计工具底座（`ParkStatsToolsTest` 13 例 + `ContractStatsIsolationTest` 4 例，见 [AI 规划](09-ai-agent-plan.md) 步骤 3），AI 工具异常文案统一（不向模型回传内部错误细节）与 `/api/health` 聚合健康检查，并完成单实例负载实测（见 [部署与配置](07-deployment-and-configuration.md)，非正式基准）；修复明细见 [已知问题](08-known-issues.md)。测试使用独立临时数据库与本地模拟模型，没有调用付费模型或修改现有业务库。各阶段验证记录见 [知识库](10-knowledge-base.md)、[企业隔离](11-enterprise-isolation.md)、[核验审计](12-enterprise-verification.md)、[聊天流量控制](13-ai-traffic-control.md)。实现与测试通过不等同于正式交付验收；当前待办见 [已知问题](08-known-issues.md)。
 
 2026-10-13 阶段验证：完整后端 92 项测试通过（0 失败、0 跳过，启用 `ISOLATION_DB_TEST`/`PAGINATION_DB_TEST`/`REPAIR_DB_TEST`，独立临时库 `medical_valley_isolation_test@127.0.0.1:13316`，用后已销毁）；前端 8 项 node:test 回归、类型检查、构建与 lint 通过。双端列表分页与统计修复见 [分页与统计](14-server-pagination.md)；报修提交幂等与乐观锁（`requestId`/`expectedRevision`/409）经并发集成测试与 HTTP 冒烟验证。上述 71 项记录为此前阶段结果。
+
+开发分支安全增量（2026-10-22）：[已批准的认证窗口/密码方案](reviews/20261021-p0-baseline/07-auth-window-password-proposal.md)、[实现验收与未覆盖范围](reviews/20261021-p0-baseline/08-auth-window-password-validation.md)。不属于已合并main的交付物；功能提交已推送并创建PR #6，功能head真实MySQL9.7四检查通过，见[09交付记录](reviews/20261021-p0-baseline/09-auth-window-password-pr-ci.md)，不合并/部署。

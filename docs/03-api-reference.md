@@ -295,7 +295,7 @@ MVC参数绑定：路径参数与查询参数名称属于接口契约。当前�
 | GET | `/api/enterprise-accounts/targets` | `apply:update`；搜索可授权企业 |
 | POST | `/api/enterprise-accounts/{id}/verify` | `apply:update`；body `{enterpriseId, expectedRevision, evidence}` |
 | POST | `/api/enterprise-accounts/{id}/revoke` | `apply:update`；body `{expectedRevision, evidence}` |
-| POST | `/api/enterprise-accounts/{id}/password` | `apply:update`；管理员设置新密码（6–64 位），以 PBKDF2 存储并撤销该账号全部企业端会话 |
+| POST | `/api/enterprise-accounts/{id}/password` | `apply:update`；管理员设置新密码（15～128个Unicode code point，统一弱口令校验），以 PBKDF2 存储并撤销该账号全部企业端会话 |
 | GET | `/api/enterprise-accounts/{id}/audits` | `apply:view`；分页审计 |
 
 `evidence` 必填、最多 1000 字符；申请审批通过使用申请请求的 `reason` 保存依据，最多 255 字符。操作人从服务端认证上下文取得。授权规则见 [核验管理](12-enterprise-verification.md)。
@@ -360,3 +360,9 @@ AI 新增只读 `currentApplyTask` 工具，查询最新已保存字段、材料
 
 双端登录、企业注册/改密、管理员建号/改密及企业账号密码重置，在本实例密码事务名额耗尽时返回HTTP 429、`Retry-After: 1`，使用既有 `ApiResponse` 格式和文案“认证服务繁忙，请稍后重试”。
 该拒绝不区分账号存在性，不创建认证事务或执行密码计算；无准入排队。管理员仅编辑资料而不改密码时不受该计算名额限制。
+
+## 认证操作的窗口与密码契约（2026-10-22）
+
+双端登录与企业自助改密新增失败窗口；注册与管理员密码设置新增提交配额。超限统一HTTP429、`code=AUTH_ATTEMPT_LIMITED`、`Retry-After`秒数；原计算繁忙429保持原契约。客户端不得自动重试429或因此清会话。窗口阈值、计数维度、已验证身份和代理来源要求见[安全说明](05-security-and-permissions.md#认证失败窗口与新密码规则2026-10-22)。
+
+所有新密码设置入口统一15～128个Unicode code point，拒绝首尾空白、常见弱口令及与账号相同（忽略大小写）的新密码；不改登录/旧密码校验的长度和原文语义。管理员更新密码null/blank继续表示不修改。密码规则不等于强制改密，存量密码不被批量失效。

@@ -238,3 +238,9 @@ APP_AI_ENABLED=false ./medical-valley-server/mvnw -f medical-valley-server/pom.x
 应结合CPU、连接池和隔离压力测试调节，不能按数据库连接数直接放大；多实例总容量是各实例容量之和。
 认证服务需经Spring代理且从事务外进入，调整事务advisor顺序必须同时运行 `AuthenticationComputationTest`。
 该设置不依赖客户端IP，不替代代理来源信任或撞库限流。未开放任何Actuator端点，也未新增真实模型调用。
+
+## 认证窗口的部署边界（2026-10-22）
+
+本次无需数据库迁移或新外部依赖；窗口数值为应用内已确认默认值，见[安全说明](05-security-and-permissions.md#认证失败窗口与新密码规则2026-10-22)。全局计算并发配置`app.auth.computation.max-concurrency`继续生效，不替代失败窗口。窗口内存不跨重启/副本共享；无HTTP请求的内部密码操作共享internal来源，批量脚本不能假定无限调用配额。
+
+限流取容器remoteAddr，不自行解析转发头。容器/框架若按代理配置改写该值，必须与网络隔离、可信代理和头剥离/重写共同核对；不能仅设置forward-headers-strategy就宣称来源可信。对外开放前按docs/28 E06验证伪造头直连及经代理效果；CORS由E07另行核对。旧密码长度兼容不代表请求体无限大小可安全开放，体积上限及超长旧口令恢复途径仍待确定。

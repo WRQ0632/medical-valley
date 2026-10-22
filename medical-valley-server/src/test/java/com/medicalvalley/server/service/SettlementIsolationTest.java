@@ -49,7 +49,7 @@ class SettlementIsolationTest {
         return id;
     }
     private SettlementLoginResponse register(String name) {
-        return fixtureAuth().register(new SettlementRegisterRequest(UUID.randomUUID().toString(), "Test123456", name, "测试", "13800000000"));
+        return fixtureAuth().register(new SettlementRegisterRequest(UUID.randomUUID().toString(), "Test123456-Strong", name, "测试", "13800000000"));
     }
     private void contract(long id, String name) {
         long key = mapper.nextContractId();
@@ -66,7 +66,7 @@ class SettlementIsolationTest {
         assertEquals(1, service.listApplies(first.token(), 1, 20).total());
         assertEquals(0, service.listApplies(second.token(), 1, 20).total());
         assertThrows(IllegalArgumentException.class, () -> service.submitApply(first.token(), new SettlementApplyRequest(name, "测试", "13800000000", null, null, null, null)));
-        assertNotNull(fixtureAuth().login(new SettlementLoginRequest(first.user().account(), "Test123456")));
+        assertNotNull(fixtureAuth().login(new SettlementLoginRequest(first.user().account(), "Test123456-Strong")));
         var a = mapper.getApply(submission.applyId());
         applies.updateApply(a.id(), new ApplyUpsertRequest(a.name(), a.contact(), a.phone(), a.applyDate(), "approved", "已核实证照与联系人授权", null, null, null, null));
         assertTrue(mapper.getEnterpriseUserById(first.user().enterpriseUserId()).enterpriseVerified());

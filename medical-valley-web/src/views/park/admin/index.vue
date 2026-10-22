@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { newPasswordError } from '@/utils/passwordPolicy'
 import {
   ElAlert,
   ElButton,
@@ -198,11 +199,15 @@ const submitAdmin = async () => {
     return
   }
 
+  if (adminForm.value.password.trim()) {
+    const policyError = newPasswordError(adminForm.value.password, adminForm.value.account)
+    if (policyError) { ElMessage.warning(policyError); return }
+  }
   submitting.value = true
   try {
     const payload = {
       account: adminForm.value.account.trim(),
-      password: adminForm.value.password.trim() || undefined,
+      password: adminForm.value.password.trim() ? adminForm.value.password : undefined,
       name: adminForm.value.name.trim(),
       role: adminForm.value.role,
       department: adminForm.value.department.trim(),
@@ -543,7 +548,7 @@ onMounted(() => {
           <el-input v-model="adminForm.account" maxlength="32" />
         </el-form-item>
         <el-form-item :label="editingId === null ? '登录密码' : '重置密码'" label-position="top">
-          <el-input v-model="adminForm.password" type="password" show-password maxlength="32" placeholder="留空保留原密码" />
+          <el-input v-model="adminForm.password" type="password" show-password autocomplete="new-password" placeholder="15～128个字符；编辑时留空保留原密码" />
         </el-form-item>
         <el-form-item label="姓名" label-position="top">
           <el-input v-model="adminForm.name" maxlength="32" />

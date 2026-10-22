@@ -26,8 +26,8 @@ class PasswordChangeSessionTest {
             9L, "acc01", hasher.hash("Old123456"), "测试企业", null, "联系人", "13800000000", "active", null, null, false));
         var service = new SettlementService(
             mapper, hasher, mock(ApplyService.class), mock(RepairService.class), mock(FeedbackService.class), sessions);
-        service.changePassword("token-1", new SettlementPasswordUpdateRequest("Old123456", "New123456"));
-        verify(mapper).updateEnterpriseUserPassword(eq(9L), argThat(hash -> hasher.matches("New123456", hash)));
+        service.changePassword("token-1", new SettlementPasswordUpdateRequest("Old123456", "New123456-Strong"));
+        verify(mapper).updateEnterpriseUserPassword(eq(9L), argThat(hash -> hasher.matches("New123456-Strong", hash)));
         verify(sessions).removeOtherSettlementSessions(9L, "token-1");
     }
 
@@ -43,7 +43,7 @@ class PasswordChangeSessionTest {
         var service = new SettlementService(
             mapper, hasher, mock(ApplyService.class), mock(RepairService.class), mock(FeedbackService.class), sessions);
         assertThrows(IllegalArgumentException.class,
-            () -> service.changePassword("token-1", new SettlementPasswordUpdateRequest("Wrong000", "New123456")));
+            () -> service.changePassword("token-1", new SettlementPasswordUpdateRequest("Wrong000", "New123456-Strong")));
         verify(sessions, never()).removeOtherSettlementSessions(anyLong(), any());
     }
 
@@ -59,7 +59,7 @@ class PasswordChangeSessionTest {
         var service = new SettlementService(
             mapper, hasher, mock(ApplyService.class), mock(RepairService.class), mock(FeedbackService.class), sessions);
         assertThrows(IllegalArgumentException.class,
-            () -> service.changePassword("token-1", new SettlementPasswordUpdateRequest("Old123456", " New12345 ")));
+            () -> service.changePassword("token-1", new SettlementPasswordUpdateRequest("Old123456", " New12345-Strong ")));
         verify(mapper, never()).updateEnterpriseUserPassword(anyLong(), anyString());
         verify(sessions, never()).removeOtherSettlementSessions(anyLong(), any());
     }
@@ -77,7 +77,7 @@ class PasswordChangeSessionTest {
         var service = new SettlementService(
             mapper, hasher, mock(ApplyService.class), mock(RepairService.class), mock(FeedbackService.class), sessions);
         assertThrows(IllegalArgumentException.class,
-            () -> service.changePassword("token-1", new SettlementPasswordUpdateRequest(" Old123456 ", "New123456")));
+            () -> service.changePassword("token-1", new SettlementPasswordUpdateRequest(" Old123456 ", "New123456-Strong")));
         verify(mapper, never()).updateEnterpriseUserPassword(anyLong(), anyString());
     }
 
@@ -87,7 +87,7 @@ class PasswordChangeSessionTest {
             mapper, new PasswordHasher(), mock(ApplyService.class), mock(RepairService.class), mock(FeedbackService.class), mock(SessionService.class));
         assertThrows(IllegalArgumentException.class, () -> service.register(
             new com.medicalvalley.server.modules.settlement.SettlementRegisterRequest(
-                "acc01", " New12345 ", "测试企业", "联系人", "13800000000")));
+                "acc01", " New12345-Strong ", "测试企业", "联系人", "13800000000")));
         verify(mapper, never()).insertEnterpriseUser(anyLong(), any(), any(), any(), any(), any(), any(), any(), any());
     }
 
@@ -110,7 +110,7 @@ class PasswordChangeSessionTest {
         when(mapper.lockAdminById(7L)).thenReturn(new AdminItem(7L, "admin7", "管理员", "park", "部门", "13800000000", null, "enabled"));
         when(mapper.getAdmin(7L)).thenReturn(new AdminItem(7L, "admin7", "管理员", "park", "部门", "13800000000", null, "enabled"));
         var service = new AdminService(mapper, new PasswordHasher(), sessions);
-        service.updateAdmin(7L, new AdminUpsertRequest("admin7", "New123456", "管理员", "park", "部门", "13800000000", "enabled"));
+        service.updateAdmin(7L, new AdminUpsertRequest("admin7", "New123456-Strong", "管理员", "park", "部门", "13800000000", "enabled"));
         verify(mapper).updateAdminPassword(eq(7L), anyString());
         verify(sessions).removeOtherAdminSessions(7L, null);
     }
@@ -132,7 +132,7 @@ class PasswordChangeSessionTest {
         when(mapper.lockAdminById(7L)).thenReturn(new AdminItem(7L, "admin7", "管理员", "park", "部门", "13800000000", null, "enabled"));
         var service = new AdminService(mapper, new PasswordHasher(), sessions);
         assertThrows(IllegalArgumentException.class,
-            () -> service.updateAdmin(7L, new AdminUpsertRequest("admin7", "New12345 ", "管理员", "park", "部门", "13800000000", "enabled")));
+            () -> service.updateAdmin(7L, new AdminUpsertRequest("admin7", "New12345-Strong ", "管理员", "park", "部门", "13800000000", "enabled")));
         verify(mapper, never()).updateAdminPassword(anyLong(), anyString());
         verify(sessions, never()).removeOtherAdminSessions(anyLong(), any());
     }

@@ -1,5 +1,9 @@
 package com.medicalvalley.server.service;
 
+import com.medicalvalley.server.security.NewPasswordPolicy;
+import com.medicalvalley.server.security.CredentialRejectedException;
+import com.medicalvalley.server.security.AuthenticationAttempt;
+import com.medicalvalley.server.security.AuthenticationComputation;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.settlement.*;
 import com.medicalvalley.server.security.PasswordHasher;
@@ -33,10 +37,11 @@ public class SettlementAuthService {
      * @throws IllegalArgumentException 账号已存在时抛出
      */
     @Transactional
-    @com.medicalvalley.server.security.AuthenticationComputation
+    @AuthenticationComputation
+    @AuthenticationAttempt(AuthenticationAttempt.Operation.REGISTER)
     public SettlementLoginResponse register(SettlementRegisterRequest request) {
         String account = request.account().trim();
-        String password = requireVerbatimPassword(request.password());
+        String password = NewPasswordPolicy.require(request.password(), account);
         String enterpriseName = request.enterpriseName().trim();
         String contactName = request.contactName().trim();
         String phone = request.phone().trim();
@@ -83,20 +88,21 @@ public class SettlementAuthService {
      * @throws IllegalArgumentException 账号不存在、密码错误或账号被禁用时抛出
      */
     @Transactional
-    @com.medicalvalley.server.security.AuthenticationComputation
+    @AuthenticationComputation
+    @AuthenticationAttempt(AuthenticationAttempt.Operation.ENTERPRISE_LOGIN)
     public SettlementLoginResponse login(SettlementLoginRequest request) {
         String account = request.account().trim();
         String password = request.password();
 
         EnterpriseUserItem enterpriseUser = parkQueryMapper.lockEnterpriseUserByAccount(account);
         if (enterpriseUser == null) {
-            throw new IllegalArgumentException("账号或密码错误");
+            throw new CredentialRejectedException("账号或密码错误");
         }
         if (!passwordHasher.matches(password, enterpriseUser.passwordHash())) {
-            throw new IllegalArgumentException("账号或密码错误");
+            throw new CredentialRejectedException("账号或密码错误");
         }
         if (!("active".equalsIgnoreCase(enterpriseUser.status()) || "pending".equalsIgnoreCase(enterpriseUser.status()))) {
-            throw new IllegalArgumentException("账号已被禁用");
+            throw new CredentialRejectedException("账号已被禁用");
         }
 
         // 明文或旧格式密码在登录成功时自动升级为 PBKDF2 哈希
@@ -166,28 +172,17 @@ public class SettlementAuthService {
      * @throws IllegalArgumentException 未登录或原密码错误时抛出
      */
     @Transactional
-    @com.medicalvalley.server.security.AuthenticationComputation
+    @AuthenticationComputation
+    @AuthenticationAttempt(AuthenticationAttempt.Operation.CHANGE_PASSWORD)
     public void changePassword(String token, SettlementPasswordUpdateRequest request) {
         SettlementAuthUser currentUser = getCurrentUser(token);
+        NewPasswordPolicy.require(request.newPassword(), currentUser.account());
         EnterpriseUserItem enterpriseUser = parkQueryMapper.lockEnterpriseUser(currentUser.enterpriseUserId());
         if (enterpriseUser == null || !passwordHasher.matches(request.oldPassword(), enterpriseUser.passwordHash())) {
-            throw new IllegalArgumentException("原密码错误");
+            throw new CredentialRejectedException("原密码错误");
         }
-        parkQueryMapper.updateEnterpriseUserPassword(enterpriseUser.id(), passwordHasher.hash(requireVerbatimPassword(request.newPassword())));
+        parkQueryMapper.updateEnterpriseUserPassword(enterpriseUser.id(), passwordHasher.hash(NewPasswordPolicy.require(request.newPassword(), enterpriseUser.account())));
         sessionService.removeOtherSettlementSessions(enterpriseUser.id(), token);
-    }
-
-    /**
-     * 密码保留原文返回，拒绝首尾含空白字符的密码。
-     */
-    private String requireVerbatimPassword(String password) {
-        if (password == null || password.isBlank()) {
-            throw new IllegalArgumentException("密码不能为空");
-        }
-        if (!password.equals(password.trim())) {
-            throw new IllegalArgumentException("密码首尾不能包含空白字符");
-        }
-        return password;
     }
 
 }

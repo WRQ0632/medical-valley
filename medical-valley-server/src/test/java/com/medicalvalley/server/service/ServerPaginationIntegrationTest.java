@@ -146,13 +146,13 @@ class ServerPaginationIntegrationTest {
     @Test void enterpriseCountsUseTheSameVerifiedAndOwnerScopeAsListsBeyond500() {
         String account="pagination_"+UUID.randomUUID().toString().replace("-", "");
         var user=fixtureAuth().register(new com.medicalvalley.server.modules.settlement.SettlementRegisterRequest(
-            account,"Test123456","隔离分页测试","测试","13800000000"));
+            account,"Test123456-Strong","隔离分页测试","测试","13800000000"));
         long owner=user.user().enterpriseUserId();
         long base=3_000_000_000L+Math.abs(UUID.randomUUID().getMostSignificantBits()%100_000_000L);
         for(int i=1;i<=620;i++) jdbc.update("INSERT INTO mv_repair_order(id,repair_no,repair_type,content,reporter,phone,submit_time,status,progress,owner_user_id) VALUES(?,?,'water','测试','测试','13800000000',CURRENT_TIMESTAMP,'pending',0,?)",base+i,account.substring(0,20)+i,owner);
         jdbc.update("INSERT INTO mv_repair_order(id,repair_no,repair_type,content,reporter,phone,submit_time,status,progress,owner_user_id,enterprise_id) VALUES(?,?,'water','已关联记录','测试','13800000000',CURRENT_TIMESTAMP,'pending',0,?,?)",base+621,account.substring(0,20)+"linked",owner,1);
         var other=fixtureAuth().register(new com.medicalvalley.server.modules.settlement.SettlementRegisterRequest(
-            "other_"+UUID.randomUUID().toString().replace("-", ""),"Test123456","隔离分页测试","测试","13800000000"));
+            "other_"+UUID.randomUUID().toString().replace("-", ""),"Test123456-Strong","隔离分页测试","测试","13800000000"));
         jdbc.update("INSERT INTO mv_repair_order(id,repair_no,repair_type,content,reporter,phone,submit_time,status,progress,owner_user_id) VALUES(?,?,'water','他人提交','测试','13800000000',CURRENT_TIMESTAMP,'pending',0,?)",base+622,account.substring(0,20)+"other",other.user().enterpriseUserId());
         assertEquals(1,settlement.statusCounts(other.token(),"repair").get("pending"));
         assertEquals(620,settlement.statusCounts(user.token(),"repair").get("pending"));

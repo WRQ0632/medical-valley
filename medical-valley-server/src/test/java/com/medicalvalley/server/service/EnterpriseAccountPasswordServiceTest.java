@@ -29,12 +29,12 @@ class EnterpriseAccountPasswordServiceTest {
         UserContext.setCurrentUser(new AuthUser("园区管理员", "park", 3L));
 
         new EnterpriseAccountPasswordService(accounts, mapper, hasher, sessions)
-            .updateEnterpriseAccountPassword(9L, "Temp123456");
+            .updateEnterpriseAccountPassword(9L, "Temp123456-Strong");
 
         var hash = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(mapper).updateEnterpriseUserPassword(eq(9L), hash.capture());
         assertTrue(hash.getValue().startsWith("pbkdf2$"));
-        assertTrue(hasher.matches("Temp123456", hash.getValue()));
+        assertTrue(hasher.matches("Temp123456-Strong", hash.getValue()));
         verify(sessions).removeOtherSettlementSessions(9L, null);
     }
 
@@ -47,8 +47,8 @@ class EnterpriseAccountPasswordServiceTest {
         UserContext.setCurrentUser(new AuthUser("园区管理员", "park", 3L));
         var service = new EnterpriseAccountPasswordService(accounts, mapper, new PasswordHasher(), sessions);
 
-        assertThrows(IllegalArgumentException.class, () -> service.updateEnterpriseAccountPassword(9L, "Temp123456"));
-        assertThrows(IllegalArgumentException.class, () -> service.updateEnterpriseAccountPassword(9L, " Temp123456"));
+        assertThrows(IllegalArgumentException.class, () -> service.updateEnterpriseAccountPassword(9L, "Temp123456-Strong"));
+        assertThrows(IllegalArgumentException.class, () -> service.updateEnterpriseAccountPassword(9L, " Temp123456-Strong"));
 
         verify(mapper, never()).updateEnterpriseUserPassword(anyLong(), anyString());
         verifyNoInteractions(sessions);
@@ -63,7 +63,7 @@ class EnterpriseAccountPasswordServiceTest {
 
         assertThrows(SecurityException.class,
             () -> new EnterpriseAccountPasswordService(accounts, mapper, new PasswordHasher(), sessions)
-                .updateEnterpriseAccountPassword(9L, "Temp123456"));
+                .updateEnterpriseAccountPassword(9L, "Temp123456-Strong"));
 
         verifyNoInteractions(accounts, mapper, sessions);
     }

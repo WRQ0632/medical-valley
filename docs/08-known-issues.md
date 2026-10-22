@@ -93,7 +93,7 @@ MySQL 9.6 独立临时实例上完整后端230项通过（0失败/0错误/0跳�
 
 ### 安全与数据一致性
 
-- ~~企业注册接口无 Bean Validation，并发注册唯一键冲突返回 500。~~ **已修复（2026-10-12）**：`SettlementRegisterRequest` 增加校验（account 4~64 位字母/数字/下划线、密码最少 6 位、名称/联系人/电话长度限制）；并发注册唯一键冲突返回「账号已存在」而非 500；`GlobalExceptionHandler` 新增 `DuplicateKeyException` → 409「数据已存在，请勿重复提交」。新增 `SettlementRegisterRequestTest`（4 例）。
+- ~~企业注册接口无 Bean Validation，并发注册唯一键冲突返回 500。~~ **已修复（2026-10-12）**：`SettlementRegisterRequest` 增加校验（account 4~64 位字母/数字/下划线、密码当时最少 6 位（2026-10-22新设置已升级15～128个code point）、名称/联系人/电话长度限制）；并发注册唯一键冲突返回「账号已存在」而非 500；`GlobalExceptionHandler` 新增 `DuplicateKeyException` → 409「数据已存在，请勿重复提交」。新增 `SettlementRegisterRequestTest`（4 例）。
 - ~~列表分页参数无边界校验，可传入任意 page/pageSize。~~ **已修复（2026-10-12）**：新增 `common/PageBounds` 统一分页边界（page 1~100000、pageSize 1~500，越界 400），接入企业端 5 个列表与管理端 9 个服务；`EnterpriseVerificationService.bounds` 委托该方法。
 - ~~删除入驻申请不联动其核验授权，删除后账号仍保留核验标记。~~ **已修复（2026-10-12）**：`deleteApply` 删除前先锁账号再锁申请，若该申请是账号当前核验来源则同事务撤销核验并写审计，再删除；`SettlementIsolationTest` 新增回归。
 - ~~删除或禁用企业不影响其名下已核验账号，账号仍可访问已删除/停用企业的数据。~~ **已修复（2026-10-12）**：企业删除或置非 active 时同事务批量撤销该企业全部已核验账号（`EnterpriseVerificationService.revokeAllForEnterprise`，审计 source="enterprise"，保留企业 ID 快照）；`EnterpriseVerificationTest` 新增 2 条回归。
@@ -209,3 +209,9 @@ InnoDB报告显示超时扫描先持有submit_time次索引锁再等待PRIMARY�
 本轮不扩大到报修锁序修复；后续需单独补确定性交错与目标MySQL9.7复验，不能据此否定此前该提交CI通过的事实。
 
 后续已按单独授权修复：无锁候选ID扫描 + 按ID升序PRIMARY点锁当前读复核，消除该次索引/主键反向路径。新增确定性回归在旧SQL上复现死锁，新SQL通过；完整265项及打包通过，0失败/错误/跳过，原报修并发用例未删除或跳过。未提交/推送/部署，MySQL9.7复验仍待后续，详见[报修工作流](15-repair-workflow.md)。上述未修复描述是发现时现场，不再代表当前本地实现。
+
+## 2026-10-22 认证窗口与新密码治理进展
+
+认证失败窗口和新密码统一策略已本地实现，回归及限制见[验收记录](reviews/20261021-p0-baseline/08-auth-window-password-validation.md)。全局计算容量不再是唯一保护；窗口在密码事务前准入、原事务锁序与会话语义保留。D-04新设置规则及D-14最小窗口实现完成，不代表所有撞库场景关闭。
+
+仍待处置：真实代理来源证据、MySQL全部账号collation等价、共享出口误伤、分布式低频猜测、重启/多副本状态、旧输入上限、默认密码须改密生命周期；未代用户接受这些G3风险。未推送、未部署，真实MySQL9.7 CI未在本轮运行。
