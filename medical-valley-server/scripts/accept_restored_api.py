@@ -12,6 +12,24 @@ from review_db import ReviewDatabase, output_directory, review_schema
 from accept_ci_restored_http import NoRedirect
 
 
+def recover_admin_session(call, actors):
+    """Exercise the real change-password lifecycle, never clear flags via fixture SQL."""
+    token = actors['parkToken']
+    current = call('restored admin session is readable', '/api/auth/me', token)
+    if current.get('passwordChangeRequired') is not True:
+        raise AssertionError('restored legacy admin payload must reflect persistent required state')
+    call('restricted restored admin cannot access business', '/api/ai/knowledge/documents', token,
+         status=403, expected_code='PASSWORD_CHANGE_REQUIRED')
+    call('restored admin completes own password change', '/api/auth/password', token, method='PUT',
+         body={'oldPassword': actors['parkPassword'], 'newPassword': actors['parkNextPassword']})
+    call('own password change revokes restored admin token', '/api/auth/me', token, status=401)
+    login = call('restored admin logs in with changed password', '/api/auth/login', method='POST',
+                 body={'username': actors['parkAccount'], 'password': actors['parkNextPassword']})
+    if login['user'].get('passwordChangeRequired') is not False:
+        raise AssertionError('successful self-change must clear persistent required state')
+    return login['token']
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base-url', required=True)
@@ -37,7 +55,7 @@ def main():
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     checks = []
 
-    def call(name, path, token=None, *, method='GET', body=None, status=200, binary_hash=None):
+    def call(name, path, token=None, *, method='GET', body=None, status=200, binary_hash=None, expected_code=None):
         headers = {'Content-Type': 'application/json'}
         if token:
             headers['Authorization'] = 'Bearer ' + token
@@ -57,6 +75,8 @@ def main():
                 raise AssertionError(name + ': original bytes differ')
             return data
         value = json.loads(data)
+        if expected_code is not None and value.get('code') != expected_code:
+            raise AssertionError(name + ': error code differs')
         if value.get('success') != (status < 400):
             raise AssertionError(name + ': envelope differs')
         return value.get('data')
@@ -72,7 +92,7 @@ def main():
     profile = call('restored enterprise session is readable', '/api/settlement/profile', verified)
     verify('restored account remains verified', profile['enterpriseVerified']
            and db.execute('SELECT enterprise_id FROM mv_enterprise_user WHERE id=901;', schema) == '1')
-    call('restored admin session is readable', '/api/auth/me', park)
+    park = recover_admin_session(call, actors)
     task = call('editing task is recoverable', '/api/settlement/apply/tasks/latest', editing)
     verify('draft payload revision and owner attachment retained', task['id'] == actors['editingTask']
            and task['revision'] == 3 and task['payload']['description'] == '草稿内容🧪' and len(task['materials']) == 1)

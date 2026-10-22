@@ -22,6 +22,12 @@ def literal(value):
     return "CONVERT(X'" + value.encode().hex() + "' USING utf8mb4)"
 
 
+def synthetic_password_hash(password):
+    salt = secrets.token_bytes(16)
+    return 'pbkdf2$120000$' + base64.b64encode(salt).decode() + '$' + base64.b64encode(
+        hashlib.pbkdf2_hmac('sha256', password.encode(), salt, 120000)).decode()
+
+
 def seed(db, schema, private):
     pdf = pdf_fixture() + bytes(range(256)) * 16
     original = '合成恢复资料，保留引号\"、反斜杠\\、换行\n与emoji🧪'.encode()
@@ -33,13 +39,16 @@ def seed(db, schema, private):
                'industry': '测试行业', 'scale': '50人以下', 'address': '合成地址', 'description': '草稿内容🧪'}
     enterprise_token, editing_token, park_token = (str(uuid.uuid4()) for _ in range(3))
     password = 'Restore1_' + secrets.token_urlsafe(24)
-    salt = secrets.token_bytes(16)
-    password_hash = 'pbkdf2$120000$' + base64.b64encode(salt).decode() + '$' + base64.b64encode(
-        hashlib.pbkdf2_hmac('sha256', password.encode(), salt, 120000)).decode()
+    password_hash = synthetic_password_hash(password)
+    park_password = 'RestorePark_' + secrets.token_urlsafe(24)
+    park_next_password = 'ChangedPark_' + secrets.token_urlsafe(24)
+    park_password_hash = synthetic_password_hash(park_password)
     db.execute(f"""
 INSERT INTO mv_enterprise_user(id,account,login_password,enterprise_name,enterprise_id,contact_name,phone,status,apply_id,enterprise_verified,verification_revision)
 VALUES(901,'restore_verified','unusable-synthetic-hash','合成恢复企业',1,'测试','13800000000','active',1,1,2),
 (902,'restore_editing','unusable-synthetic-hash','合成草稿企业',NULL,'测试','13800000000','active',NULL,0,0);
+-- Keep the bootstrap required flag: restored legacy payload must not bypass it.
+UPDATE mv_admin_user SET login_password={literal(park_password_hash)} WHERE id=6;
 UPDATE mv_apply_record SET owner_user_id=901,enterprise_id=1,status='approved' WHERE id=1;
 UPDATE mv_enterprise_user SET login_password={literal(password_hash)} WHERE id=901;
 UPDATE mv_repair_order SET owner_user_id=901,enterprise_id=1,revision=7,status='completed',handler_name='合成处理人',progress=100,
@@ -81,7 +90,8 @@ UPDATE mv_id_generator SET value=9000 WHERE name='apply';
         db.execute(f"INSERT INTO mv_session(token,user_type,user_id,payload,expires_at) VALUES({literal(token)},'{user_type}',{user_id},{literal(json.dumps(payload, ensure_ascii=False))},DATE_ADD(NOW(),INTERVAL 8 HOUR));", schema)
     private_json(private / 'restore-actors.json', {'verifiedToken': enterprise_token, 'editingToken': editing_token,
                  'verifiedPassword': password,
-                 'parkToken': park_token, 'editingTask': editing, 'submittedTask': submitted,
+                 'parkToken': park_token, 'parkAccount': 'admin006', 'parkPassword': park_password,
+                 'parkNextPassword': park_next_password, 'editingTask': editing, 'submittedTask': submitted,
                  'pdfSHA256': hashlib.sha256(pdf).hexdigest(), 'pdfSize': len(pdf)})
     return {'material': hashlib.sha256(pdf).hexdigest(), 'knowledge': hashlib.sha256(original).hexdigest()}
 
