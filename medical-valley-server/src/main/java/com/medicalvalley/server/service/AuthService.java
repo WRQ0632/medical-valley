@@ -39,6 +39,7 @@ public class AuthService {
      * @throws IllegalArgumentException 账号不存在、密码错误或账号被禁用时抛出
      */
     @Transactional
+    @com.medicalvalley.server.security.AuthenticationComputation
     public LoginResponse login(LoginRequest request) {
         String username = request.username().trim();
         String rawPassword = request.password();

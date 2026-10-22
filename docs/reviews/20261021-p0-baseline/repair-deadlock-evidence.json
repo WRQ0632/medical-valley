@@ -1,0 +1,27 @@
+{
+  "date": "2026-10-22",
+  "base": "67d10a240a077bcd375a293582ade047c2f94fbe",
+  "state": "uncommitted worktree including prior auth protection",
+  "mysql": "9.6.0 disposable instance, synthetic data",
+  "before": "deterministic regression reproduced deadlock",
+  "targeted": {
+    "tests": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "full": {
+    "tests": 265,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "build": "clean verify successful",
+  "pushed": false,
+  "deployed": false,
+  "sha256": {
+    "medical-valley-server/src/main/java/com/medicalvalley/server/mapper/RepairHistoryQueries.java": "fd268e0aceb06118d98e3aeffd2d86476ff2abb1b8da6517fca30b4d71bc4685",
+    "medical-valley-server/src/main/java/com/medicalvalley/server/service/RepairService.java": "74efc7f509322a6c43a2c2f4a8b3d0444b194a9e7665c5b5f57dd574bc735ff1",
+    "medical-valley-server/src/test/java/com/medicalvalley/server/service/RepairTimeoutConcurrencyTest.java": "5db59756211f5dd40c164e031c7ce03a77468a0bb4f688fbf1ce828bb233c259"
+  }
+}

@@ -18,6 +18,11 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named="ISOLATION_DB_TEST", matches="true")
 @Transactional
 class EnterpriseVerificationTest {
+    @Autowired com.medicalvalley.server.security.PasswordHasher fixtureHasher;
+    @Autowired com.medicalvalley.server.service.session.SessionService fixtureSessions;
+    // 测试框架已有回滚事务：仅种子构造绕过准入代理，真实认证入口由独立事务并发测试覆盖。
+    SettlementAuthService fixtureAuth() { return new SettlementAuthService(park, fixtureHasher, fixtureSessions); }
+
     @Autowired EnterpriseVerificationService verification;
     @Autowired EnterpriseVerificationMapper audit;
     @Autowired SettlementService settlement;
@@ -33,7 +38,7 @@ class EnterpriseVerificationTest {
         jdbc.update("INSERT INTO mv_enterprise(id,name,industry,scale_label,scale_value,contact_name,contact_phone,status,entry_date) VALUES(?,?,'其他','50人以下',1,'测试','13800000000','active',CURRENT_DATE)",id,name);
         return id;
     }
-    SettlementLoginResponse user(String name) { return settlement.register(new SettlementRegisterRequest(UUID.randomUUID().toString(),"Test123456",name,"测试","13800000000")); }
+    SettlementLoginResponse user(String name) { return fixtureAuth().register(new SettlementRegisterRequest(UUID.randomUUID().toString(),"Test123456",name,"测试","13800000000")); }
     @Test void manualGrantAndRevokeAreAuditedAndRejectStaleUpdates() {
         String name=unique(); long target=enterprise(name); var user=user(name); long id=user.user().enterpriseUserId();
         assertEquals(1,verification.list(user.user().account(),false,1,20).total());

@@ -15,11 +15,17 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named="PAGINATION_DB_TEST", matches="true")
 @Transactional
 class ServerPaginationIntegrationTest {
+    @Autowired com.medicalvalley.server.security.PasswordHasher fixtureHasher;
+    @Autowired com.medicalvalley.server.service.session.SessionService fixtureSessions;
+    // 测试框架已有回滚事务：仅种子构造绕过准入代理，真实认证入口由独立事务并发测试覆盖。
+    SettlementAuthService fixtureAuth() { return new SettlementAuthService(fixtureMapper, fixtureHasher, fixtureSessions); }
+
     @Autowired JdbcTemplate jdbc;
     @Autowired ContractService contracts;
     @Autowired RepairService repairs;
     @Autowired ListSummaryMapper summary;
     @Autowired SettlementService settlement;
+    @Autowired com.medicalvalley.server.mapper.ParkQueryMapper fixtureMapper;
     @Autowired NoticeService notices;
     @Autowired DashboardService dashboard;
     @Autowired ParkingService parking;
@@ -139,13 +145,13 @@ class ServerPaginationIntegrationTest {
 
     @Test void enterpriseCountsUseTheSameVerifiedAndOwnerScopeAsListsBeyond500() {
         String account="pagination_"+UUID.randomUUID().toString().replace("-", "");
-        var user=settlement.register(new com.medicalvalley.server.modules.settlement.SettlementRegisterRequest(
+        var user=fixtureAuth().register(new com.medicalvalley.server.modules.settlement.SettlementRegisterRequest(
             account,"Test123456","隔离分页测试","测试","13800000000"));
         long owner=user.user().enterpriseUserId();
         long base=3_000_000_000L+Math.abs(UUID.randomUUID().getMostSignificantBits()%100_000_000L);
         for(int i=1;i<=620;i++) jdbc.update("INSERT INTO mv_repair_order(id,repair_no,repair_type,content,reporter,phone,submit_time,status,progress,owner_user_id) VALUES(?,?,'water','测试','测试','13800000000',CURRENT_TIMESTAMP,'pending',0,?)",base+i,account.substring(0,20)+i,owner);
         jdbc.update("INSERT INTO mv_repair_order(id,repair_no,repair_type,content,reporter,phone,submit_time,status,progress,owner_user_id,enterprise_id) VALUES(?,?,'water','已关联记录','测试','13800000000',CURRENT_TIMESTAMP,'pending',0,?,?)",base+621,account.substring(0,20)+"linked",owner,1);
-        var other=settlement.register(new com.medicalvalley.server.modules.settlement.SettlementRegisterRequest(
+        var other=fixtureAuth().register(new com.medicalvalley.server.modules.settlement.SettlementRegisterRequest(
             "other_"+UUID.randomUUID().toString().replace("-", ""),"Test123456","隔离分页测试","测试","13800000000"));
         jdbc.update("INSERT INTO mv_repair_order(id,repair_no,repair_type,content,reporter,phone,submit_time,status,progress,owner_user_id) VALUES(?,?,'water','他人提交','测试','13800000000',CURRENT_TIMESTAMP,'pending',0,?)",base+622,account.substring(0,20)+"other",other.user().enterpriseUserId());
         assertEquals(1,settlement.statusCounts(other.token(),"repair").get("pending"));

@@ -36,6 +36,15 @@ public class GlobalExceptionHandler {
             .body(ApiResponse.failure(e.getMessage()));
     }
 
+    /** 满载时立即拒绝，客户端可稍后重试；不进入密码计算或认证事务。 */
+    @ExceptionHandler(com.medicalvalley.server.security.AuthenticationBusyException.class)
+    public org.springframework.http.ResponseEntity<ApiResponse<Void>> handleAuthenticationBusy(
+            com.medicalvalley.server.security.AuthenticationBusyException e) {
+        return org.springframework.http.ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header("Retry-After", "1")
+            .body(ApiResponse.failure(e.getMessage()));
+    }
+
     /** 将资源版本冲突转换为统一的 409 响应。 */
     @ExceptionHandler(ResourceConflictException.class)
     @ResponseStatus(HttpStatus.CONFLICT)

@@ -1,29 +1,30 @@
 # 当前任务交接
-- 任务 / 更新时间：park-repair-timing-tool-pr / 2026-10-21
-- 状态：功能及本机回归完成。本文随第二笔功能提交推送；最终PR/head与真实CI结果以PR实时记录及本次交付回复为准，不沿用旧head检查。
+- 任务 / 更新时间：auth-repair-pr-delivery / 2026-10-22
+- 状态：两项修复已分离提交、推送并创建PR #5；功能head四项真实CI全部成功。补交CI文档后最终head结论保存在PR正文，接手时需核对该明确head。不合并、不部署。
 - 工作目录：/Users/wangruiqing/Project/Project_Java/medical-valley
-- 当前分支：codex/local-development-after-pr3；基线main d2ae0d7fa54e91fd967faa85dcf7bff031728e25。
+- 分支：codex/auth-repair-hardening；基线origin/main 0efaeffffc1c15bf857d0b9fdee0e96a2c28328e。
 
 ## 目标与完成标准
-用户授权先独立提交格式修改和交接，再补齐管理端助手报修实际时效输出及回归，推送并创建main目标PR，核对最终head真实CI。暂不合并、不部署，不访问业务库/backups，不调用真实模型API。
+用户授权认证保护和报修死锁分别提交并推送，创建main目标PR，核对最终head真实MySQL9.7 CI，发现问题直接修复补回归；继续禁止业务库/备份与真实模型API。不合并main、不部署。
 
 ## 已完成与当前变更
-- 首笔81a6c2c已提交三份既有格式修改（AiSseSender、KnowledgeService、ModelCatalogService）及交接，四文件；可执行token与原基线一致，不混入新功能。随后与功能提交一并推送。
-- ParkStatsTools.getRepairStats复用现有RepairStatsResponse.timing；输出平均响应/完成分钟数及独立样本数，明确全量、实际时间与非工作时段SLA/非劳动时长。无新增SQL、字段、迁移或Service调用。
-- 零样本/未知/负数/非有限平均值为未记录，有效0为0.0分钟；Locale.ROOT固定一位小数。保留权限先检查、拒绝不调用Service和固定脱敏失败文案。
-- @Tool描述与ParkAssistant系统提示同步。新增6项工具测试并扩充原有兼容断言；文档docs/09、15、30同步，历史数字与当前结果区分。
+- 独立认证提交3eb8fb0ea04516e79bd2412ee1c022c2d5794290：七入口事务外计算准入，默认2，满额立即429，提交/回滚后释放；保留密码锁序、会话撤销及有效期，账号事务不混入全局过期会话删除。12项新增回归与修正后的Kimi底稿同笔。
+- 独立报修提交ce2411e46511dde1a6e7157693ce9c67ce7b4ce5：无锁候选ID扫描，再按ID升序PRIMARY点锁当前读复核；completed不倒退，revision/事件同事务，事件失败整批回滚。4项新增确定性真实并发/回滚回归；无表/索引迁移。
+- 原开发分支保留，新分支从最新main创建；所有原未提交内容已纳入上述对应提交。最终源码指纹与两份验收摘要一致，未改CI YAML、依赖或前端实现。
+- PR https://github.com/WRQ0632/medical-valley/pull/5，base main，Open / Ready for review，已挂到当前任务；gh未登录，通过已有Chrome登录创建，不导出凭据。
 
 ## 验证证据
-- 本机后端目录APP_AI_ENABLED=false APP_JOBS_ENABLED=false APP_JOBS_RUN_ON_STARTUP=false ./mvnw -o -Dtest=ParkStatsToolsTest test：旧实现19项中7项预期失败（新输出断言），0错误/跳过；日志/private/tmp/mv-park-repair-timing-before.log。
-- 实现后同环境./mvnw -o -Dtest=ParkStatsToolsTest,ListSummaryBindingTest,ListSummaryControllerTest test：24通过，0失败/错误/跳过，其中工具19项。日志/private/tmp/mv-park-repair-timing-after.log。Mockito替代所有业务Service，不装配数据源、不发模型请求。
-- 权限/匿名拒绝、Service异常脱敏保留；新测包括不同样本数、零样本与未知、有效零分钟、独立缺失指标、负数/NaN/Infinity及Locale差异。
-- git fetch已核实开发起点与origin/main均d2ae0d7；本轮尚未运行真实CI，不用旧main结果替代。
+- 本地MySQL9.6隔离合成库265项与clean verify打包通过，临时实例已销毁；旧报修SQL被新确定性交错回归动态复现死锁，修复后定向18项通过。细节见04/05验收，旧日志保留/private/tmp。
+- 功能head ce2411e真实MySQL9.7 push https://github.com/WRQ0632/medical-valley/actions/runs/39721803091 与PR https://github.com/WRQ0632/medical-valley/actions/runs/39721912539 四项全成功，PR显示All checks have passed、4 successful checks，无冲突。
+- push后端job119636734275实际日志265项，失败/错误/跳过0，BUILD SUCCESS，防跳过门禁同样265/0/0/0；PR后端job119637081151成功。双实例合成恢复、恢复HTTP（push32项）、制品生成上传与私密文件/容器清理成功；没有CI失败或新增源码修复。
+- CI文档补交会产生新head，以上记录仅绑定功能head，最终head push/PR四检查另在PR正文核对后保存，不冒充相同SHA，也不进行自引用文档提交循环。
+- 详细证据见docs/reviews/20261021-p0-baseline/06-pr-ci.md。git diff --check及文档相对链接检查通过。
 
 ## 未完成与下一步
-检查完整差异和文档链接，提交功能与文档，推送当前分支，使用已有Chrome GitHub登录创建main目标PR；核对最终head真实push及PR检查，失败则修复。gh历史未登录，禁止导出浏览器凭据；必须先确认标签URL再操作，不刷新用户本地业务页。最终PR、head和CI结果写入PR现场/本次回复，避免自引用提交循环。
+两项实现没有待办。当前交付收尾是核对文档提交新head的push/PR四检查并将真实SHA与运行链接补到PR正文；完成后回复用户。接手先读PR现场判断是否已完成，不自动合并或部署。
 
 ## 决策与待核实假设
-本轮只验证工具输出，不证明真实模型选择/回答质量，不启用AI或作业。统计仍是现有全量聚合，不新增按筛选统计或SLA。真实目标环境、实际迁移、发布件、业务备份恢复和部署仍待独立核对与授权。
+单实例计算保护不代替按账号/来源失败窗口、公平性、可信代理、多实例共享或弱密码治理；这些仍待决定。报修逐候选SQL往返和本批持锁至提交的容量边界不变；不宣称所有死锁皆消除。真实模型、目标环境部署和浏览器本轮未验收。
 
 ## 运行资源与清理
-未启动本机数据库/应用或模型，不访问/停止用户已有服务。指定Maven测试已结束；仓库外日志见上文。格式保全原件仍在/private/tmp/mv-local-baseline-20261021-x3iug_wj，原临时stash已移除。
+本轮未启动本地应用/数据库/模型；前轮63971/51349临时实例及合成schema均已销毁。远端CI负责各自临时容器与私密文件清理，步骤成功；未触碰用户服务、3306业务库、backups或真实模型。本轮只新增Chrome GitHub任务标签与/private/tmp/mv-split-delivery-*混合文档快照，无敏感配置。

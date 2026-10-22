@@ -27,10 +27,16 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class SettlementIsolationTest {
     @Autowired SettlementService service;
+    @Autowired com.medicalvalley.server.security.PasswordHasher passwordHasher;
+    @Autowired com.medicalvalley.server.service.session.SessionService sessions;
+
+    // 隔离测试已由测试框架开启回滚事务，认证种子直接构造服务；真实代理并发另见 AuthenticationComputationIntegrationTest。
+    private SettlementAuthService fixtureAuth() { return new SettlementAuthService(mapper, passwordHasher, sessions); }
     @Autowired ApplyService applies;
     @Autowired ParkQueryMapper mapper;
     @Autowired com.medicalvalley.server.mapper.EnterpriseVerificationMapper verificationAudit;
     @Autowired JdbcTemplate jdbc;
+    @Autowired org.mybatis.spring.SqlSessionTemplate sqlSession;
     @Autowired PlatformTransactionManager transactions;
 
     @BeforeEach void operator() { UserContext.setCurrentUser(new AuthUser("测试管理员", "super", 6L)); }
@@ -43,7 +49,7 @@ class SettlementIsolationTest {
         return id;
     }
     private SettlementLoginResponse register(String name) {
-        return service.register(new SettlementRegisterRequest(UUID.randomUUID().toString(), "Test123456", name, "测试", "13800000000"));
+        return fixtureAuth().register(new SettlementRegisterRequest(UUID.randomUUID().toString(), "Test123456", name, "测试", "13800000000"));
     }
     private void contract(long id, String name) {
         long key = mapper.nextContractId();
@@ -60,7 +66,7 @@ class SettlementIsolationTest {
         assertEquals(1, service.listApplies(first.token(), 1, 20).total());
         assertEquals(0, service.listApplies(second.token(), 1, 20).total());
         assertThrows(IllegalArgumentException.class, () -> service.submitApply(first.token(), new SettlementApplyRequest(name, "测试", "13800000000", null, null, null, null)));
-        assertNotNull(service.login(new SettlementLoginRequest(first.user().account(), "Test123456")));
+        assertNotNull(fixtureAuth().login(new SettlementLoginRequest(first.user().account(), "Test123456")));
         var a = mapper.getApply(submission.applyId());
         applies.updateApply(a.id(), new ApplyUpsertRequest(a.name(), a.contact(), a.phone(), a.applyDate(), "approved", "已核实证照与联系人授权", null, null, null, null));
         assertTrue(mapper.getEnterpriseUserById(first.user().enterpriseUserId()).enterpriseVerified());
@@ -147,6 +153,7 @@ class SettlementIsolationTest {
         jdbc.update("UPDATE mv_repair_order SET enterprise_id=? WHERE id=?", other, repair.id());
         jdbc.update("UPDATE mv_feedback SET enterprise_id=? WHERE id=?", other, feedback.id());
         jdbc.update("UPDATE mv_enterprise_user SET enterprise_verified=TRUE WHERE id=?", first.user().enterpriseUserId());
+        sqlSession.clearCache(); // JDBC改种子不会清MyBatis一级缓存，不依赖会话过期删除的偶然刷新。
         assertEquals(0, service.listRepairs(first.token(), 1, 20).total());
         assertEquals(0, service.listFeedbacks(first.token(), 1, 20).total());
         assertEquals(1, service.listContracts(first.token(), 1, 20).total());

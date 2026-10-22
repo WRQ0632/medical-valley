@@ -31,6 +31,7 @@ public class EnterpriseAccountPasswordService {
      * @param newPassword 新密码
      */
     @Transactional
+    @com.medicalvalley.server.security.AuthenticationComputation
     public void updateEnterpriseAccountPassword(long id, String newPassword) {
         AuthUser operator = currentOperator();
         if (id <= 0) {
