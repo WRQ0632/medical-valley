@@ -72,7 +72,18 @@ public class DbSessionService implements SessionService {
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("会话序列化失败", e);
         }
-        sessionMapper.deleteExpiredSessions();
+        cleanupExpiredOutsideTransaction();
+    }
+
+    /**
+     * 批量过期清理可能获取范围锁，不得混入账号事务：否则改密读会话时先取范围锁、
+     * 登录先取账号锁后写会话，会形成反向锁序。过期判断始终由 findValidPayload 强制。
+     * 非事务的正常会话读写仍惰性清理，账号事务仅延后物理删除，不延长登录有效期。
+     */
+    private void cleanupExpiredOutsideTransaction() {
+        if (!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {
+            sessionMapper.deleteExpiredSessions();
+        }
     }
 
     private <T> T readSession(String token, String userType, Class<T> userClass) {
@@ -82,7 +93,7 @@ public class DbSessionService implements SessionService {
             sessionMapper.deleteSession(token, userType);
             return null;
         }
-        sessionMapper.deleteExpiredSessions();
+        cleanupExpiredOutsideTransaction();
         try {
             return objectMapper.readValue(payload, userClass);
         } catch (JsonProcessingException e) {

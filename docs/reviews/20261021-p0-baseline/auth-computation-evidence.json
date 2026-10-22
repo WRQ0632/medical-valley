@@ -1,0 +1,26 @@
+{
+  "date": "2026-10-22",
+  "base": "67d10a240a077bcd375a293582ade047c2f94fbe",
+  "state": "uncommitted working tree",
+  "mysql": "9.6.0 disposable synthetic schema",
+  "command": "./mvnw -o clean verify",
+  "counts": {
+    "tests": 261,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "aiEnabled": false,
+  "jobsEnabled": false,
+  "pushed": false,
+  "deployed": false,
+  "sha256": {
+    "medical-valley-server/src/main/java/com/medicalvalley/server/security/AuthenticationBusyException.java": "ede67babe2b37cd50902625a97f8dcdb447eb108a81f8c31288e8e34079de481",
+    "medical-valley-server/src/main/java/com/medicalvalley/server/security/AuthenticationComputation.java": "02cddadf70c675be08a94366ecec6391e5c0cba9d6c9e06251d72133bcafde18",
+    "medical-valley-server/src/main/java/com/medicalvalley/server/security/AuthenticationComputationAspect.java": "d2f09037ed8296417379f46c2f13d073dbec713fdcbc8b7cee2821644b0a59c2",
+    "medical-valley-server/src/main/java/com/medicalvalley/server/service/session/DbSessionService.java": "a2c4d71d043fe04390689f6f40a826649260fc9538052aff8ff463ccf3c60ae2",
+    "medical-valley-server/src/test/java/com/medicalvalley/server/security/AuthenticationComputationTest.java": "2dd2383e2b16c3004e78ebe6379e313275eedd0ca8a27caf89ad838567d4e658",
+    "medical-valley-server/src/test/java/com/medicalvalley/server/service/AuthenticationComputationIntegrationTest.java": "4736f791af0bcdaf3504fd51fd35004b19bc269b5b3cdf4fe9c6ea4f639b2048",
+    "medical-valley-server/src/test/java/com/medicalvalley/server/service/session/DbSessionCleanupTest.java": "aee99b7bee65732705be501da271691d94420165c6957af594beb838ab385b29"
+  }
+}

@@ -78,6 +78,7 @@ public class AdminService {
      * @throws IllegalArgumentException 账号已存在或密码为空时抛出
      */
     @Transactional
+    @com.medicalvalley.server.security.AuthenticationComputation
     public AdminItem createAdmin(AdminUpsertRequest request) {
         parkQueryMapper.lockAdminMutations();
         validateAdminAccount(request.account(), null);
@@ -103,6 +104,7 @@ public class AdminService {
      * @throws IllegalArgumentException 管理员不存在或账号已存在时抛出
      */
     @Transactional
+    @com.medicalvalley.server.security.AuthenticationComputation(optionalAdminPassword = true)
     public AdminItem updateAdmin(long id, AdminUpsertRequest request) {
         // 复用管理员发号器行作为稳定互斥锁；所有管理员写入都先锁它，再锁账号。
         // 保护判断只使用锁定读取，不能根据旧事务快照决定是否跳过检查。

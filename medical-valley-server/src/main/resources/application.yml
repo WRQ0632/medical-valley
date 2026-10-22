@@ -22,6 +22,10 @@ server:
   port: 8080
 
 app:
+  auth:
+    computation:
+      # 单实例共享名额；覆盖完整密码事务，满额立即429，不设等待队列。
+      max-concurrency: ${APP_AUTH_COMPUTATION_MAX_CONCURRENCY:2}
   cors:
     allowed-origins:
       - http://localhost:5173

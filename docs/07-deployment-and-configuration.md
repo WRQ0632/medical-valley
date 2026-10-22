@@ -231,3 +231,10 @@ APP_AI_ENABLED=false ./medical-valley-server/mvnw -f medical-valley-server/pom.x
 助手设置支持统一服务商下拉和自定义 OpenAI 兼容基础地址，模型选项来自服务目录，不固定具体模型版本。新增 `POST /api/ai/config/models` 只读取目录，但仍会把提供的密钥发送到指定服务；开发验证只能使用本地 stub/mock，不能填写真实密钥测试。目录自动发现仅访问公网 HTTPS，不支持本机或内网目录、URL 中的查询凭证、自动跳转；不支持目录的服务可手动填写模型名称。
 
 常用地址参考 [DeepSeek 官方文档](https://api-docs.deepseek.com/api/list-models/)、[硅基流动官方文档](https://docs.siliconflow.cn/docs/userguide/capabilities/stream-mode)、[百炼区域与接口文档](https://www.alibabacloud.com/help/en/model-studio/regions)。预填地址仍可编辑，中转模型以该中转的目录为准。配置存储与单组聊天/向量地址策略不变，无数据库迁移。
+
+### 认证计算容量
+
+`APP_AUTH_COMPUTATION_MAX_CONCURRENCY` 默认 2（1–64），限制单实例同时执行的密码事务；满额立即429，无等待队列。
+应结合CPU、连接池和隔离压力测试调节，不能按数据库连接数直接放大；多实例总容量是各实例容量之和。
+认证服务需经Spring代理且从事务外进入，调整事务advisor顺序必须同时运行 `AuthenticationComputationTest`。
+该设置不依赖客户端IP，不替代代理来源信任或撞库限流。未开放任何Actuator端点，也未新增真实模型调用。

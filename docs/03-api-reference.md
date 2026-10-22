@@ -355,3 +355,8 @@ AI 新增只读 `currentApplyTask` 工具，查询最新已保存字段、材料
 `GET /api/settlement/repairs/{id}/history` 使用企业域Token，只允许已核验企业归属或未绑定工单的本人提交归属。不存在或无权访问统一返回400；登录及禁用账号按既有401/403处理。管理端同名history接口要求 `repair:view`。成功数据为 `{repair, timing:{id,receivedAt,firstProcessedAt,completedAt},events:[{id,action,fromStatus,status,fromHandler,handler,fromProgress,progress,actor,occurredAt,revision}]}`，未知时间在服务层为null，受全局non_null序列化配置影响，JSON字段可省略；前端按未记录显示。
 
 管理端stats新增 `timing:{responseSampleCount,avgResponseMinutes,completionSampleCount,avgCompletionMinutes}`；平均数为分钟，样本数为0时平均数为空且JSON字段可省略；口径与迁移见[报修工作流](15-repair-workflow.md)。
+
+### 密码相关操作的繁忙响应
+
+双端登录、企业注册/改密、管理员建号/改密及企业账号密码重置，在本实例密码事务名额耗尽时返回HTTP 429、`Retry-After: 1`，使用既有 `ApiResponse` 格式和文案“认证服务繁忙，请稍后重试”。
+该拒绝不区分账号存在性，不创建认证事务或执行密码计算；无准入排队。管理员仅编辑资料而不改密码时不受该计算名额限制。

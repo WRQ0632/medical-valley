@@ -33,6 +33,7 @@ public class SettlementAuthService {
      * @throws IllegalArgumentException 账号已存在时抛出
      */
     @Transactional
+    @com.medicalvalley.server.security.AuthenticationComputation
     public SettlementLoginResponse register(SettlementRegisterRequest request) {
         String account = request.account().trim();
         String password = requireVerbatimPassword(request.password());
@@ -82,6 +83,7 @@ public class SettlementAuthService {
      * @throws IllegalArgumentException 账号不存在、密码错误或账号被禁用时抛出
      */
     @Transactional
+    @com.medicalvalley.server.security.AuthenticationComputation
     public SettlementLoginResponse login(SettlementLoginRequest request) {
         String account = request.account().trim();
         String password = request.password();
@@ -164,6 +166,7 @@ public class SettlementAuthService {
      * @throws IllegalArgumentException 未登录或原密码错误时抛出
      */
     @Transactional
+    @com.medicalvalley.server.security.AuthenticationComputation
     public void changePassword(String token, SettlementPasswordUpdateRequest request) {
         SettlementAuthUser currentUser = getCurrentUser(token);
         EnterpriseUserItem enterpriseUser = parkQueryMapper.lockEnterpriseUser(currentUser.enterpriseUserId());
