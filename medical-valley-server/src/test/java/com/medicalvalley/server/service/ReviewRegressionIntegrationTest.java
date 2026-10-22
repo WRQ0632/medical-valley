@@ -28,6 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @EnabledIfEnvironmentVariable(named = "ISOLATION_DB_TEST", matches = "true")
 class ReviewRegressionIntegrationTest {
     @Autowired AdminService admins;
+    @Autowired AuthService auth;
     @Autowired ParkQueryMapper park;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
@@ -143,6 +144,8 @@ class ReviewRegressionIntegrationTest {
     @Test void authenticatedContractRequestRejectsReversedDates() throws Exception {
         String token = "park-" + java.util.UUID.randomUUID();
         sessions.saveAdminSession(token, new AuthUser("测试", "super", first));
+        auth.changePassword(token,new com.medicalvalley.server.modules.settlement.SettlementPasswordUpdateRequest("Test123456-Strong","Contract synthetic changed passphrase"));
+        token=auth.login(new com.medicalvalley.server.modules.auth.LoginRequest(park.getAdmin(first).account(),"Contract synthetic changed passphrase")).token();
         String contractNo = "REVIEW-" + java.util.UUID.randomUUID().toString().substring(0, 8);
         var response = mvc.perform(post("/api/contracts").header("Authorization", "Bearer " + token)
             .contentType("application/json").content("{\"contractNo\":\"" + contractNo + "\",\"enterpriseId\":1,\"contractType\":\"lease\",\"signingDate\":\"2026-10-13\",\"expireDate\":\"2026-01-01\",\"status\":\"active\",\"amount\":100}"))

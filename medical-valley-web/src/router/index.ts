@@ -5,6 +5,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { routes } from './routes'
 import type { RoleCode } from './routes'
+import { requestData } from '@/api/http'
+import type { UserInfo } from '@/types/auth'
+import type { SettlementAuthUser } from '@/utils/settlementAuth'
 import { useAuthStore } from '@/stores/auth'
 import { useSettlementAuthStore } from '@/stores/settlementAuth'
 
@@ -21,7 +24,7 @@ const router = createRouter({
  * 路由前置守卫
  * 处理认证检查和页面访问控制
  */
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
   const settlementAuth = useSettlementAuthStore()
   settlementAuth.initAuth()
@@ -40,6 +43,27 @@ router.beforeEach((to, from, next) => {
   const requiresSettlementAuth = to.path.startsWith('/settlement') &&
     !to.path.startsWith('/settlement/login') &&
     !to.path.startsWith('/settlement/register')
+
+  // 每次受保护导航读取服务器账号状态；旧localStorage字段不作放行依据。
+  if ((requiresParkAuth && authStore.isLoggedIn) || (requiresSettlementAuth && settlementAuth.isLoggedIn)) {
+    const enterprise = requiresSettlementAuth
+    const tokenKey = enterprise ? 'settlement-token' : 'park-token'
+    const captured = localStorage.getItem(tokenKey)
+    try {
+      const user = await requestData<UserInfo & SettlementAuthUser>(enterprise ? '/api/settlement/auth/me' : '/api/auth/me', { tokenKey })
+      if (localStorage.getItem(tokenKey) !== captured) { next(false); return }
+      if (typeof user.passwordChangeRequired !== 'boolean') throw new Error('账号状态尚未确认')
+      if (enterprise) settlementAuth.user = user
+      else authStore.userInfo = user
+      const changePath = enterprise ? '/settlement/change-password' : '/park/change-password'
+      if (user.passwordChangeRequired && to.path !== changePath) { next(changePath); return }
+    } catch {
+      if (localStorage.getItem(tokenKey) !== captured) { next(false); return }
+      // 服务器状态未知时不挂载业务页；保留Token以便重试登录/退出。
+      next(enterprise ? '/settlement/login' : '/park/login')
+      return
+    }
+  }
 
   // 根据路由类型进行相应的认证检查
   if (requiresSettlementAuth && !settlementAuth.isLoggedIn) {

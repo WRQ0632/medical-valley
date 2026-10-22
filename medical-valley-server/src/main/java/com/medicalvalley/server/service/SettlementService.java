@@ -68,7 +68,14 @@ public class SettlementService {
         return authService.login(request);
     }
 
-    /** 获取当前登录的入驻企业用户。 */
+    /** 业务身份不可使用须改密会话；me/改密另走身份解析。 */
+    private SettlementAuthUser requireBusinessUser(String token) {
+        var user = getCurrentUser(token);
+        if (user.passwordChangeRequired()) throw new com.medicalvalley.server.security.PasswordChangeRequiredException();
+        return user;
+    }
+
+    /** 身份查询允许返回受限账号，具体业务仍需门禁。 */
     public SettlementAuthUser getCurrentUser(String token) {
         return authService.getCurrentUser(token);
     }
@@ -89,7 +96,7 @@ public class SettlementService {
      */
     @Transactional
     public SettlementApplySubmitResponse submitApply(String token, SettlementApplyRequest request) {
-        SettlementAuthUser currentUser = getCurrentUser(token);
+        SettlementAuthUser currentUser = requireBusinessUser(token);
         if (currentUser == null) {
             throw new IllegalArgumentException("请先登录");
         }
@@ -224,6 +231,7 @@ public class SettlementService {
         // 禁用/已删除账号必须抛 SecurityException（403），不能使用 getCurrentUser——它会先一步抛参数错误（400）。
         EnterpriseUserItem user = parkQueryMapper.lockEnterpriseUser(sessionUser.enterpriseUserId());
         if (user == null || !java.util.Set.of("active","pending").contains(user.status())) throw new SecurityException("账号已被禁用，请重新登录");
+        if (parkQueryMapper.lockEnterprisePasswordChangeRequired(user.id())) throw new com.medicalvalley.server.security.PasswordChangeRequiredException();
         String requestId;
         try {
             if (request.requestId() == null || request.requestId().length() != 36) throw new IllegalArgumentException();
@@ -360,7 +368,7 @@ public class SettlementService {
      * @throws IllegalArgumentException 未登录时抛出
      */
     public SettlementProfileItem getProfile(String token) {
-        SettlementAuthUser currentUser = getCurrentUser(token);
+        SettlementAuthUser currentUser = requireBusinessUser(token);
         return toProfileItem(parkQueryMapper.getEnterpriseUserById(currentUser.enterpriseUserId()));
     }
 
@@ -374,7 +382,7 @@ public class SettlementService {
      */
     @Transactional
     public SettlementProfileItem updateProfile(String token, SettlementProfileUpdateRequest request) {
-        SettlementAuthUser currentUser = getCurrentUser(token);
+        SettlementAuthUser currentUser = requireBusinessUser(token);
         parkQueryMapper.updateEnterpriseUserProfile(
             currentUser.enterpriseUserId(), request.contactName().trim(), request.phone().trim()
         );
@@ -405,7 +413,7 @@ public class SettlementService {
      * @throws IllegalArgumentException 未登录时抛出
      */
     public PageResponse<SettlementNoticeItem> listNotices(String token, int page, int pageSize) {
-        SettlementAuthUser currentUser = getCurrentUser(token);
+        SettlementAuthUser currentUser = requireBusinessUser(token);
         if (currentUser == null) {
             throw new IllegalArgumentException("请先登录");
         }
@@ -436,7 +444,7 @@ public class SettlementService {
     }
 
     private EnterpriseUserItem requireEnterpriseUser(String token) {
-        SettlementAuthUser currentUser = getCurrentUser(token);
+        SettlementAuthUser currentUser = requireBusinessUser(token);
         EnterpriseUserItem user = parkQueryMapper.getEnterpriseUserById(currentUser.enterpriseUserId());
         if (user == null) {
             throw new IllegalArgumentException("用户不存在");

@@ -60,7 +60,7 @@ public class AuthService {
 
         String token = "park-" + UUID.randomUUID();
         parkQueryMapper.updateAdminLastLogin(admin.id());
-        AuthUser user = new AuthUser(admin.name(), admin.role(), admin.id());
+        AuthUser user = new AuthUser(admin.name(), admin.role(), admin.id(), parkQueryMapper.isAdminPasswordChangeRequired(admin.id()));
         sessionService.saveAdminSession(token, user);
         return new LoginResponse(token, user);
     }
@@ -98,7 +98,28 @@ public class AuthService {
             sessionService.removeAdminSession(token);
             throw new IllegalArgumentException("账号已停用，请重新登录");
         }
-        return new AuthUser(admin.name(), admin.role(), admin.id());
+        return new AuthUser(admin.name(), admin.role(), admin.id(), parkQueryMapper.isAdminPasswordChangeRequired(admin.id()));
+    }
+
+    /** 自己改密无需admin:update；锁序沿用管理员写入互斥行→账号→会话。 */
+    @Transactional
+    @AuthenticationComputation
+    @AuthenticationAttempt(AuthenticationAttempt.Operation.ADMIN_CHANGE_PASSWORD)
+    public void changePassword(String token, com.medicalvalley.server.modules.settlement.SettlementPasswordUpdateRequest request) {
+        AuthUser session = sessionService.getAdminUser(token);
+        if (session == null || session.userId() == null) throw new IllegalArgumentException("未登录或登录已过期");
+        parkQueryMapper.lockAdminMutations();
+        AdminAuthRecord account = parkQueryMapper.lockAdminAuthById(session.userId());
+        if (account == null || !"enabled".equalsIgnoreCase(account.status())
+            || !sessionService.lockValidSession(token, "park", account.id())) {
+            throw new IllegalArgumentException("未登录或登录已过期");
+        }
+        String next = com.medicalvalley.server.security.NewPasswordPolicy.require(request.newPassword(), account.account());
+        if (!passwordHasher.matches(request.oldPassword(), account.passwordHash())) throw new CredentialRejectedException("原密码错误");
+        if (passwordHasher.matches(next, account.passwordHash())) throw new IllegalArgumentException("新密码不能与原密码相同");
+        parkQueryMapper.updateAdminPassword(account.id(), passwordHasher.hash(next));
+        parkQueryMapper.setAdminPasswordChangeRequired(account.id(), false);
+        sessionService.removeOtherAdminSessions(account.id(), null);
     }
 
     /**

@@ -81,6 +81,7 @@ class AuthenticationComputationTest {
             var settlement = context.getBean(SettlementAuthService.class);
             var admins = context.getBean(AdminService.class);
             var adminRequest = new AdminUpsertRequest("test","password","测试","park","运营","13800000000","enabled");
+            assertThrows(AuthenticationBusyException.class, () -> auth.changePassword("token", new SettlementPasswordUpdateRequest("old", "Synthetic next password")));
             assertThrows(AuthenticationBusyException.class, () -> auth.login(request()));
             assertThrows(AuthenticationBusyException.class, () -> settlement.login(new SettlementLoginRequest("x","password")));
             assertThrows(AuthenticationBusyException.class, () -> settlement.register(new SettlementRegisterRequest("x","password","企业","联系人","13800000000")));

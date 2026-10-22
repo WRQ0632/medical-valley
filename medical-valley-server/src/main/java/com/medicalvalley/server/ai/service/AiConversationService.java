@@ -151,6 +151,7 @@ public class AiConversationService {
 
     private long owner(String token) {
         var user = settlement.getCurrentUser(token);
+        if (user != null && user.passwordChangeRequired()) throw new com.medicalvalley.server.security.PasswordChangeRequiredException();
         if (user == null || user.enterpriseUserId() == null) throw new SecurityException("请先登录");
         return user.enterpriseUserId();
     }

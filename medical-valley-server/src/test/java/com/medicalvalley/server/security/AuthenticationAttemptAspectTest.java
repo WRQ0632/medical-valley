@@ -28,8 +28,8 @@ class AuthenticationAttemptAspectTest {
     static class Config {
         @Bean AuthenticationAttemptLimiter limiter() { return spy(new AuthenticationAttemptLimiter()); }
         @Bean AuthenticationSource source() { return new AuthenticationSource(); }
-        @Bean AuthenticationAttemptAspect attempts(AuthenticationAttemptLimiter l,AuthenticationSource s,ObjectProvider<SettlementAuthService> a) {
-            return new AuthenticationAttemptAspect(l,s,a);
+        @Bean AuthenticationAttemptAspect attempts(AuthenticationAttemptLimiter l,AuthenticationSource s,ObjectProvider<SettlementAuthService> a, ObjectProvider<AuthService> admin) {
+            return new AuthenticationAttemptAspect(l,s,a,admin);
         }
     }
     AnnotationConfigApplicationContext context;
@@ -114,12 +114,24 @@ class AuthenticationAttemptAspectTest {
         when(sessions.getSettlementUser("token")).thenReturn(new SettlementAuthUser("enterprise","企业",7L));
         var enterprise=new EnterpriseUserItem(7L,"enterprise","hash","企业",null,"测试","13800000000","active",null,null,false);
         when(mapper.getEnterpriseUserById(7)).thenReturn(enterprise);when(mapper.lockEnterpriseUser(7)).thenReturn(enterprise);
+        when(sessions.lockValidSession("token", "settlement", 7L)).thenReturn(true);
         for(int i=0;i<5;i++) assertThrows(CredentialRejectedException.class,()->settlement.changePassword("token",new SettlementPasswordUpdateRequest("wrong",fresh)));
         clearInvocations(ds,mapper,hasher);
         assertThrows(AuthenticationWindowException.class,()->settlement.changePassword("token",new SettlementPasswordUpdateRequest("wrong",fresh)));
         verifyNoInteractions(ds,hasher);verify(mapper,never()).lockEnterpriseUser(anyLong());
         verify(mapper).getEnterpriseUserById(7); // 身份查询允许发生，不能宣称HTTP全程零DB。
         verify(sessions,never()).removeOtherSettlementSessions(anyLong(),any());
+    }
+    @Test void parkSelfChangeFailureWindowUsesVerifiedOwnIdWithoutAdminUpdatePermission() {
+        when(sessions.getAdminUser("own-token")).thenReturn(new AuthUser("合成物业","property",7L));
+        when(mapper.getAdmin(7)).thenReturn(new com.medicalvalley.server.modules.admin.AdminItem(7,"property7","合成物业","property","运营","",null,"enabled"));
+        when(mapper.lockAdminAuthById(7)).thenReturn(new AdminAuthRecord(7,"property7","hash","合成物业","property","运营","enabled"));
+        when(sessions.lockValidSession("own-token","park",7)).thenReturn(true);
+        for(int i=0;i<5;i++) assertThrows(CredentialRejectedException.class,()->auth.changePassword("own-token",new SettlementPasswordUpdateRequest("wrong",fresh)));
+        clearInvocations(ds,mapper,hasher,sessions);
+        assertThrows(AuthenticationWindowException.class,()->auth.changePassword("own-token",new SettlementPasswordUpdateRequest("wrong",fresh)));
+        verifyNoInteractions(ds,hasher);verify(mapper,never()).lockAdminMutations();
+        verify(mapper).getAdmin(7);verify(sessions,never()).removeOtherAdminSessions(anyLong(),any());
     }
     @Test void computationBusyRefundsWindowReservationsUntilOtherRequestCompletes() throws Exception {
         var entered=new java.util.concurrent.CountDownLatch(1);var release=new java.util.concurrent.CountDownLatch(1);

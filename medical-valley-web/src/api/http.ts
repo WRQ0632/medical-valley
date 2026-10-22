@@ -138,13 +138,20 @@ export async function request<T>(
           && code === 'SETTLEMENT_ACCOUNT_DISABLED') {
           handleUnauthorized(tokenKey, token)
         }
+        if (response.status === 403 && code === 'PASSWORD_CHANGE_REQUIRED' && token
+          && localStorage.getItem(tokenKey) === token && typeof window !== 'undefined'
+          && (tokenKey === 'park-token' || tokenKey === 'settlement-token')
+          && isSettlementPage() === (tokenKey === 'settlement-token')) {
+          const target = tokenKey === 'settlement-token' ? '/settlement/change-password' : '/park/change-password'
+          if (window.location.pathname !== target) window.location.replace(target)
+        }
         throw new ApiError(message, response.status)
       }
 
       return response.json() as Promise<T>
     } catch (error) {
       // 认证失败/限流不自动重试，避免客户端重复消耗配额。
-      if (attempt < retry && !(error instanceof ApiError && (error.status === 401 || error.status === 429))) {
+      if (attempt < retry && !(error instanceof ApiError && (error.status === 401 || error.status === 403 || error.status === 429))) {
         await new Promise((resolve) => setTimeout(resolve, retryDelay * (attempt + 1)))
         return attemptRequest(attempt + 1)
       }

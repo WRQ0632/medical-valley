@@ -27,6 +27,11 @@ public class DbSessionService implements SessionService {
     }
 
     @Override
+    public boolean lockValidSession(String token, String domain, long userId) {
+        return java.util.Objects.equals(sessionMapper.lockValidUserId(token, domain), userId);
+    }
+
+    @Override
     public void saveAdminSession(String token, AuthUser user) {
         saveSession(token, USER_TYPE_PARK, user.userId(), user);
     }

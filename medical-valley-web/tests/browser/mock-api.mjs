@@ -201,6 +201,7 @@ function paged(rows, q, scenario) {
     records: rows.slice((page - 1) * pageSize, page * pageSize),
   }
 }
+const passwordChanged = new Set()
 export async function mockApi(req, res) {
   const url = new URL(req.url, 'http://127.0.0.1:5181')
   const path = url.pathname
@@ -213,6 +214,14 @@ export async function mockApi(req, res) {
       ? 'park'
       : 'super'
   events.push({ method, path, query: url.search, scenario, role })
+  if (method === 'GET' && ['/api/auth/me', '/api/settlement/auth/me'].includes(path)) {
+    return ok(res, { name: '合成管理员', role, account: 'mock_company', enterpriseName: '合成企业', enterpriseUserId: 1,
+      passwordChangeRequired: scenario === 'password-required' && !passwordChanged.has(token) })
+  }
+  if (method === 'PUT' && ['/api/auth/password', '/api/settlement/profile/password'].includes(path)) {
+    passwordChanged.add(token)
+    return ok(res, null)
+  }
   const isList =
     method === 'GET' &&
     (/^\/api\/(enterprises|notices|admins|contracts|repairs|feedbacks|applies|spaces|parkings|enterprise-accounts)$/.test(

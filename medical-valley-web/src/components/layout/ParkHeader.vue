@@ -327,6 +327,9 @@ onUnmounted(() => {
               </div>
             </div>
             <div class="profile-panel__divider"></div>
+            <button type="button" class="profile-panel__item" @click="router.push('/park/change-password')">
+              修改密码
+            </button>
             <button type="button" class="profile-panel__item profile-panel__item--danger" @click="handleLogout">
               退出登录
             </button>

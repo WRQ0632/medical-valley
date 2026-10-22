@@ -16,6 +16,7 @@ MIGRATIONS = [
     'settlement_ownership', 'enterprise_verification', 'knowledge', 'ai',
     'ai_conversation', 'repair_workflow', 'feedback_reply', 'notice_read_state',
     'apply_material', 'apply_task', 'apply_record_profile', 'interface_copy', 'repair_history',
+    'password_change_required',
 ]
 
 
@@ -157,6 +158,23 @@ INSERT INTO mv_dict(type,code,label,sort_order) VALUES('repair_type','water','æ°
         verify(schema + ': replay preserves all data including files/chat/generators', snapshot(schema)[1] == after)
         verify(schema + ': replay preserves structure', schema_shape(schema) == shape)
         verify(schema + ': generator never decreases', query("SELECT value FROM mv_id_generator WHERE name='apply';", schema) == '9000')
+
+    # New lifecycle columns are structural only: never infer a legacy account's password state.
+    for schema in (legacy, partial):
+        verify(schema + ': legacy accounts are not automatically marked',
+               query('SELECT password_change_required FROM mv_enterprise_user;', schema) == '0')
+    lifecycle = (SQL / 'migration_password_change_required.sql').read_text()
+    for table in ('mv_admin_user', 'mv_enterprise_user'):
+        query(f"ALTER TABLE {table} MODIFY password_change_required VARCHAR(10) NOT NULL DEFAULT '0';", expected)
+        try:
+            query(lifecycle, expected)
+        except RuntimeError:
+            verify(table + ': incompatible lifecycle column rejected', True)
+        else:
+            raise AssertionError('Incompatible lifecycle column accepted')
+        query(f'ALTER TABLE {table} MODIFY password_change_required TINYINT(1) NOT NULL DEFAULT 0;', expected)
+        query(lifecycle, expected)
+        verify(table + ': lifecycle migration recovers after failed definition check', True)
 
     report = {'version': version, 'port': args.port, 'schemas': schemas, 'checks': checks,
               'passed': len(checks), 'modelCalls': 0, 'businessDatabaseAccess': False}

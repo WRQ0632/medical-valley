@@ -12,12 +12,12 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /**
  * 名额覆盖完整认证事务（含旧格式升级及会话写入），而非单次 hash 调用。
- * 优先于默认最低优先级的事务 advisor；不等待，避免满载请求占用连接或账号锁。
+ * 优先于失败窗口的身份读取及事务 advisor；不等待，避免满载请求占用连接或账号锁。
  * 不保存账号/IP状态，也不替代撞库限流或多实例共享准入。
  */
 @Aspect
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE + 10)
+@Order(Ordered.HIGHEST_PRECEDENCE + 4)
 public class AuthenticationComputationAspect {
     private final Semaphore permits;
 

@@ -7,6 +7,7 @@ export const SETTLEMENT_AUTH_STORAGE_KEYS = {
 } as const
 
 export interface SettlementAuthUser {
+  passwordChangeRequired?: boolean
   account: string
   enterpriseName: string
   enterpriseUserId?: number

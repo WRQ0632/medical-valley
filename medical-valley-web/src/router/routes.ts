@@ -28,6 +28,8 @@ declare module 'vue-router' {
  * 包含首页、帮助页、登录注册、企业端和园区管理端的路由
  */
 export const routes: RouteRecordRaw[] = [
+  { path: '/park/change-password', name: 'park-change-password', component: () => import('../views/password/index.vue') },
+  { path: '/settlement/change-password', name: 'settlement-change-password', component: () => import('../views/password/index.vue') },
   // 首页重定向
   {
     path: '/',
