@@ -1,31 +1,29 @@
 # 当前任务交接
-- 任务 / 更新时间：auth-window-password-pr-ci / 2026-10-22
-- 状态：功能改动已提交并推送，PR #6已创建；功能head的真实MySQL9.7及前端push/PR四检查全部通过。本记录与09交付记录另作文档提交，最终文档head检查须在交付时复核；不合并、不部署。
+- 任务 / 更新时间：post-pr6-local-development / 2026-10-22
+- 状态：已完成。六份文档已备份并保留，本地main安全同步，新开发分支已建立；未提交、推送或部署。
 - 工作目录：/Users/wangruiqing/Project/Project_Java/medical-valley
-- 分支：codex/post-pr5-local-development。main/origin/main本轮fetch核实为cecb3c41476d2a853a0a79b3b45dec63e2f49c02；功能提交bed3c3f4ff62eb1cd59fcf885fdf444e8e43313d。当前HEAD需git rev-parse核实，不硬编码本记录自身提交SHA。
-- PR：https://github.com/WRQ0632/medical-valley/pull/6 ，base main，Open/Ready for review，未合并。
+- 当前分支：codex/post-pr6-local-development；HEAD = main = origin/main = e179dad51085d001c40a1cc247f1de8b4a4fd4f9。旧分支codex/post-pr5-local-development保留在8785aec2ac01adcc34e834feffa523b111d36f4f。
 
 ## 目标与完成标准
-用户已明确授权提交/推送这轮认证失败窗口与新密码策略、创建PR、核对真实MySQL9.7 CI，失败则修复补回归并更新交接。没有合并/部署授权，继续禁止本地3306业务库、backups及真实模型API。
+用户授权保留六份合并后文档，确认本地main无独有提交后同步e179dad，再从最新main新建开发分支；暂不部署。已完成，不自动扩展到新功能、提交推送、业务库/备份或真实模型访问。
 
 ## 已完成与当前变更
-- 56个相关文件统一核对并以bed3c3f提交：事务外窗口预留与有界单实例滚动计数、可信来源候选取容器peer、新密码15～128 code point及弱口令规则、五类设置入口服务强制、四前端表单/429不自动重试及回归。原有Mapper锁序、PasswordHasher、会话撤销SQL不变；旧密码校验/升级兼容、管理员无密码资料编辑语义保留。
-- 开始已有八份文档变更全部纳入交付；此前合并后整理记录未丢弃。原始副本/private/tmp/mv-post-pr5-preserve-7gds28z6保留。无敏感配置、业务样本、模型密钥入提交。
-- 既有SSH推送当前分支，Chrome已有登录创建PR并实际核对CI；gh和CI连接器未登录/连接，未提取凭据或新增授权。
-- docs/reviews/20261021-p0-baseline/09-auth-window-password-pr-ci.md记录PR、功能head、真实run/job和验收范围；README/docs导航及08历史验收入口同步。本记录及09是后续文档提交范围，提交后必须另验最新head四检查，不把功能head结果自动套用。
+- 开始六份未提交Markdown：HANDOFF.md、README.md、docs/README.md、docs/28-target-environment-checklist.md、docs/30-post-merge-development.md、docs/reviews/20261021-p0-baseline/09-auth-window-password-pr-ci.md；无暂存或未跟踪文件。
+- 原六份文档逐份复制到/private/tmp/mv-post-pr6-preserve-ejzk9ypx，同时保存manifest.json的SHA256和changes.patch；进入Git引用修改前先保留原始HANDOFF，未覆盖用户未提交内容。
+- fetch核对origin/main为指定e179dad，本地main为cecb3c4；main...origin/main计数0/3且祖先检查通过，无本地独有提交。worktree仅当前目录，main未被占用；当前HEAD8785aec与目标e179dad文件树一致。
+- 以预期旧SHA校验的git update-ref安全快进main，再git switch -c codex/post-pr6-local-development e179dad建立并切换新分支；未reset、stash、丢弃未提交文件、删除历史/旧分支或推送。
+- 切换后、更新说明前，五份非HANDOFF文档与备份SHA256全部一致；HANDOFF先更新任务头，原件完整保存在备份中。随后在README/docsREADME/docs30内更新已同步及新分支状态，09追加本轮核对证据，docs28保持目标环境未核实/不放行发布，HANDOFF重写当前现场。仍只有原六份Markdown修改，无业务代码/测试/配置变化。
 
 ## 验证证据
-- 交付前核心无库22项/0失败/错误/跳过；日志/private/tmp/mv-auth-pr-preflight.log。前轮本地MySQL9.6完整288项、来源解析补测2项、前端121项/build/lint证据保留于08，本轮未重复跑这些本地全套。
-- 功能head bed3c3f真实push run39751533211：前端119733031628成功41秒；MySQL9.7后端119733031911成功2分5秒。已展开实际回归日志：288 tests、0 failures/errors/skipped，BUILD SUCCESS，门禁脚本同计数。
-- 功能head真实PR run39751832609：前端119734042151与后端119734042327成功，PR显示All checks have passed / 4 successful checks。PR计数日志未单独展开，数字288来自push实际日志，不混淆来源。
-- push工作流独立服务身份检查、跨实例备份恢复15秒、后端回归35秒、恢复后HTTP7秒、候选产物生成上传、私密文件清理和Stop containers完成。工作流使用两套mysql:9.7，review合成库，test profile、四DB门禁true、AI/AI mock/作业false，无部署步骤。
-- 无CI失败需修复；未放宽阈值/禁用窗口/跳过门禁。git diff --check及相对文档链接检查通过。
+- 切换前git rev-list --left-right --count main...origin/main = 0 3；git merge-base --is-ancestor main e179dad成功；git diff --exit-code HEAD e179dad成功。Git worktree无main占用。
+- 切换后HEAD/main/origin/main三者完整SHA均为e179dad51085d001c40a1cc247f1de8b4a4fd4f9；main...origin/main = 0 0，新分支正确。文档原始校验及相对链接检查、git diff --check通过。
+- 本轮只做Git/文档整理，按规则未重跑构建或测试。PR #6先前已合并，合并后真实CI https://github.com/WRQ0632/medical-valley/actions/runs/39773948360 整体Success：前端39秒，隔离MySQL9.7后端2分20秒，恢复后HTTP11秒及清理完成；这些是合并阶段证据，不是本轮新执行。该run计数未独立提取，不能将功能head的288项重标为本轮数字。
 
 ## 未完成与下一步
-交付门禁：本记录的后续文档提交推送后，重新核对PR当前head及四项真实检查，并在最终答复报告实际head；不能仅沿用上表历史run。核对通过后本轮无剩余实施项，等待用户评审或明确的新指令。即使GitHub显示可合并也不得操作Merge或部署。后续接手先读git status/diff和PR当前提交身份。
+本轮无待办。继续开发前先核对本分支git status及六份文档diff；用户若要求提交这些整理记录，可在当前分支单独提交。未获新指令不自动推送、创建PR或开始安全/业务新功能；不部署。旧分支保留，不擅自清理。
 
 ## 决策与待核实假设
-仍保留代理来源/网络证据、未覆盖collation等价、NAT误伤、分布式低频猜测、内存满暂拒、重启/多实例不共享、旧输入体积上限和须改密生命周期等G3边界；不代用户接受风险。CI通过不等于浏览器全流程、真实模型或目标环境部署验收。
+main已含认证计算保护、失败窗口及新密码规则；须改密生命周期、可信代理/网络证据、完整collation等价、NAT误伤、分布式低频猜测、内存满暂拒、重启/多实例共享、旧输入上限、目标环境与真实模型效果仍有独立边界。合并或CI通过不是发布批准，不能借本轮同步解除禁区。
 
 ## 运行资源与清理
-本轮无新增本地数据库/应用/模型进程；前轮9.6临时54962实例和datadir已销毁。浏览器留在本任务PR/CI页面；CI临时服务及私密演练文件由工作流清理完成。不停止用户其他服务、不访问业务库/备份、不调用真实模型。私有日志保留/tmp，不上传凭据。
+本轮无新增数据库/应用/模型进程，无临时库；未访问127.0.0.1:3306/medical_valley、backups或真实模型，不停止用户服务。保留/private/tmp/mv-post-pr6-preserve-ejzk9ypx文档原件/补丁和前轮证据；前轮9.6临时54962实例及datadir已销毁，CI临时服务已清理。没有清理旧分支或浏览器页面。
