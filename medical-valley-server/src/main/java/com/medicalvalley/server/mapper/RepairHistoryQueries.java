@@ -55,15 +55,25 @@ public interface RepairHistoryQueries {
     long countVisibleRepair(@Param("id") long id, @Param("enterpriseId") Long enterpriseId,
         @Param("ownerId") long ownerId);
 
+    /** 候选扫描不取锁；提交时间索引仅用于发现候选，不与人工主键更新形成反向锁序。 */
+    @Select("""
+        SELECT id FROM mv_repair_order WHERE status IN ('pending','processing')
+          AND submit_time < DATE_SUB(NOW(), INTERVAL #{hours} HOUR) ORDER BY id
+        """)
+    @Options(useCache=false, flushCache=Options.FlushCachePolicy.TRUE)
+    List<Long> overdueRepairIds(@Param("hours") int hours);
+
+    /** 主键点锁当前读：候选可能已完成、删除或不再超期，必须在锁内重新判断。 */
     @Select("""
         SELECT id, repair_no AS repairNo, repair_type AS type, content, reporter, phone,
           DATE_FORMAT(submit_time,'%Y-%m-%d %H:%i') AS submitTime, status,
           handler_name AS handler, progress, revision
-        FROM mv_repair_order WHERE status IN ('pending','processing')
-          AND submit_time < DATE_SUB(NOW(), INTERVAL #{hours} HOUR) ORDER BY id FOR UPDATE
+        FROM mv_repair_order FORCE INDEX (PRIMARY)
+        WHERE id=#{id} AND status IN ('pending','processing')
+          AND submit_time < DATE_SUB(NOW(), INTERVAL #{hours} HOUR) FOR UPDATE
         """)
     @Options(useCache=false, flushCache=Options.FlushCachePolicy.TRUE)
-    List<RepairItem> lockOverdueRepairs(@Param("hours") int hours);
+    RepairItem lockOverdueRepair(@Param("id") long id, @Param("hours") int hours);
 
     @Update("UPDATE mv_repair_order SET status='timeout',revision=revision+1 WHERE id=#{id} AND status IN ('pending','processing')")
     int markRepairTimeout(@Param("id") long id);

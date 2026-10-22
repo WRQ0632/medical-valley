@@ -169,7 +169,8 @@ public class RepairService {
         return new RepairHistory(parkQueryMapper.getRepair(id), timing, parkQueryMapper.repairEvents(id));
     }
 
-    /** 按id顺序锁定超期pending/processing工单，同事务写入timeout、revision和事件。
+    /** 无锁发现候选，再按id升序逐条取主键锁并复核超期状态，同事务写入timeout、revision和事件。
+     * 不用次索引范围锁扫描，避免与人工先锁主键再更新提交时间的顺序反向。
      * 超期仍按申报submit_time计算；不等同于从received_at计算的真实时效。
      * 正常调度须显式开启作业；方法本身不负责检查作业开关。
      */
@@ -177,8 +178,9 @@ public class RepairService {
     public int timeoutRepairOrders(int hours) {
         if (hours <= 0) throw new IllegalArgumentException("超时阈值必须为正数");
         int count = 0;
-        for (var current : parkQueryMapper.lockOverdueRepairs(hours)) {
-            if (parkQueryMapper.markRepairTimeout(current.id()) != 1) continue;
+        for (long id : parkQueryMapper.overdueRepairIds(hours)) {
+            var current = parkQueryMapper.lockOverdueRepair(id, hours);
+            if (current == null || parkQueryMapper.markRepairTimeout(id) != 1) continue;
             parkQueryMapper.recordRepairEvent(current.id(),"timeout",current.status(),current.handler(),current.progress(),"系统");
             count++;
         }

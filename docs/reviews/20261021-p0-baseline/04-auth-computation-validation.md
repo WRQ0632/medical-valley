@@ -40,3 +40,5 @@ PAGINATION_DB_TEST=true ISOLATION_DB_TEST=true REPAIR_DB_TEST=true APPLY_TASK_DB
 
 调试期间完整回归复现报修扫描/人工完成死锁；未修改的67d10a2临时副本完整249项回归也在同一用例失败（单跑该类9项通过）。最后一轮261项全部通过，但不消除该交错风险。SQL次索引与PRIMARY反向锁序证据已登记D-15与docs/08，本轮没有修改报修代码或删除/跳过该用例。
 基线对照日志`/private/tmp/mv-auth-baseline-full.log`；InnoDB证据`/private/tmp/mv-auth-review-innodb.txt`。
+
+后续用户已单独授权修复D-15；当前本地实现及新回归见[死锁修复验收](05-repair-deadlock-validation.md)，不覆盖本文件的历史测试结果。

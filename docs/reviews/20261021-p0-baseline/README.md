@@ -35,3 +35,5 @@
 底稿测试计数、禁用文案风险前提、覆盖率原始计数与复现环境约束已修正。后续用户单独授权实现认证计算保护，业务源码的未提交变化不属于历史67d10a2核查快照；当前工作结果与测试记录以根HANDOFF为准。
 
 本地实施验收见[认证计算保护验收](04-auth-computation-validation.md)及[证据摘要](auth-computation-evidence.json)。临时MySQL和基线副本已关闭销毁，保留日志；未推送或部署。
+
+后续D-15本地修复见[报修死锁验收](05-repair-deadlock-validation.md)及[证据摘要](repair-deadlock-evidence.json)。
