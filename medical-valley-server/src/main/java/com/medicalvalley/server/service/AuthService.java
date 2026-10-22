@@ -1,5 +1,8 @@
 package com.medicalvalley.server.service;
 
+import com.medicalvalley.server.security.CredentialRejectedException;
+import com.medicalvalley.server.security.AuthenticationAttempt;
+import com.medicalvalley.server.security.AuthenticationComputation;
 import com.medicalvalley.server.mapper.ParkQueryMapper;
 import com.medicalvalley.server.modules.auth.AdminAuthRecord;
 import com.medicalvalley.server.modules.auth.AuthUser;
@@ -39,16 +42,17 @@ public class AuthService {
      * @throws IllegalArgumentException 账号不存在、密码错误或账号被禁用时抛出
      */
     @Transactional
-    @com.medicalvalley.server.security.AuthenticationComputation
+    @AuthenticationComputation
+    @AuthenticationAttempt(AuthenticationAttempt.Operation.ADMIN_LOGIN)
     public LoginResponse login(LoginRequest request) {
         String username = request.username().trim();
         String rawPassword = request.password();
         AdminAuthRecord admin = parkQueryMapper.lockAdminAuthByAccount(username);
         if (admin == null || !"enabled".equalsIgnoreCase(admin.status())) {
-            throw new IllegalArgumentException("账号或密码错误，或当前账号已被禁用");
+            throw new CredentialRejectedException("账号或密码错误，或当前账号已被禁用");
         }
         if (!passwordHasher.matches(rawPassword, admin.passwordHash())) {
-            throw new IllegalArgumentException("账号或密码错误，或当前账号已被禁用");
+            throw new CredentialRejectedException("账号或密码错误，或当前账号已被禁用");
         }
         if (passwordHasher.needsUpgrade(admin.passwordHash())) {
             parkQueryMapper.updateAdminPassword(admin.id(), passwordHasher.hash(rawPassword));

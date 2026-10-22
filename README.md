@@ -9,13 +9,13 @@
 - **企业入驻服务平台** — 面向入驻企业，提供在线申请、进度查询、合同查看、报修服务等功能
 - **园区运营管理平台** — 面向园区管理人员，提供企业、合同、场地、停车、报修、公告等综合管理能力
 
-## 当前状态（2026-10-21）
+## 当前状态（2026-10-22）
 
-[PR #1](https://github.com/WRQ0632/medical-valley/pull/1)已按维护者明确授权合并到main，合并提交`8705dca70b9ff1e6b231381031561867b01670b9`；候选分支保留在`62dbfaa`。该main提交的[真实push CI](https://github.com/WRQ0632/medical-valley/actions/runs/39559565874)为Success：前端1分1秒、后端隔离MySQL9.7检查2分24秒。PR已关闭，合并后核对的是两项push检查，不沿用候选的四项检查。
+[PR #5](https://github.com/WRQ0632/medical-valley/pull/5)已合并main，合并提交`cecb3c41476d2a853a0a79b3b45dec63e2f49c02`；该提交的[真实push CI](https://github.com/WRQ0632/medical-valley/actions/runs/39743613564)前后端均Success，后端使用隔离MySQL9.7，包含恢复后HTTP验收。合并后检查的是新提交的两项push任务，不沿用PR的四项检查。
 
-双端处理记录与真实时效统计随PR #2进入候选并随PR #1进入main，范围和历史验收见[报修工作流](docs/15-repair-workflow.md)与[报修PR记录](docs/29-repair-pr-ci.md)。功能源码阶段后端241项、前端119项、25表合成恢复84项是各自对应提交的证据，不能重标为main本轮日志数字。
+此前PR #2的报修轨迹/真实时效随PR #1进入main，PR #3修复统计参数绑定并同步注释文档，PR #4补齐助手报修时效输出；PR #5加入事务外认证计算准入及报修超时扫描锁序修复。范围与证据见[报修流程](docs/15-repair-workflow.md)、[安全说明](docs/05-security-and-permissions.md)及[PR #5交付记录](docs/reviews/20261021-p0-baseline/06-pr-ci.md)。各阶段测试数字和制品只绑定各自提交，不重标为最新main的实测数量。
 
-当前继续本地开发，分支`codex/post-merge-local-development`从上述main建立；[剩余缺口与下一轮建议](docs/30-post-merge-development.md)区分功能扩展、验收缺口和发布前置条件。尚未部署或执行实际迁移；目标环境、实际迁移、发布件和回滚仍待确认，见[环境表](docs/28-target-environment-checklist.md)。业务库、业务备份和真实模型API继续禁止访问。
+本地main已确认无独有提交并快进至上述提交；后续开发分支为`codex/post-pr5-local-development`。认证失败窗口、弱密码/须改密、可信代理、完整覆盖率与部署/真实模型验收仍有独立边界，见[剩余缺口](docs/30-post-merge-development.md)。尚未部署或执行实际迁移；[目标环境表](docs/28-target-environment-checklist.md)仍待核实，不放行发布。业务库、业务备份和真实模型API继续禁止访问。
 
 开发入口：[后端](medical-valley-server/README.md)、[前端](medical-valley-web/README.md)、[文档索引](docs/README.md)。源码注释解释权限、事务和异步状态约束；当前状态以入口说明为准，带日期的验收文档保留当时范围，不将旧结果沿用到新提交。
 
@@ -252,3 +252,7 @@ app:
 ## 分页与统计修复阶段记录（2026-10-13）
 
 管理端 8 个业务页面与企业端 5 个记录页面改用服务端分页，统计从全量聚合获取，不再受默认前 500 条限制。该阶段的实现与验证记录见 [分页与统计](docs/14-server-pagination.md)；这些历史结果不替代当前目标环境验收。真实模型 API 联调仍暂缓，当前收尾状态见上文与 [双端业务验收](docs/16-business-acceptance.md)。
+
+### 分支开发进度（2026-10-22，尚未合并main）
+
+当前开发分支已实现认证失败窗口及15～128个code point新密码策略，保留旧密码登录和原并发/会话语义；不代表main已有这些增量。隔离MySQL9.6完整288项与前端121项测试通过，现已获准提交/推送和核对目标9.7 CI，仍不合并/部署；真实代理及须改密等边界见[本轮验收](docs/reviews/20261021-p0-baseline/08-auth-window-password-validation.md)。

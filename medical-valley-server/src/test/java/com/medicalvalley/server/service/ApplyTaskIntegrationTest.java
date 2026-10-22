@@ -30,15 +30,17 @@ class ApplyTaskIntegrationTest {
     @MockitoSpyBean ApplyTaskMapper mapper;
     String token;
     @BeforeEach void register() {
-        token=settlement.register(new SettlementRegisterRequest(UUID.randomUUID().toString(),"Test123456","任务测试企业","测试","13800000000")).token();
+        AuthenticationTestContext.open();
+        token=settlement.register(new SettlementRegisterRequest(UUID.randomUUID().toString(),"Test123456-Strong","任务测试企业","测试","13800000000")).token();
     }
     MockMultipartFile file() { return new MockMultipartFile("file","test.png","image/png",new byte[]{(byte)137,80,78,71}); }
+    @AfterEach void clearAuthContext() { AuthenticationTestContext.close(); }
     @Test void restoreIsolationAndStaleSave() throws Exception {
         var task=tasks.create(token);
         task=tasks.upload(token,task.id(),task.revision(),"business_license",file());
         assertEquals(1,tasks.latest(token).materials().size());
         assertArrayEquals(file().getBytes(),tasks.download(token,task.id(),task.materials().getFirst().id()).content());
-        var other=settlement.register(new SettlementRegisterRequest(UUID.randomUUID().toString(),"Test123456","任务测试企业","测试","13800000000")).token();
+        var other=settlement.register(new SettlementRegisterRequest(UUID.randomUUID().toString(),"Test123456-Strong","任务测试企业","测试","13800000000")).token();
         String id=task.id();
         assertNull(tasks.latest(other));
         long materialId=task.materials().getFirst().id();

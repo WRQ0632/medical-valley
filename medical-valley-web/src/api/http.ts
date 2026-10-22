@@ -143,8 +143,8 @@ export async function request<T>(
 
       return response.json() as Promise<T>
     } catch (error) {
-      // 重试机制：非 401 错误且还有重试次数时进行重试
-      if (attempt < retry && !(error instanceof ApiError && error.status === 401)) {
+      // 认证失败/限流不自动重试，避免客户端重复消耗配额。
+      if (attempt < retry && !(error instanceof ApiError && (error.status === 401 || error.status === 429))) {
         await new Promise((resolve) => setTimeout(resolve, retryDelay * (attempt + 1)))
         return attemptRequest(attempt + 1)
       }

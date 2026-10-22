@@ -30,9 +30,11 @@ class RepairSubmissionIntegrationTest {
     @Autowired PlatformTransactionManager transactions;
     @AfterEach void clear() { UserContext.clear(); }
     SettlementLoginResponse user() {
-        return settlement.register(new SettlementRegisterRequest("repair_"+UUID.randomUUID().toString().replace("-",""),"Test123456","报修测试","测试","13800000000"));
+        return settlement.register(new SettlementRegisterRequest("repair_"+UUID.randomUUID().toString().replace("-",""),"Test123456-Strong","报修测试","测试","13800000000"));
     }
     SettlementRepairRequest request(String id,String content) { return new SettlementRepairRequest("ac",content,"测试","13800000000",id); }
+    @BeforeEach void authContext() { AuthenticationTestContext.open(); }
+    @AfterEach void clearAuthContext() { AuthenticationTestContext.close(); }
     @Test void concurrentRetriesCreateExactlyOneOrderAndSurviveNewTransactions() throws Exception {
         var user=user();String id=UUID.randomUUID().toString();var input=request(id,"并发提交");
         var pool=Executors.newFixedThreadPool(4);var start=new CountDownLatch(1);
@@ -81,7 +83,7 @@ class RepairSubmissionIntegrationTest {
     @Test void managementAndEnterpriseNamespacesCannotCollideAndManagementRetryUsesSameOrder() {
         var user=user();String id=UUID.randomUUID().toString();var enterprise=settlement.submitRepair(user.token(),request(id,"域隔离"));
         var admin=admins.createAdmin(new AdminUpsertRequest("repair_admin_"+UUID.randomUUID().toString().replace("-",""),
-            "Test123456","测试管理员","super","测试","13800000000","enabled"));
+            "Test123456-Strong","测试管理员","super","测试","13800000000","enabled"));
         try {
             UserContext.setCurrentUser(new AuthUser("管理员","super",admin.id()));
             var input=new RepairUpsertRequest(null,null,"ac","域隔离","测试","13800000000","2026-10-13 10:00","pending",null,0,0L,id);

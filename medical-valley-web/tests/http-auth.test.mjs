@@ -144,3 +144,13 @@ test('ordinary 403 does not clear session; late disabled-account response preser
   assert.equal(late.storage.get('settlement-user-name'), '企业账号')
   assert.deepEqual(late.redirects, [])
 })
+
+test('429 即使指定retry也不自动重试、不清理当前会话', async () => {
+  const f = fixture('park-token', 'current-token', { retry: 3, retryDelay: 0 })
+  let timers = 0
+  f.context.setTimeout = () => { timers++; throw new Error('429 must not schedule retry') }
+  await f.fail(429, { code: 'AUTH_ATTEMPT_LIMITED', message: '认证操作过于频繁，请稍后重试' })
+  assert.equal(timers, 0)
+  assert.equal(f.storage.get('park-token'), 'current-token')
+  assert.deepEqual(f.redirects, [])
+})

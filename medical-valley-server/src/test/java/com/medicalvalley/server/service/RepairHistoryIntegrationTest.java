@@ -32,7 +32,7 @@ class RepairHistoryIntegrationTest {
     final java.util.List<Long> userIds=new java.util.ArrayList<>();
     final java.util.List<Long> adminIds=new java.util.ArrayList<>();
     @AfterEach void cleanup() {
-        com.medicalvalley.server.security.UserContext.clear();
+        AuthenticationTestContext.close();
         for(long id:orderIds) mapper.deleteRepair(id);
         for(long id:userIds) {
             jdbc.update("DELETE FROM mv_repair_submission WHERE user_type='settlement' AND user_id=?",id);
@@ -55,7 +55,8 @@ class RepairHistoryIntegrationTest {
         var row=create();
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/repairs/"+row.id()+"/history"))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
-        var admin=admins.createAdmin(new com.medicalvalley.server.modules.admin.AdminUpsertRequest("rh_admin_"+UUID.randomUUID().toString().replace("-",""),"Test123456","测试管理员","property","测试","13800000000","enabled"));
+        AuthenticationTestContext.open();
+        var admin=admins.createAdmin(new com.medicalvalley.server.modules.admin.AdminUpsertRequest("rh_admin_"+UUID.randomUUID().toString().replace("-",""),"Test123456-Strong","测试管理员","property","测试","13800000000","enabled"));
         adminIds.add(admin.id());
         String token=UUID.randomUUID().toString();sessions.saveAdminSession(token,new com.medicalvalley.server.modules.auth.AuthUser("测试管理员","property",admin.id()));
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/repairs/"+row.id()+"/history").header("Authorization","Bearer "+token))
@@ -64,7 +65,7 @@ class RepairHistoryIntegrationTest {
         jdbc.update("UPDATE mv_admin_user SET role_code='unknown' WHERE id=?",admin.id());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/repairs/"+row.id()+"/history").header("Authorization","Bearer "+token))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
-        var user=settlement.register(new SettlementRegisterRequest("rh_http_"+UUID.randomUUID().toString().replace("-",""),"Test123456","企业","甲","13800000000"));
+        var user=settlement.register(new SettlementRegisterRequest("rh_http_"+UUID.randomUUID().toString().replace("-",""),"Test123456-Strong","企业","甲","13800000000"));
         userIds.add(user.user().enterpriseUserId());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/repairs/"+row.id()+"/history").header("Authorization","Bearer "+user.token()))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
@@ -144,8 +145,8 @@ class RepairHistoryIntegrationTest {
         } finally {pool.shutdownNow();}
     }
     @Test void enterpriseHistoryUsesVerifiedIdOrUnboundOwnerNeverName() {
-        var a=settlement.register(new SettlementRegisterRequest("rh_"+UUID.randomUUID().toString().replace("-",""),"Test123456","同名企业","甲","13800000000"));
-        var b=settlement.register(new SettlementRegisterRequest("rh_"+UUID.randomUUID().toString().replace("-",""),"Test123456","同名企业","乙","13800000000"));
+        var a=settlement.register(new SettlementRegisterRequest("rh_"+UUID.randomUUID().toString().replace("-",""),"Test123456-Strong","同名企业","甲","13800000000"));
+        var b=settlement.register(new SettlementRegisterRequest("rh_"+UUID.randomUUID().toString().replace("-",""),"Test123456-Strong","同名企业","乙","13800000000"));
         userIds.add(a.user().enterpriseUserId());userIds.add(b.user().enterpriseUserId());
         var input=new SettlementRepairRequest("ac","合成报修","测试","13800000000",UUID.randomUUID().toString());
         var row=settlement.submitRepair(a.token(),input);

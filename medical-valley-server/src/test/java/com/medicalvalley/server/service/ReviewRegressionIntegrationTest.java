@@ -40,11 +40,12 @@ class ReviewRegressionIntegrationTest {
     private long first, second;
 
     @BeforeEach void setup() {
+        AuthenticationTestContext.open();
         originalAdmins = jdbc.queryForList("SELECT id,role_code FROM mv_admin_user");
         enabledModels = jdbc.queryForList("SELECT id FROM mv_model_config WHERE enabled=1", Long.class);
         jdbc.update("UPDATE mv_admin_user SET role_code='park'");
-        first = admins.createAdmin(role("review_" + java.util.UUID.randomUUID().toString().replace("-", ""), "super", "Test123456")).id();
-        second = admins.createAdmin(role("review_" + java.util.UUID.randomUUID().toString().replace("-", ""), "park", "Test123456")).id();
+        first = admins.createAdmin(role("review_" + java.util.UUID.randomUUID().toString().replace("-", ""), "super", "Test123456-Strong")).id();
+        second = admins.createAdmin(role("review_" + java.util.UUID.randomUUID().toString().replace("-", ""), "park", "Test123456-Strong")).id();
     }
     @AfterEach void cleanup() {
         jdbc.update("DELETE FROM mv_session WHERE user_id IN (?,?) AND user_type='park'", first, second);
@@ -86,6 +87,7 @@ class ReviewRegressionIntegrationTest {
             assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM mv_admin_user WHERE role_code='super' AND status='enabled'", Integer.class));
         } finally { proceed.countDown(); pool.shutdownNow(); }
     }
+    @AfterEach void clearAuthContext() { AuthenticationTestContext.close(); }
     @Test void oldSnapshotCannotDemoteTheLastSuper() throws Exception { staleAdmin(false); }
     @Test void oldSnapshotCannotDeleteTheLastSuper() throws Exception { staleAdmin(true); }
 

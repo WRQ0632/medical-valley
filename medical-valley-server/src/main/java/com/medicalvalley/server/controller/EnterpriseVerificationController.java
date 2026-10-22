@@ -1,5 +1,6 @@
 package com.medicalvalley.server.controller;
 
+import com.medicalvalley.server.security.NewPassword;
 import com.medicalvalley.server.common.ApiResponse;
 import com.medicalvalley.server.mapper.EnterpriseVerificationMapper;
 import com.medicalvalley.server.service.EnterpriseVerificationService;
@@ -37,7 +38,7 @@ public class EnterpriseVerificationController {
     /** 管理员为企业账号设置的新密码。
      * @param newPassword 新密码
      */
-    public record PasswordResetRequest(@NotBlank @Size(min=6,max=64) String newPassword) {}
+    public record PasswordResetRequest(@NotBlank @NewPassword String newPassword) {}
 
     /** 分页查询企业账号及其当前核验状态，需要申请查看权限。
      * @param keyword 账号或企业名称关键词

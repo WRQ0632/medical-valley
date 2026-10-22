@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { newPasswordError } from '@/utils/passwordPolicy'
 import {
   ElButton,
   ElMessage,
@@ -82,14 +83,8 @@ const savePassword = async () => {
     ElMessage({ message: '请填写原密码和新密码', type: 'warning', plain: true })
     return
   }
-  if (passwordForm.value.newPassword.length < 6) {
-    ElMessage({ message: '新密码至少6位', type: 'warning', plain: true })
-    return
-  }
-  if (passwordForm.value.newPassword !== passwordForm.value.newPassword.trim()) {
-    ElMessage({ message: '新密码首尾不能包含空白字符', type: 'warning', plain: true })
-    return
-  }
+  const policyError = newPasswordError(passwordForm.value.newPassword)
+  if (policyError) { ElMessage.warning(policyError); return }
   if (passwordForm.value.newPassword !== passwordForm.value.confirmPassword) {
     ElMessage({ message: '两次输入的新密码不一致', type: 'warning', plain: true })
     return
@@ -204,7 +199,7 @@ onMounted(() => {
                 <el-input v-model="passwordForm.oldPassword" type="password" show-password placeholder="请输入原密码" />
               </el-form-item>
               <el-form-item label="新密码" required>
-                <el-input v-model="passwordForm.newPassword" type="password" show-password placeholder="至少6位" />
+                <el-input v-model="passwordForm.newPassword" type="password" show-password placeholder="15～128个字符，避免常见口令" autocomplete="new-password" />
               </el-form-item>
               <el-form-item label="确认密码" required>
                 <el-input v-model="passwordForm.confirmPassword" type="password" show-password placeholder="再次输入新密码" />

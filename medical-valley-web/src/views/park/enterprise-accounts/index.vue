@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { newPasswordError } from '@/utils/passwordPolicy'
 import '@/styles/park-management.css'
 import {
   ElAlert,
@@ -83,10 +84,8 @@ const openPasswordReset = (row: EnterpriseAccount) => {
 }
 const resetPassword = async () => {
   if (!passwordAccount.value || passwordSaving.value) return
-  if (newPassword.value.length < 6 || newPassword.value.length > 64 || newPassword.value !== newPassword.value.trim()) {
-    ElMessage.warning('密码须为 6–64 位。首尾不能有空白。')
-    return
-  }
+  const policyError = newPasswordError(newPassword.value, passwordAccount.value.account)
+  if (policyError) { ElMessage.warning(policyError); return }
   if (newPassword.value !== confirmPassword.value) { ElMessage.warning('两次输入的密码不一致'); return }
   passwordSaving.value = true
   try {
@@ -159,8 +158,8 @@ onMounted(load)
     <el-dialog v-model="passwordDialog" :title="`重置密码 · ${passwordAccount?.account ?? ''}`" width="min(520px, 94vw)" :close-on-click-modal="!passwordSaving" :show-close="!passwordSaving" align-center append-to-body>
       <el-alert title="请通过安全渠道告知本人新密码。重置后，该账号需重新登录。" type="warning" :closable="false" />
       <el-form label-position="top" style="margin-top: 16px">
-        <el-form-item label="新密码" required label-position="top"><el-input v-model="newPassword" type="password" show-password maxlength="64" autocomplete="new-password" /></el-form-item>
-        <el-form-item label="确认密码" required label-position="top"><el-input v-model="confirmPassword" type="password" show-password maxlength="64" autocomplete="new-password" @keyup.enter="resetPassword" /></el-form-item>
+        <el-form-item label="新密码" required label-position="top"><el-input v-model="newPassword" type="password" show-password placeholder="15～128个字符，避免常见口令" autocomplete="new-password" /></el-form-item>
+        <el-form-item label="确认密码" required label-position="top"><el-input v-model="confirmPassword" type="password" show-password placeholder="15～128个字符，避免常见口令" autocomplete="new-password" @keyup.enter="resetPassword" /></el-form-item>
       </el-form>
       <template #footer><el-button :disabled="passwordSaving" @click="passwordDialog = false">取消</el-button><el-button type="warning" :loading="passwordSaving" @click="resetPassword">确认重置</el-button></template>
     </el-dialog>

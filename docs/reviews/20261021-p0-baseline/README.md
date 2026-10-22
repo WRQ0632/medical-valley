@@ -39,3 +39,7 @@
 后续D-15本地修复见[报修死锁验收](05-repair-deadlock-validation.md)及[证据摘要](repair-deadlock-evidence.json)。
 
 已授权拆分提交与推送，PR及真实MySQL9.7证据见[交付与CI记录](06-pr-ci.md)；先前“未推送”描述保留为各阶段历史现场。
+
+2026-10-22 后续方案见[认证失败窗口与密码策略（待确认）](07-auth-window-password-proposal.md)。该页绑定 PR #5 合并后的 cecb3c4，不属于上述历史基线；仅设计，无业务实现或新测试。
+
+07后已单独批准本地实现，实际结果见[认证窗口与密码验收](08-auth-window-password-validation.md)。历史底稿身份不变，本轮无推送/部署。
