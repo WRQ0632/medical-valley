@@ -256,3 +256,5 @@ app:
 ### PR #6 合并进度（2026-10-22）
 
 认证失败窗口及15～128个code point新密码策略已随[PR #6](https://github.com/WRQ0632/medical-valley/pull/6)合并，保留旧密码登录和原并发/会话语义。PR最终head与合并后新main的证据分开记录，见[交付记录](docs/reviews/20261021-p0-baseline/09-auth-window-password-pr-ci.md)。未部署，真实代理及须改密等边界见[本地验收](docs/reviews/20261021-p0-baseline/08-auth-window-password-validation.md)。
+
+本地开发进展（2026-10-22）：已实现双域须改密生命周期与管理端自助改密，功能已提交74407af，正在准备推送与PR，未部署。存量库需先核对新增迁移，未操作业务库；详情与本机验证范围见[验收记录](docs/reviews/20261021-p0-baseline/11-password-lifecycle-validation.md)。

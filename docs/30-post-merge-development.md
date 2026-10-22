@@ -1,10 +1,12 @@
 # 30 合并后本地开发与剩余缺口
 
-最新状态（2026-10-22）：PR #6已按明确授权合并main `e179dad51085d001c40a1cc247f1de8b4a4fd4f9`，合并后[真实CI](https://github.com/WRQ0632/medical-valley/actions/runs/39773948360)前后端两项均Success，包含隔离MySQL9.7与恢复后HTTP验收。认证失败窗口与新密码策略随本次进入main；此前认证计算保护/报修锁序修复随PR #5进入main。本地main确认无独有提交后同步到e179dad，已从该提交建立`codex/post-pr6-local-development`；六份合并后文档修改保留在本地，旧分支保留，不自动提交/推送或部署。
+最新状态（2026-10-22）：PR #6已按明确授权合并main `e179dad51085d001c40a1cc247f1de8b4a4fd4f9`，合并后[真实CI](https://github.com/WRQ0632/medical-valley/actions/runs/39773948360)前后端两项均Success，包含隔离MySQL9.7与恢复后HTTP验收。认证失败窗口与新密码策略随本次进入main；此前认证计算保护/报修锁序修复随PR #5进入main。本地main确认无独有提交后同步到e179dad，已从该提交建立`codex/post-pr6-local-development`；六份合并后整理文档已单独提交本地971d4d0，未推送；旧分支保留，不部署。
+
+须改密生命周期与管理端自助改密已按批准方案本地实现，见[验收记录](reviews/20261021-p0-baseline/11-password-lifecycle-validation.md)。功能已提交74407af，正在整理PR和真实CI，未部署；目标库迁移、存量账号名单及开放证据仍待核实。
 
 ## 当前剩余项与建议顺序
 
-1. **安全剩余项按边界处置**：认证计算保护、失败窗口及新密码统一规则已实现并合并main，[本轮验收](reviews/20261021-p0-baseline/08-auth-window-password-validation.md)记录真实范围；仍需可信代理证据、须改密生命周期及旧输入上限方案，另有NAT/分布式/账号collation/重启和多实例边界。最小窗口不等于这些G3项目已关闭；不自动扩展到部署或风险接受。
+1. **安全剩余项按边界处置**：认证计算保护、失败窗口及新密码统一规则已实现并合并main，[本轮验收](reviews/20261021-p0-baseline/08-auth-window-password-validation.md)记录真实范围；仍需可信代理证据、须改密目标落地证据及旧输入上限方案，另有NAT/分布式/账号collation/重启和多实例边界。最小窗口不等于这些G3项目已关闭；不自动扩展到部署或风险接受。
 2. **验证基线**：后端无库子集覆盖率和前端映射限制已有底稿，不能再列为“从未测量”；完整隔离库覆盖率及可信前端源码映射尚未补齐。先明确工具/范围，不设拍脑袋门槛。见[覆盖率底稿](reviews/20261021-p0-baseline/02-coverage-baseline.md)。
 3. **隔离部署演练与离线AI问题集**：可以准备执行方案与合成样本，不依赖真实模型授权；演练前核查当前Docker/替代运行环境、隔离入口和数据源。真实模型调用仍需另行明确授权与预算边界，目标环境部署仍未获准。见[目标环境表](28-target-environment-checklist.md)。
 4. **业务扩展继续按需求确认**：联系方式、扫描件OCR、SLA口径、多实例协调保留为需求/条件项，不因清单出现而自动实现。

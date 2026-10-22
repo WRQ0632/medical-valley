@@ -10,6 +10,7 @@ schema由显式数据源配置决定，应用无默认数据库回退；历史�
 | `init.sh` | 一键初始化：检查 mysql 客户端、读取环境变量/交互输入连接信息、建库并执行 `mysql_bootstrap.sql`、校验表数量与数据量 |
 | `migration_repair_enterprise_name.sql` | 存量库迁移：`mv_repair_order` 补 `enterprise_name` 列 |
 | `migration_id_generator.sql` | 存量库迁移：新增 `mv_id_generator` 发号器表 |
+| `migration_password_change_required.sql` | 双域账号补password_change_required TINYINT(1) NOT NULL DEFAULT 0，校验兼容定义，不按哈希/用户名回填存量标记；DDL非整体事务 |
 | `migration_session.sql` | 存量库迁移：新增 `mv_session` 登录会话表 |
 | `migration_enterprise_isolation_schema.sql` | 存量库结构迁移：为 `mv_enterprise_user` / `mv_apply_record` / `mv_repair_order` / `mv_feedback` 补齐缺失的 `enterprise_id` 列（BIGINT NULL）和索引；按当前选中的 schema 定位，不回填数据 |
 | `migration_enterprise_isolation.sql` | 历史迁移：按企业名称回填 `enterprise_id`；名称匹配不构成身份核验或记录归属证据，不用于当前升级 |

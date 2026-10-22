@@ -172,3 +172,11 @@ python3 medical-valley-server/scripts/accept_migrations.py \
 先确认目标实例/schema、结构差异与备份方案；在明确指定的schema执行迁移后再运行新代码。回滚应用时保留新增结构与数据；本轮只执行临时合成库演练，未操作业务库。详细口径、回归记录见[报修工作流](../../docs/15-repair-workflow.md)。上文24表候选验收属于之前版本，不能代替新增轨迹表的验证。
 
 本轮开发分支实际验证：MySQL9.6.0迁移重放89项、25表合成数据跨实例恢复84项、完整后端241项（0跳过）通过；不代表正式目标MySQL版本或真实业务备份的验收。细节见上述报修工作流记录。
+
+## 2026-10-22 须改密生命周期迁移
+
+新增migration_password_change_required.sql，依赖mv_admin_user与mv_enterprise_user，使用连接选中的schema，无固定USE；新增password_change_required TINYINT(1) NOT NULL DEFAULT 0。同名列类型/非空/默认值不兼容时拒绝，不覆盖定义。MySQL DDL不提供整体回滚：异常后核对部分完成项，修正后可重跑，保留所有账号数据/标记；不自动清标记或DROP列。
+
+新装bootstrap的演示管理员显式须改密；存量迁移只补结构，不按用户名、盐或哈希识别默认口令。负责人须核定正式账号ID、初始化证据及会话处理；未知不等于安全。部署此代码前必须补齐列，本轮仅在独立临时合成库验证，未连接业务库。不要对存量库执行DROP重建的bootstrap。
+
+新旧版本不可在标记激活后混跑；回退不识别标记的旧版须关闭外部入口或使用同等门禁版本，仅撤销会话不足。旧HTTP验收脚本的业务测试账号须先完成自助改密；不要为验收清空真实账号标记。锁序、双域会话语义及实测范围见[本地验收](../../docs/reviews/20261021-p0-baseline/11-password-lifecycle-validation.md)。

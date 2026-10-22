@@ -80,3 +80,5 @@ medical-valley/
 2026-10-13 阶段验证：完整后端 92 项测试通过（0 失败、0 跳过，启用 `ISOLATION_DB_TEST`/`PAGINATION_DB_TEST`/`REPAIR_DB_TEST`，独立临时库 `medical_valley_isolation_test@127.0.0.1:13316`，用后已销毁）；前端 8 项 node:test 回归、类型检查、构建与 lint 通过。双端列表分页与统计修复见 [分页与统计](14-server-pagination.md)；报修提交幂等与乐观锁（`requestId`/`expectedRevision`/409）经并发集成测试与 HTTP 冒烟验证。上述 71 项记录为此前阶段结果。
 
 开发分支安全增量（2026-10-22）：[已批准的认证窗口/密码方案](reviews/20261021-p0-baseline/07-auth-window-password-proposal.md)、[实现验收与未覆盖范围](reviews/20261021-p0-baseline/08-auth-window-password-validation.md)。已随PR #6合并main；PR与合并后CI身份分开，见[09交付记录](reviews/20261021-p0-baseline/09-auth-window-password-pr-ci.md)，不部署。
+
+本地开发新增须改密生命周期与管理端自助改密，功能已提交74407af，PR/CI交付进行中，未部署，迁移与验证范围见[本地验收](reviews/20261021-p0-baseline/11-password-lifecycle-validation.md)。
