@@ -56,6 +56,15 @@ public class AuthController {
         return ApiResponse.success(authService.getCurrentUser(token));
     }
 
+    @org.springframework.web.bind.annotation.PutMapping("/password")
+    public ApiResponse<Void> changePassword(
+        @RequestHeader("Authorization") String authorization,
+        @Valid @RequestBody com.medicalvalley.server.modules.settlement.SettlementPasswordUpdateRequest request
+    ) {
+        authService.changePassword(authorization.replace("Bearer ", "").trim(), request);
+        return ApiResponse.success("密码已修改，请重新登录", null);
+    }
+
     /**
      * 用户登出
      * 清除用户当前会话，使其token失效

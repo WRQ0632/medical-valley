@@ -59,9 +59,9 @@ medical-valley/
 
 ## 当前状态（2026-10-22）
 
-[PR #5](https://github.com/WRQ0632/medical-valley/pull/5)已合并main `cecb3c41476d2a853a0a79b3b45dec63e2f49c02`；[合并后真实push CI](https://github.com/WRQ0632/medical-valley/actions/runs/39743613564)的前端及隔离MySQL9.7后端两项均Success，含恢复后HTTP验收。此前PR #3/#4也已合并；PR #2随候选PR #1进入main，不再把这些已完成变更列为待办。提交身份及各轮证据见[PR #5记录](reviews/20261021-p0-baseline/06-pr-ci.md)。
+[PR #6](https://github.com/WRQ0632/medical-valley/pull/6)已合并main `e179dad51085d001c40a1cc247f1de8b4a4fd4f9`；[合并后真实push CI](https://github.com/WRQ0632/medical-valley/actions/runs/39773948360)前后端两项均Success，包含隔离MySQL9.7与恢复后HTTP验收。此前PR #3/#4/#5均已合并；PR #2随PR #1进入main，不再把这些已完成变更列为待办。各提交与CI证据分开记录，见[PR #6记录](reviews/20261021-p0-baseline/09-auth-window-password-pr-ci.md)。
 
-本地main无独有提交并已快进，新开发分支为`codex/post-pr5-local-development`，原分支保留。[剩余缺口](30-post-merge-development.md)已区分已完成的认证计算保护/报修锁序修复与仍待决的失败窗口、密码治理、离线AI评审和隔离部署演练。[目标环境表](28-target-environment-checklist.md)尚未通过，不放行部署；未连接业务库、读取业务备份或调用真实模型。
+本地main已确认无独有提交并同步e179dad，新开发分支为`codex/post-pr6-local-development`，六份整理文档已单独提交971d4d0，未删除旧分支。[剩余缺口](30-post-merge-development.md)保留须改密、可信代理、旧输入上限、离线AI评审与隔离部署演练等边界。[目标环境表](28-target-environment-checklist.md)尚未通过，不放行部署；未连接业务库、读取业务备份或调用真实模型。
 
 ### 既有验收历史（保留原数字与范围）
 
@@ -79,4 +79,8 @@ medical-valley/
 
 2026-10-13 阶段验证：完整后端 92 项测试通过（0 失败、0 跳过，启用 `ISOLATION_DB_TEST`/`PAGINATION_DB_TEST`/`REPAIR_DB_TEST`，独立临时库 `medical_valley_isolation_test@127.0.0.1:13316`，用后已销毁）；前端 8 项 node:test 回归、类型检查、构建与 lint 通过。双端列表分页与统计修复见 [分页与统计](14-server-pagination.md)；报修提交幂等与乐观锁（`requestId`/`expectedRevision`/409）经并发集成测试与 HTTP 冒烟验证。上述 71 项记录为此前阶段结果。
 
-开发分支安全增量（2026-10-22）：[已批准的认证窗口/密码方案](reviews/20261021-p0-baseline/07-auth-window-password-proposal.md)、[实现验收与未覆盖范围](reviews/20261021-p0-baseline/08-auth-window-password-validation.md)。不属于已合并main的交付物；功能提交已推送并创建PR #6，功能head真实MySQL9.7四检查通过，见[09交付记录](reviews/20261021-p0-baseline/09-auth-window-password-pr-ci.md)，不合并/部署。
+开发分支安全增量（2026-10-22）：[已批准的认证窗口/密码方案](reviews/20261021-p0-baseline/07-auth-window-password-proposal.md)、[实现验收与未覆盖范围](reviews/20261021-p0-baseline/08-auth-window-password-validation.md)。已随PR #6合并main；PR与合并后CI身份分开，见[09交付记录](reviews/20261021-p0-baseline/09-auth-window-password-pr-ci.md)，不部署。
+
+本地开发新增须改密生命周期与管理端自助改密，已提交推送并创建PR #7，不合并、不部署，迁移与验证范围见[本地验收](reviews/20261021-p0-baseline/11-password-lifecycle-validation.md)。
+
+须改密PR #7的功能提交、首轮恢复HTTP夹具修复及最终head真实CI身份见[12交付记录](reviews/20261021-p0-baseline/12-password-lifecycle-pr-ci.md)。

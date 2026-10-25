@@ -106,6 +106,7 @@ public class AiChatService implements org.springframework.beans.factory.Disposab
      * @return SSE 发射器
      */
     public SseEmitter chatPark(AuthUser user, ChatRequest request) {
+        if (user.passwordChangeRequired()) throw new com.medicalvalley.server.security.PasswordChangeRequiredException();
         if (user.userId() == null) throw new SecurityException("请重新登录");
         return doChat("park", user.name(), String.valueOf(user.userId()), null, request, user);
     }
@@ -119,6 +120,7 @@ public class AiChatService implements org.springframework.beans.factory.Disposab
      */
     public SseEmitter chatSettlement(String token, String enterpriseName, ChatRequest request) {
         var user = settlementService.getCurrentUser(token);
+        if (user.passwordChangeRequired()) throw new com.medicalvalley.server.security.PasswordChangeRequiredException();
         return doChat("settlement", enterpriseName, String.valueOf(user.enterpriseUserId()), token, request, null);
     }
 

@@ -11,6 +11,9 @@ import com.medicalvalley.server.modules.settlement.SettlementAuthUser;
  * @date 2026/10/16
  */
 public interface SessionService {
+    /** 必须在账号行锁后调用，不做过期范围清理、不刷新TTL。 */
+    boolean lockValidSession(String token, String domain, long userId);
+
 
     /** 保存管理员会话。
      * @param token 会话令牌

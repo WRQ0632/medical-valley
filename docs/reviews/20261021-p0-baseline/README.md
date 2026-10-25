@@ -45,3 +45,9 @@
 07后已单独批准本地实现，实际结果见[认证窗口与密码验收](08-auth-window-password-validation.md)。历史底稿身份不变，本轮无推送/部署。
 
 认证窗口与新密码策略已提交功能head并创建PR #6，真实MySQL9.7证据见[09交付记录](09-auth-window-password-pr-ci.md)；最终head的检查不可用历史run替代。
+
+PR #6合并及本地同步后的下一轮设计见[10须改密生命周期与管理端自助改密（待确认）](10-password-change-lifecycle-proposal.md)。核查源码与main e179dad一致；六份整理文档已单独提交971d4d0。本页方案未实施，不改变历史基线身份。
+
+10方案随后获批准实施；须改密与管理端自助改密的当前结果见[11本地验收](11-password-lifecycle-validation.md)。历史待确认文字不作为当前状态。
+
+2026-10-23按新授权提交/推送须改密增量，PR及真实9.7结果见[12交付记录](12-password-lifecycle-pr-ci.md)，前轮本地9.6结果不重标。

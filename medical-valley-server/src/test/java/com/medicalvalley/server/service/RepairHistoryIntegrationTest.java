@@ -22,6 +22,7 @@ class RepairHistoryIntegrationTest {
     @Autowired org.springframework.test.web.servlet.MockMvc mvc;
     @Autowired com.medicalvalley.server.service.session.SessionService sessions;
     @Autowired AdminService admins;
+    @Autowired AuthService auth;
     @Autowired RepairService repairs;
     @Autowired SettlementService settlement;
     @Autowired ParkQueryMapper mapper;
@@ -59,6 +60,8 @@ class RepairHistoryIntegrationTest {
         var admin=admins.createAdmin(new com.medicalvalley.server.modules.admin.AdminUpsertRequest("rh_admin_"+UUID.randomUUID().toString().replace("-",""),"Test123456-Strong","测试管理员","property","测试","13800000000","enabled"));
         adminIds.add(admin.id());
         String token=UUID.randomUUID().toString();sessions.saveAdminSession(token,new com.medicalvalley.server.modules.auth.AuthUser("测试管理员","property",admin.id()));
+        auth.changePassword(token,new SettlementPasswordUpdateRequest("Test123456-Strong","History synthetic changed passphrase"));
+        token=auth.login(new com.medicalvalley.server.modules.auth.LoginRequest(admin.account(),"History synthetic changed passphrase")).token();
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/repairs/"+row.id()+"/history").header("Authorization","Bearer "+token))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.data.repair.id").value(row.id()));

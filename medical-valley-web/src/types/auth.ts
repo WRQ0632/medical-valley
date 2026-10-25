@@ -7,6 +7,7 @@
  * 用户信息结构
  */
 export interface UserInfo {
+  passwordChangeRequired?: boolean
   name: string       // 用户姓名
   role: string       // 用户角色
   avatar?: string    // 用户头像（可选）

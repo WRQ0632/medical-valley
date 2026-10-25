@@ -18,6 +18,7 @@ class PasswordChangeSessionTest {
     @Test void settlementPasswordChangeKeepsCurrentTokenAndRevokesOtherSessions() {
         var mapper = mock(ParkQueryMapper.class);
         var sessions = mock(SessionService.class);
+        when(sessions.lockValidSession(anyString(), eq("settlement"), anyLong())).thenReturn(true);
         var hasher = new PasswordHasher();
         when(sessions.getSettlementUser("token-1")).thenReturn(new SettlementAuthUser("acc01", "测试企业", 9L));
         when(mapper.getEnterpriseUserById(9L)).thenReturn(new EnterpriseUserItem(
@@ -34,6 +35,7 @@ class PasswordChangeSessionTest {
     @Test void settlementPasswordChangeWithWrongOldPasswordKeepsSessions() {
         var mapper = mock(ParkQueryMapper.class);
         var sessions = mock(SessionService.class);
+        when(sessions.lockValidSession(anyString(), eq("settlement"), anyLong())).thenReturn(true);
         var hasher = new PasswordHasher();
         when(sessions.getSettlementUser("token-1")).thenReturn(new SettlementAuthUser("acc01", "测试企业", 9L));
         when(mapper.getEnterpriseUserById(9L)).thenReturn(new EnterpriseUserItem(
@@ -50,6 +52,7 @@ class PasswordChangeSessionTest {
     @Test void settlementPasswordChangeRejectsEdgeWhitespaceNewPassword() {
         var mapper = mock(ParkQueryMapper.class);
         var sessions = mock(SessionService.class);
+        when(sessions.lockValidSession(anyString(), eq("settlement"), anyLong())).thenReturn(true);
         var hasher = new PasswordHasher();
         when(sessions.getSettlementUser("token-1")).thenReturn(new SettlementAuthUser("acc01", "测试企业", 9L));
         when(mapper.getEnterpriseUserById(9L)).thenReturn(new EnterpriseUserItem(
@@ -68,6 +71,7 @@ class PasswordChangeSessionTest {
         // 旧密码不 trim：存储为 "Old12345"（无空格）时，带首尾空格的原密码必须失败
         var mapper = mock(ParkQueryMapper.class);
         var sessions = mock(SessionService.class);
+        when(sessions.lockValidSession(anyString(), eq("settlement"), anyLong())).thenReturn(true);
         var hasher = new PasswordHasher();
         when(sessions.getSettlementUser("token-1")).thenReturn(new SettlementAuthUser("acc01", "测试企业", 9L));
         when(mapper.getEnterpriseUserById(9L)).thenReturn(new EnterpriseUserItem(
@@ -95,6 +99,7 @@ class PasswordChangeSessionTest {
         // 存储哈希对应 "Abc12345" 时，带首尾空格的密码必须登录失败（不再静默 trim）
         var mapper = mock(ParkQueryMapper.class);
         var sessions = mock(SessionService.class);
+        when(sessions.lockValidSession(anyString(), eq("settlement"), anyLong())).thenReturn(true);
         var hasher = new PasswordHasher();
         when(mapper.lockAdminAuthByAccount("admin1")).thenReturn(new com.medicalvalley.server.modules.auth.AdminAuthRecord(
             1L, "admin1", hasher.hash("Abc12345"), "管理员", "super", "部门", "enabled"));
@@ -107,6 +112,7 @@ class PasswordChangeSessionTest {
     @Test void adminPasswordUpdateRevokesAllSessionsOfThatAdmin() {
         var mapper = mock(ParkQueryMapper.class);
         var sessions = mock(SessionService.class);
+        when(sessions.lockValidSession(anyString(), eq("settlement"), anyLong())).thenReturn(true);
         when(mapper.lockAdminById(7L)).thenReturn(new AdminItem(7L, "admin7", "管理员", "park", "部门", "13800000000", null, "enabled"));
         when(mapper.getAdmin(7L)).thenReturn(new AdminItem(7L, "admin7", "管理员", "park", "部门", "13800000000", null, "enabled"));
         var service = new AdminService(mapper, new PasswordHasher(), sessions);
@@ -118,6 +124,7 @@ class PasswordChangeSessionTest {
     @Test void adminUpdateWithoutPasswordKeepsSessions() {
         var mapper = mock(ParkQueryMapper.class);
         var sessions = mock(SessionService.class);
+        when(sessions.lockValidSession(anyString(), eq("settlement"), anyLong())).thenReturn(true);
         when(mapper.lockAdminById(7L)).thenReturn(new AdminItem(7L, "admin7", "管理员", "park", "部门", "13800000000", null, "enabled"));
         when(mapper.getAdmin(7L)).thenReturn(new AdminItem(7L, "admin7", "管理员", "park", "部门", "13800000000", null, "enabled"));
         var service = new AdminService(mapper, new PasswordHasher(), sessions);
@@ -129,6 +136,7 @@ class PasswordChangeSessionTest {
     @Test void adminPasswordRejectsEdgeWhitespace() {
         var mapper = mock(ParkQueryMapper.class);
         var sessions = mock(SessionService.class);
+        when(sessions.lockValidSession(anyString(), eq("settlement"), anyLong())).thenReturn(true);
         when(mapper.lockAdminById(7L)).thenReturn(new AdminItem(7L, "admin7", "管理员", "park", "部门", "13800000000", null, "enabled"));
         var service = new AdminService(mapper, new PasswordHasher(), sessions);
         assertThrows(IllegalArgumentException.class,

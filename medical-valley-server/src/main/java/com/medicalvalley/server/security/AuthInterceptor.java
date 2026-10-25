@@ -62,10 +62,11 @@ public class AuthInterceptor implements AsyncHandlerInterceptor {
         // settlement 接口使用自己的验证逻辑
         if (path.startsWith("/api/settlement/")) {
             try {
-                if (path.startsWith("/api/settlement/auth/")) {
+                if ("POST".equals(request.getMethod()) && (path.equals("/api/settlement/auth/login") || path.equals("/api/settlement/auth/register"))) {
                     return true;
                 }
                 var user = settlementService.getCurrentUser(token);
+                if (user.passwordChangeRequired() && !passwordOnly(request, true)) return rejectPassword(response);
                 UserContext.setCurrentUser(user);
                 return true;
             } catch (SecurityException exception) {
@@ -89,6 +90,7 @@ public class AuthInterceptor implements AsyncHandlerInterceptor {
         // park 接口验证
         try {
             AuthUser user = authService.requireCurrentUser(token);
+            if (user.passwordChangeRequired() && !passwordOnly(request, false)) return rejectPassword(response);
             UserContext.setCurrentUser(user);
             return true;
         } catch (IllegalArgumentException exception) {
@@ -98,6 +100,23 @@ public class AuthInterceptor implements AsyncHandlerInterceptor {
             objectMapper.writeValue(response.getWriter(), ApiResponse.failure(exception.getMessage()));
             return false;
         }
+    }
+
+    private boolean passwordOnly(HttpServletRequest request, boolean settlement) {
+        String prefix = settlement ? "/api/settlement/auth" : "/api/auth";
+        String path = request.getRequestURI();
+        return ("GET".equals(request.getMethod()) && path.equals(prefix + "/me"))
+            || ("POST".equals(request.getMethod()) && path.equals(prefix + "/logout"))
+            || ("PUT".equals(request.getMethod()) && path.equals(settlement
+                ? "/api/settlement/profile/password" : "/api/auth/password"));
+    }
+
+    private boolean rejectPassword(HttpServletResponse response) throws java.io.IOException {
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        objectMapper.writeValue(response.getWriter(), ApiResponse.failure("PASSWORD_CHANGE_REQUIRED", "请先修改登录密码"));
+        return false;
     }
 
     /**

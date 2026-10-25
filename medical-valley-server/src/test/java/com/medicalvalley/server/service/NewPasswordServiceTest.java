@@ -20,6 +20,7 @@ class NewPasswordServiceTest {
     final SettlementAuthService settlement=new SettlementAuthService(mapper,hasher,sessions);
     final EnterpriseAccountPasswordService reset=new EnterpriseAccountPasswordService(accounts,mapper,hasher,sessions);
     @BeforeEach void fixture() {
+        when(sessions.lockValidSession("current", "settlement", 7L)).thenReturn(true);
         UserContext.setCurrentUser(new AuthUser("合成","super",1L));
         when(sessions.getSettlementUser("current")).thenReturn(new SettlementAuthUser("account-is-long-enough","企业",7L));
         var enterprise=new EnterpriseUserItem(7L,"account-is-long-enough","old","企业",null,"测试","13800000000","active",null,null,false);

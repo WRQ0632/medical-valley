@@ -90,6 +90,12 @@ public class GlobalExceptionHandler {
         return ApiResponse.failure(SettlementAccountDisabledException.CODE, e.getMessage());
     }
 
+    @ExceptionHandler(com.medicalvalley.server.security.PasswordChangeRequiredException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ApiResponse<Void> handlePasswordRequired(com.medicalvalley.server.security.PasswordChangeRequiredException e) {
+        return ApiResponse.failure(com.medicalvalley.server.security.PasswordChangeRequiredException.CODE, e.getMessage());
+    }
+
     /**
      * 处理安全异常（如权限不足）。
      * @param e 安全异常

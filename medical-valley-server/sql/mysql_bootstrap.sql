@@ -207,6 +207,7 @@ CREATE TABLE mv_notice (
 CREATE TABLE mv_admin_user (
     id BIGINT PRIMARY KEY,
     account VARCHAR(64) NOT NULL,
+    password_change_required TINYINT(1) NOT NULL DEFAULT 0,
     login_password VARCHAR(128) NOT NULL DEFAULT 'pbkdf2$120000$4LjdJ52ZsKtGIg6Ir/Ho6w==$TkP8sTT5Fh4YPAkJGmKT0Ks1UwiImAkpU83Hu/7SpWY=',
     name VARCHAR(32) NOT NULL,
     role_code VARCHAR(16) NOT NULL,
@@ -699,6 +700,7 @@ CREATE TABLE mv_enterprise_user (
     verification_revision BIGINT NOT NULL DEFAULT 0,
     id BIGINT PRIMARY KEY,
     account VARCHAR(64) NOT NULL,
+    password_change_required TINYINT(1) NOT NULL DEFAULT 0,
     login_password VARCHAR(128) NOT NULL,
     enterprise_name VARCHAR(128) NOT NULL,
     enterprise_id BIGINT NULL,
@@ -802,3 +804,6 @@ CREATE TABLE IF NOT EXISTS mv_apply_task_material (
     suggested_enterprise_name VARCHAR(255) NULL,
     KEY idx_task_material (task_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 仅全新临时库演示种子；存量账号不得按用户名或哈希推断。
+UPDATE mv_admin_user SET password_change_required = 1;

@@ -8,8 +8,11 @@ import java.util.Set;
  * @param name 用户名称
  * @param role 用户角色
  * @param userId 管理员用户 ID；未提供时为空
+ * @param passwordChangeRequired 展示/上下文快照；认证必须重新读取账号持久状态
  */
-public record AuthUser(String name, String role, Long userId) {
+public record AuthUser(String name, String role, Long userId, boolean passwordChangeRequired) {
+    public AuthUser(String name, String role, Long userId) { this(name, role, userId, false); }
+
 
     public AuthUser(String name, String role) { this(name, role, null); }
 
@@ -49,6 +52,7 @@ public record AuthUser(String name, String role, Long userId) {
 
     /** 根据管理员角色返回其服务端授权集合。 */
     public Set<String> permissions() {
+        if (passwordChangeRequired) return Set.of();
         return switch (role) {
             case "super" -> SUPER_PERMISSIONS;
             case "park" -> PARK_PERMISSIONS;

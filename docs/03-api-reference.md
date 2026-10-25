@@ -11,6 +11,8 @@
 
 MVC参数绑定：路径参数与查询参数名称属于接口契约。当前统计接口显式命名`resource`；其余隐式注解仍要求构建保留`-parameters`。`spring.jackson.default-property-inclusion=non_null`会省略null字段，前端不能假定未知时间或零样本平均数一定以显式null出现。编译排查见[开发配置](07-deployment-and-configuration.md)。
 
+须改密身份的服务端精确入口及403/PASSWORD_CHANGE_REQUIRED契约见[安全说明](05-security-and-permissions.md#须改密与管理端自助改密2026-10-22本地实现)。双域登录/me均返回passwordChangeRequired；企业自助改密仍保留当前会话，管理端自助须重新登录。
+
 ## 公开接口（无需认证）
 
 ### 健康检查 `HealthController`
@@ -31,7 +33,8 @@ MVC参数绑定：路径参数与查询参数名称属于接口契约。当前�
 | 方法 | 路径 | 说明 | 认证 |
 |------|------|------|------|
 | POST | `/api/auth/login` | 管理员登录（账号+密码 → token），**无需认证** | — |
-| GET | `/api/auth/me` | 当前登录管理员信息 | 需认证 |
+| GET | `/api/auth/me` | 当前登录管理员信息，含passwordChangeRequired | 需认证 |
+| PUT | `/api/auth/password` | 自助改密：oldPassword/newPassword；仅当前账号，成功撤销全部管理端会话 | 需认证，不要求admin:update |
 | POST | `/api/auth/logout` | 登出，销毁会话 | 需认证 |
 
 ## 园区管理端

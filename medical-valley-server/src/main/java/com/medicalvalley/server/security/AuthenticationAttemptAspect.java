@@ -13,17 +13,19 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/** 窗口在计算准入及事务外；内部按类型结算，不根据对外错误文案猜测失败原因。 */
+/** 窗口在计算名额内、事务外（身份读取也受计算准入保护）；内部按类型结算，不根据对外错误文案猜测失败原因。 */
 @Aspect
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 5)
 public class AuthenticationAttemptAspect {
+    private final ObjectProvider<com.medicalvalley.server.service.AuthService> admin;
     private final AuthenticationAttemptLimiter limiter;
     private final AuthenticationSource source;
     private final ObjectProvider<SettlementAuthService> settlement;
     public AuthenticationAttemptAspect(AuthenticationAttemptLimiter limiter, AuthenticationSource source,
-                                       ObjectProvider<SettlementAuthService> settlement) {
-        this.limiter=limiter; this.source=source; this.settlement=settlement;
+                                       ObjectProvider<SettlementAuthService> settlement,
+                                       ObjectProvider<com.medicalvalley.server.service.AuthService> admin) {
+        this.limiter=limiter; this.source=source; this.settlement=settlement; this.admin=admin;
     }
     @Around("@annotation(attempt)")
     public Object protect(ProceedingJoinPoint invocation, AuthenticationAttempt attempt) throws Throwable {
@@ -38,6 +40,12 @@ public class AuthenticationAttemptAspect {
         Object[] args=invocation.getArgs();
         AuthenticationAttemptLimiter.Lease lease=null;
         switch (attempt.value()) {
+            case ADMIN_CHANGE_PASSWORD -> {
+                var current = admin.getObject().requireCurrentUser((String)args[0]);
+                var request = (SettlementPasswordUpdateRequest)args[1];
+                NewPasswordPolicy.require(request.newPassword(), null);
+                lease=limiter.credentials("park-change",source.current(),String.valueOf(current.userId()));
+            }
             case ADMIN_LOGIN -> {
                 var request=(LoginRequest)args[0];
                 lease=limiter.credentials("park",source.current(),AuthenticationAttemptLimiter.accountKey(request.username()));

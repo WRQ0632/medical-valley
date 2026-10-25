@@ -51,6 +51,7 @@ public class EnterpriseAccountPasswordService {
         }
         NewPasswordPolicy.require(newPassword, account.account());
         parkQueryMapper.updateEnterpriseUserPassword(id, passwordHasher.hash(newPassword));
+        parkQueryMapper.setEnterprisePasswordChangeRequired(id, true);
         sessionService.removeOtherSettlementSessions(id, null);
     }
 

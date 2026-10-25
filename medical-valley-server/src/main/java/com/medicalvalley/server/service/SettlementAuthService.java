@@ -112,7 +112,7 @@ public class SettlementAuthService {
 
         String token = "settlement-" + UUID.randomUUID();
         parkQueryMapper.updateEnterpriseUserLastLogin(enterpriseUser.id());
-        SettlementAuthUser user = new SettlementAuthUser(account, enterpriseUser.enterpriseName(), enterpriseUser.id());
+        SettlementAuthUser user = new SettlementAuthUser(account, enterpriseUser.enterpriseName(), enterpriseUser.id(), parkQueryMapper.isEnterprisePasswordChangeRequired(enterpriseUser.id()));
         sessionService.saveSettlementSession(token, user);
 
         return new SettlementLoginResponse(token, user, enterpriseUser.applyId());
@@ -142,7 +142,7 @@ public class SettlementAuthService {
             sessionService.removeSettlementSession(token);
             throw new SettlementAccountDisabledException();
         }
-        return new SettlementAuthUser(current.account(), current.enterpriseName(), current.id());
+        return new SettlementAuthUser(current.account(), current.enterpriseName(), current.id(), parkQueryMapper.isEnterprisePasswordChangeRequired(current.id()));
     }
 
     /** 返回原始会话用户，供需先锁数据库账号的事务流程继续校验最新状态。 */
@@ -178,10 +178,17 @@ public class SettlementAuthService {
         SettlementAuthUser currentUser = getCurrentUser(token);
         NewPasswordPolicy.require(request.newPassword(), currentUser.account());
         EnterpriseUserItem enterpriseUser = parkQueryMapper.lockEnterpriseUser(currentUser.enterpriseUserId());
-        if (enterpriseUser == null || !passwordHasher.matches(request.oldPassword(), enterpriseUser.passwordHash())) {
+        if (enterpriseUser == null || !("active".equals(enterpriseUser.status()) || "pending".equals(enterpriseUser.status()))
+            || !sessionService.lockValidSession(token, "settlement", currentUser.enterpriseUserId())) {
+            throw new IllegalArgumentException("未登录或登录已过期");
+        }
+        if (!passwordHasher.matches(request.oldPassword(), enterpriseUser.passwordHash())) {
             throw new CredentialRejectedException("原密码错误");
         }
-        parkQueryMapper.updateEnterpriseUserPassword(enterpriseUser.id(), passwordHasher.hash(NewPasswordPolicy.require(request.newPassword(), enterpriseUser.account())));
+        String next = NewPasswordPolicy.require(request.newPassword(), enterpriseUser.account());
+        if (passwordHasher.matches(next, enterpriseUser.passwordHash())) throw new IllegalArgumentException("新密码不能与原密码相同");
+        parkQueryMapper.updateEnterpriseUserPassword(enterpriseUser.id(), passwordHasher.hash(next));
+        parkQueryMapper.setEnterprisePasswordChangeRequired(enterpriseUser.id(), false);
         sessionService.removeOtherSettlementSessions(enterpriseUser.id(), token);
     }
 

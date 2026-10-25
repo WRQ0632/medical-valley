@@ -154,3 +154,18 @@ test('429 即使指定retry也不自动重试、不清理当前会话', async ()
   assert.equal(f.storage.get('park-token'), 'current-token')
   assert.deepEqual(f.redirects, [])
 })
+
+for (const key of ['park-token', 'settlement-token']) {
+  test(`required password change preserves ${key} and redirects only matching current identity`, async () => {
+    const f = fixture(key, 'current')
+    f.context.window.location.pathname = key === 'park-token' ? '/park/dashboard' : '/settlement/portal'
+    await f.fail(403, { code: 'PASSWORD_CHANGE_REQUIRED', message: 'change password' })
+    assert.equal(f.storage.get(key), 'current')
+    assert.deepEqual(f.redirects, [key === 'park-token' ? '/park/change-password' : '/settlement/change-password'])
+    const late = fixture(key, 'old')
+    late.storage.set(key, 'new')
+    await late.fail(403, { code: 'PASSWORD_CHANGE_REQUIRED' })
+    assert.deepEqual(late.redirects, [])
+    assert.equal(late.storage.get(key), 'new')
+  })
+}

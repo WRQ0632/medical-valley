@@ -9,13 +9,13 @@
 - **企业入驻服务平台** — 面向入驻企业，提供在线申请、进度查询、合同查看、报修服务等功能
 - **园区运营管理平台** — 面向园区管理人员，提供企业、合同、场地、停车、报修、公告等综合管理能力
 
-## 当前状态（2026-10-22）
+## 当前状态（2026-10-23）
 
-[PR #5](https://github.com/WRQ0632/medical-valley/pull/5)已合并main，合并提交`cecb3c41476d2a853a0a79b3b45dec63e2f49c02`；该提交的[真实push CI](https://github.com/WRQ0632/medical-valley/actions/runs/39743613564)前后端均Success，后端使用隔离MySQL9.7，包含恢复后HTTP验收。合并后检查的是新提交的两项push任务，不沿用PR的四项检查。
+[PR #6](https://github.com/WRQ0632/medical-valley/pull/6)已按用户明确授权合并main，合并提交`e179dad51085d001c40a1cc247f1de8b4a4fd4f9`；该提交的[真实push CI](https://github.com/WRQ0632/medical-valley/actions/runs/39773948360)前后端两项均Success，后端使用隔离MySQL9.7并包含备份恢复及恢复后HTTP验收。合并后检查新提交的两项push任务，不沿用PR的四项检查。
 
 此前PR #2的报修轨迹/真实时效随PR #1进入main，PR #3修复统计参数绑定并同步注释文档，PR #4补齐助手报修时效输出；PR #5加入事务外认证计算准入及报修超时扫描锁序修复。范围与证据见[报修流程](docs/15-repair-workflow.md)、[安全说明](docs/05-security-and-permissions.md)及[PR #5交付记录](docs/reviews/20261021-p0-baseline/06-pr-ci.md)。各阶段测试数字和制品只绑定各自提交，不重标为最新main的实测数量。
 
-本地main已确认无独有提交并快进至上述提交；后续开发分支为`codex/post-pr5-local-development`。认证失败窗口、弱密码/须改密、可信代理、完整覆盖率与部署/真实模型验收仍有独立边界，见[剩余缺口](docs/30-post-merge-development.md)。尚未部署或执行实际迁移；[目标环境表](docs/28-target-environment-checklist.md)仍待核实，不放行发布。业务库、业务备份和真实模型API继续禁止访问。
+认证失败窗口及新密码统一策略已随PR #6进入main；本地main已确认无独有提交并安全快进到上述e179dad，从该提交建立`codex/post-pr6-local-development`；六份整理文档已提交971d4d0并保留在当前开发分支。须改密生命周期与管理端自助改密已提交，并创建指向main的[PR #7](https://github.com/WRQ0632/medical-valley/pull/7)；本PR暂不合并。可信代理、须改密目标落地、旧输入上限、完整覆盖率与部署/真实模型验收仍有独立边界，见[剩余缺口](docs/30-post-merge-development.md)。尚未部署或执行实际迁移；[目标环境表](docs/28-target-environment-checklist.md)仍待核实，不放行发布。业务库、业务备份和真实模型API继续禁止访问。
 
 开发入口：[后端](medical-valley-server/README.md)、[前端](medical-valley-web/README.md)、[文档索引](docs/README.md)。源码注释解释权限、事务和异步状态约束；当前状态以入口说明为准，带日期的验收文档保留当时范围，不将旧结果沿用到新提交。
 
@@ -253,6 +253,8 @@ app:
 
 管理端 8 个业务页面与企业端 5 个记录页面改用服务端分页，统计从全量聚合获取，不再受默认前 500 条限制。该阶段的实现与验证记录见 [分页与统计](docs/14-server-pagination.md)；这些历史结果不替代当前目标环境验收。真实模型 API 联调仍暂缓，当前收尾状态见上文与 [双端业务验收](docs/16-business-acceptance.md)。
 
-### 分支开发进度（2026-10-22，尚未合并main）
+### PR #6 合并进度（2026-10-22）
 
-当前开发分支已实现认证失败窗口及15～128个code point新密码策略，保留旧密码登录和原并发/会话语义；不代表main已有这些增量。隔离MySQL9.6完整288项与前端121项测试通过，功能提交已推送并创建[PR #6](https://github.com/WRQ0632/medical-valley/pull/6)，功能head真实9.7四检查通过，见[交付记录](docs/reviews/20261021-p0-baseline/09-auth-window-password-pr-ci.md)；不合并/部署。真实代理及须改密等边界见[本轮验收](docs/reviews/20261021-p0-baseline/08-auth-window-password-validation.md)。
+认证失败窗口及15～128个code point新密码策略已随[PR #6](https://github.com/WRQ0632/medical-valley/pull/6)合并，保留旧密码登录和原并发/会话语义。PR最终head与合并后新main的证据分开记录，见[交付记录](docs/reviews/20261021-p0-baseline/09-auth-window-password-pr-ci.md)。未部署，真实代理及须改密等边界见[本地验收](docs/reviews/20261021-p0-baseline/08-auth-window-password-validation.md)。
+
+本地开发进展（2026-10-23）：双域须改密生命周期与管理端自助改密已提交推送，见[PR #7](https://github.com/WRQ0632/medical-valley/pull/7)及[CI交付记录](docs/reviews/20261021-p0-baseline/12-password-lifecycle-pr-ci.md)；不合并、不部署。存量库需先核对新增迁移，未操作业务库；详情与本机验证范围见[验收记录](docs/reviews/20261021-p0-baseline/11-password-lifecycle-validation.md)。

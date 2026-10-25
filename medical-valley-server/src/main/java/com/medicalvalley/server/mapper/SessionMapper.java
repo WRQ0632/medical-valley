@@ -52,6 +52,11 @@ public interface SessionMapper {
         """)
     String findValidPayload(@Param("token") String token, @Param("userType") String userType);
 
+    /** 账号锁之后的当前读：绕过事务快照/一级缓存，不能复活被重置撤销的Token。 */
+    @Select("SELECT user_id FROM mv_session WHERE token = #{token} AND user_type = #{userType} AND expires_at > NOW() FOR UPDATE")
+    @org.apache.ibatis.annotations.Options(useCache=false, flushCache=org.apache.ibatis.annotations.Options.FlushCachePolicy.TRUE)
+    Long lockValidUserId(@Param("token") String token, @Param("userType") String userType);
+
     /**
      * 删除指定会话。
      * @param token 会话Token

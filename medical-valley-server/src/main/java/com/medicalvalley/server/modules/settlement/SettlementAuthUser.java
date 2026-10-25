@@ -8,14 +8,19 @@ import java.util.Set;
  * @param account 账号
  * @param enterpriseName 企业名称
  * @param enterpriseUserId 企业用户ID
+ * @param passwordChangeRequired 展示/上下文快照，不能替代账号持久状态
  */
 public record SettlementAuthUser(
     String account,
     String enterpriseName,
-    Long enterpriseUserId
+    Long enterpriseUserId,
+    boolean passwordChangeRequired
 ) {
+    public SettlementAuthUser(String account, String enterpriseName, Long enterpriseUserId) { this(account, enterpriseName, enterpriseUserId, false); }
+
     /** 返回企业端只读及反馈创建权限，不包含管理端授权。 */
     public Set<String> permissions() {
+        if (passwordChangeRequired) return Set.of();
         // 企业端只读业务权限与反馈创建权限
         return Set.of(
             "space:view",

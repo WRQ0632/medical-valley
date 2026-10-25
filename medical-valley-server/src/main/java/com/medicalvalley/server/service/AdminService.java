@@ -94,6 +94,7 @@ public class AdminService {
             request.name().trim(), request.role().trim(), request.department().trim(),
             request.phone().trim(), request.status().trim()
         );
+        parkQueryMapper.setAdminPasswordChangeRequired(id, true);
         return parkQueryMapper.getAdmin(id);
     }
 
@@ -133,6 +134,7 @@ public class AdminService {
         );
         if (request.password() != null && !request.password().isBlank()) {
             parkQueryMapper.updateAdminPassword(id, passwordHasher.hash(NewPasswordPolicy.require(request.password(), request.account())));
+            parkQueryMapper.setAdminPasswordChangeRequired(id, true);
             sessionService.removeOtherAdminSessions(id, null);
         }
         return parkQueryMapper.getAdmin(id);
